@@ -51,18 +51,19 @@ everywhere. No function's result changed for this fix.
 
 ## R CMD check results
 
-[To be completed before submission.]
+0 errors | 0 warnings | 0 notes
 
 ## Test environments
 
 * local macOS 27.2.1, R 4.6.1 (2026-06-24), aarch64-apple-darwin23:
-  `R CMD check --as-cran` on the built tarball, 0 errors, 0 warnings, 1 note.
-  The note is from the CRAN incoming check, which ran without network access
-  and could not reach the ORCID URL. [Replace with the result of a run that
-  is online.]
-* win-builder R-devel, R-release, R-oldrelease: [to be added]
-* R 4.5 on macOS arm64, the flavour that failed: [to be added, from R-hub or
-  the macOS builder, or stated as not available]
+  0 errors, 0 warnings, 0 notes.
+* win-builder R-devel (2026-11-17 r90926 ucrt): Status OK.
+* win-builder R-release, R 4.6.2 (2026-10-29 ucrt): Status OK.
+* win-builder R-oldrelease, R 4.5.3 (2026-03-11 ucrt): Status OK.
+* GitHub Actions: ubuntu-latest (devel, release, oldrel-1), macos-latest
+  (release), windows-latest (release): passed.
+* R 4.5 on macOS arm64, the flavour that failed: not available to me. The
+  tests pass under R 4.5.3 on Windows.
 
 ## Notes for the reviewers
 
