@@ -20,11 +20,11 @@ test_that("the fixture is the data set this file builds", {
 # differing groups are counted, not differing trials. With the starting values
 # perturbed by one ulp to 1e-8, 600 fits of this data set differed from the
 # fixture in at most 2 groups, and in all but one fit in at most 1, counting a
-# group that differs in convergence status or in any keep decision. An error
-# in the bookkeeping moves every group. On every platform this rule is
-# therefore compared on the bookkeeping and the bounds exactly and on the keep
-# decisions outside at most that many groups, and on its fitted parameters and
-# probabilities only off CRAN.
+# group that differs in convergence status or in any keep decision. On every
+# platform this rule is therefore compared on the bookkeeping and the bounds
+# exactly, which is where a trial in the wrong group shows first, and on the
+# keep decisions outside at most that many groups, and on its fitted
+# parameters and probabilities only off CRAN.
 optim_rules <- "mix_exgaussian"
 max_divergent_groups <- 2L
 
