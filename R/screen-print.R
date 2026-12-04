@@ -24,6 +24,13 @@
 #' `as.data.frame()` strips the class and the attributes, for when a plain frame
 #' is wanted.
 #'
+#' `rbind()` of screens returns a plain data frame, because a screen describes
+#' one rule and the stacked rows come from several. It says so, once, when the
+#' screens were made with different rules. `dplyr::bind_rows()` has no such
+#' method here: it keeps the class and attributes of the first screen, so the
+#' result reports that screen's rule for all its rows. Use `rbind()` or
+#' `as.data.frame()` first.
+#'
 #' @param x A screening result from [rt_screen()].
 #' @param n Number of trials to show. `print()` shows the screen summary in
 #'   full whatever this is.
@@ -31,7 +38,8 @@
 #' @param ... Ignored.
 #'
 #' @return `print()` returns `x` invisibly. `format()` returns the summary as a
-#'   character vector. `as.data.frame()` returns a plain `data.frame`.
+#'   character vector. `as.data.frame()` and `rbind()` return a plain
+#'   `data.frame`.
 #'
 #' @examples
 #' scr <- rt_screen(rt_example$rt, rule_mad(2.5), .by = rt_example$id)
@@ -165,4 +173,25 @@ as.data.frame.rtprep_screen <- function(x, row.names = NULL, optional = FALSE,
     class(out) <- "data.frame"
   }
   out
+}
+
+#' @rdname rtprep_screen
+#' @param deparse.level As in [base::rbind()].
+#' @export
+rbind.rtprep_screen <- function(..., deparse.level = 1) {
+  parts <- list(...)
+  labels <- unique(unlist(lapply(parts, function(p) {
+    if (inherits(p, "rtprep_screen")) attr(p, "rule")$label
+  })))
+  if (length(labels) > 1L) {
+    message(
+      "rbind() of screens made with different rules (",
+      paste(labels, collapse = ", "), ") returns a plain data frame: the rule ",
+      "and the per-group diagnostics of a screen describe that screen alone."
+    )
+  }
+  do.call(
+    rbind,
+    c(lapply(parts, as.data.frame), list(deparse.level = deparse.level))
+  )
 }

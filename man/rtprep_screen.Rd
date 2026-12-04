@@ -6,6 +6,7 @@
 \alias{print.rtprep_screen}
 \alias{as.data.frame.rtprep_screen}
 \alias{[.rtprep_screen}
+\alias{rbind.rtprep_screen}
 \title{Methods for a screening result}
 \usage{
 \method{format}{rtprep_screen}(x, ...)
@@ -15,6 +16,8 @@
 \method{as.data.frame}{rtprep_screen}(x, row.names = NULL, optional = FALSE, ...)
 
 \method{[}{rtprep_screen}(x, i, j, drop = TRUE)
+
+\method{rbind}{rtprep_screen}(..., deparse.level = 1)
 }
 \arguments{
 \item{x}{A screening result from \code{\link[=rt_screen]{rt_screen()}}.}
@@ -29,10 +32,13 @@ full whatever this is.}
 \item{i, j}{Row and column indices.}
 
 \item{drop}{Whether to drop to a vector when one column is selected.}
+
+\item{deparse.level}{As in \code{\link[base:rbind]{base::rbind()}}.}
 }
 \value{
 \code{print()} returns \code{x} invisibly. \code{format()} returns the summary as a
-character vector. \code{as.data.frame()} returns a plain \code{data.frame}.
+character vector. \code{as.data.frame()} and \code{rbind()} return a plain
+\code{data.frame}.
 }
 \description{
 \code{\link[=rt_screen]{rt_screen()}} returns one row per trial with the per-group diagnostics
@@ -52,6 +58,13 @@ name the screen rather than count it, so they survive row subsetting too.
 
 \code{as.data.frame()} strips the class and the attributes, for when a plain frame
 is wanted.
+
+\code{rbind()} of screens returns a plain data frame, because a screen describes
+one rule and the stacked rows come from several. It says so, once, when the
+screens were made with different rules. \code{dplyr::bind_rows()} has no such
+method here: it keeps the class and attributes of the first screen, so the
+result reports that screen's rule for all its rows. Use \code{rbind()} or
+\code{as.data.frame()} first.
 }
 \examples{
 scr <- rt_screen(rt_example$rt, rule_mad(2.5), .by = rt_example$id)

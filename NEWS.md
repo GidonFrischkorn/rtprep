@@ -1,5 +1,10 @@
 # rtprep (development version)
 
+* `rbind()` of screens returns a plain data frame, with a message when the
+  screens were made with different rules. Before, the result kept the first
+  screen's rule and diagnostics, so `report_screening()` described only the
+  first. `dplyr::bind_rows()` still does this; `?rtprep_screen` says so.
+
 * `report_screening()` names a custom rule's own reason as the rule wrote it
   ("All the exclusions were anticipations.") instead of "NA".
 
