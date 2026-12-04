@@ -90,8 +90,13 @@ this goes into a results table:
 
   the Bayes factor on Jeffreys' scale.
 
-- `posterior_alpha`, `posterior_beta`, `n_tested`, `rt_threshold`,
-  `threshold_type`, `credible_mass`, `mean_rt_tested`:
+- `n_tested`:
+
+  number of trials the test used: excluded, fast, and with a response. A
+  trial whose response is missing is not tested and not counted.
+
+- `posterior_alpha`, `posterior_beta`, `rt_threshold`, `threshold_type`,
+  `credible_mass`, `mean_rt_tested`:
 
   the inputs and intermediates, so a results table is self-describing.
 
@@ -100,7 +105,8 @@ this goes into a results table:
 The test looks only at trials that were **both excluded and fast**. Slow
 exclusions are a different claim: a slow contaminant is an attention
 lapse, not a guess, and there is no reason to expect chance accuracy
-from one.
+from one. Among those trials, one with a missing `response` is left out,
+since it is neither a correct response nor an error.
 
 This is the diagnostic counterpart of
 `rule_mixture(use_accuracy = TRUE)`: one checks accuracy after flagging,
@@ -109,10 +115,10 @@ collapses on overlapping contamination and actively hurts when
 contaminants keep their accuracy, which makes this currently the safer
 of the two instruments.
 
-When no trial is both excluded and fast, the row comes back with
-`n_tested = 0` and `NA` statistics rather than an error. In a simulation
-that cell is common, and informative: it means the rule removed nothing
-fast.
+When no trial with a response is both excluded and fast, the row comes
+back with `n_tested = 0` and `NA` statistics rather than an error. In a
+simulation that cell is common, and informative: it means the rule
+removed nothing fast.
 
 ## References
 

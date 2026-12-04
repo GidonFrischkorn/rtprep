@@ -82,7 +82,8 @@ r_contaminated(
   Range of across-trial variability in non-decision time, in seconds.
   The per-trial non-decision time is uniform on `ndt ± st0 / 2`, the
   centred parameterization, so the mean response time is invariant and
-  only the leading edge smears.
+  only the leading edge smears. At most `2 * ndt`: a wider range would
+  make the non-decision time negative on some trials.
 
 - anticipation_anchor:
 

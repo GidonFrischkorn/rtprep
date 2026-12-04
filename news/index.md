@@ -1,5 +1,27 @@
 # Changelog
 
+## rtprep 0.1.1
+
+- [`check_guessing()`](https://www.gfrischkorn.org/rtprep/reference/check_guessing.md)
+  no longer counts a trial with a missing response as an error. Such
+  trials are left out of the test, and `n_tested` is the number of
+  excluded fast trials that have a response. Before, missing responses
+  lowered the proportion correct and could turn evidence for guessing
+  into evidence against it.
+
+- [`r_contaminated()`](https://www.gfrischkorn.org/rtprep/reference/r_contaminated.md)
+  stops with an error when `st0` is larger than twice the non-decision
+  time. Such a call could return negative response times, because the
+  per-trial non-decision time, uniform on `ndt ± st0 / 2`, could be
+  negative. A call with `st0` only a little above that limit, which
+  returned positive response times before, is now an error as well.
+
+- [`?rule_mixture`](https://www.gfrischkorn.org/rtprep/reference/rules.md)
+  now says that with the ex-Gaussian core the fitted parameters and
+  log-likelihood reported for a group can be the point where the
+  numerical optimisation stopped, not the maximum-likelihood values, and
+  can differ between platforms. No result changes.
+
 ## rtprep 0.1.0
 
 CRAN release: 2026-10-05

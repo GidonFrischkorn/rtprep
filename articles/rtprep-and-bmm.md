@@ -116,9 +116,9 @@ bind_rows(lapply(c("simple", "robust", "mixture"), function(method) {
 #> # A tibble: 3 × 3
 #>   method  same_names max_abs_diff
 #>   <chr>   <lgl>             <dbl>
-#> 1 simple  TRUE         0         
-#> 2 robust  TRUE         0         
-#> 3 mixture TRUE         0.00000224
+#> 1 simple  TRUE                  0
+#> 2 robust  TRUE                  0
+#> 3 mixture TRUE                  3
 ```
 
 The simple and robust moments agree exactly; the mixture moments agree
@@ -148,6 +148,11 @@ adjust_accuracy(n_upper = 84, n_trials = 100, contaminant_prop = 0.10)
 
 set.seed(2026097)
 bmm::adjust_ezdm_accuracy(n_upper = 84, n_trials = 100, contaminant_prop = 0.10)
+#> Warning: The function `adjust_ezdm_accuracy()` is deprecated.
+#> `ezdm_summary_stats()` already returns contaminant-free `n_upper` and
+#> `n_trials`, so applying this correction on top of them counts the same
+#> contaminants twice. Use its `guess_rate` argument to set the accuracy expected
+#> of a contaminant response.
 #>   n_upper_adj n_trials_adj
 #> 1          80           91
 ```
@@ -340,7 +345,7 @@ c(
   trimr = if (has_trimr) as.character(packageVersion("trimr")) else "not installed"
 )
 #>  rtprep     bmm   trimr 
-#> "0.1.0" "1.3.2" "1.1.1"
+#> "0.1.1" "1.4.2" "1.1.1"
 ```
 
 A release of `bmm` or `trimr` that changed an algorithm would show here,

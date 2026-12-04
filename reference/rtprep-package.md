@@ -86,6 +86,10 @@ to add a rule of your own.
 
 ## Author
 
-**Maintainer**: Gidon T. Frischkorn
-<gidon.frischkorn@psychologie.uzh.ch>
+**Maintainer**: Gidon T. Frischkorn <gfrischkorn@icloud.com>
 ([ORCID](https://orcid.org/0000-0002-5055-9764)) \[copyright holder\]
+
+Authors:
+
+- Gidon T. Frischkorn <gfrischkorn@icloud.com>
+  ([ORCID](https://orcid.org/0000-0002-5055-9764)) \[copyright holder\]
