@@ -1,5 +1,8 @@
 # rtprep (development version)
 
+* `report_screening()` writes "<0.1%" for a share of exclusions that rounds to
+  zero, instead of "0.0%".
+
 * `report_screening()` no longer writes "the same 5.0% from every cell per
   cell" when every cell lost the same share of its trials.
 

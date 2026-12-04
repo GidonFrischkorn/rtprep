@@ -361,3 +361,23 @@ test_that("equal drop rates in every cell read as one rate, not a doubled phrase
   expect_no_match(text, "every cell per cell", fixed = TRUE)
   expect_no_match(text, "every cell across", fixed = TRUE)
 })
+
+test_that("a share that rounds to zero is printed as below 0.1%, not as 0.0%", {
+  rt <- seq(0.3, 1.5, length.out = 5001)
+  scr <- rt_screen(rt, rule_custom("slowest", function(rt) rt < max(rt)))
+  text <- report_screening(scr)$text
+
+  expect_match(text, "removed 1 of the 5001 trials it screened \\(<0.1%\\)")
+  expect_no_match(text, "(0.0%)", fixed = TRUE)
+
+  # an exclusion that rounds to 0.1% or more keeps its figure
+  rt <- seq(0.3, 1.5, length.out = 1000)
+  scr <- rt_screen(rt, rule_custom("slowest", function(rt) rt < max(rt)))
+  expect_match(report_screening(scr)$text, "\\(0\\.1%\\)")
+
+  # the missing-data sentence uses the same rule
+  rt <- seq(0.3, 1.5, length.out = 5001)
+  rt[1] <- NA
+  scr <- rt_screen(rt, rule_sd(2.5))
+  expect_match(report_screening(scr)$text, "\\(<0\\.1%\\) had a missing")
+})

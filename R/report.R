@@ -579,6 +579,10 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   if (is.na(p)) {
     return("not defined")
   }
+  # a positive share must not read as none at all
+  if (p > 0 && round(100 * p, 1) == 0) {
+    return("<0.1%")
+  }
   paste0(format(round(100 * p, 1), trim = TRUE, nsmall = 1), "%")
 }
 
