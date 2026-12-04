@@ -1,19 +1,8 @@
-# Engine regression net.
-#
-# rt_screen() is one loop over groups shared by every rule, so a change to the
-# group bookkeeping can move an answer for a rule nobody was thinking about.
-# This file freezes what the engine returns for the whole roster on one
-# seed-fixed data set and compares against it. It is not a correctness test --
-# the per-rule files own that -- it is what makes refactoring the engine safe.
-#
-# The fixture was produced by the shipped engine and must survive every
-# refactor unchanged. Regenerate it -- by loading the package and running
-# fixtures/make-engine-reference.R -- only when a change to a rule's answer is
-# intended and has been reviewed. Last regenerated 2026-09-06, when the
-# mixture default moved from maxit = 100 to 500: the groups
-# that had stopped at the old cap now converge; no keep decision moved.
-#
-# (test code is not package code; the no-set.seed rule binds R/.)
+# Engine regression net: what rt_screen() and screen_compare() return for the
+# whole rule roster on one seed-fixed data set, frozen in
+# fixtures/screen-engine-reference.rds. It guards the group bookkeeping every
+# rule shares, not any rule's correctness, and the fixture changes only
+# together with a documented change of a rule's answer.
 
 reference <- readRDS(test_path("fixtures", "screen-engine-reference.rds"))
 
@@ -21,69 +10,105 @@ test_that("the fixture is the data set this file builds", {
   expect_equal(.engine_data(), reference$data)
 })
 
-# The ex-Gaussian M-step is a numerical optimisation (stats::optim() in
-# R/mixture-em.R); every other rule in the roster is closed-form. Its EM does
-# not land in the same place on every platform. Against this fixture, built on
-# macOS, ubuntu and windows move the parameters at the fourth decimal in most
-# groups, and in one group (s24) the EM that converged on macOS stops
-# unconverged, at which point the rule keeps every trial and reports NA, by
-# design. No tolerance absorbs a branch change, so that rule is compared only
-# over groups whose convergence status agrees, with a tolerance on the numbers
-# and a small allowance of threshold flips, and the number of groups allowed
-# to disagree is capped. The iteration count is not compared for that rule:
-# since the default moved to maxit = 500 the slowest groups (s38, s04)
-# converge after 179 and 127 iterations, and the platforms' optimiser paths
-# move those counts by more than the 5 an earlier version of this test
-# allowed (red on ubuntu oldrel/devel and windows, 2026-09-06) while the
-# parameters they land on stay within tolerance. That still catches what the
-# net exists for: a bookkeeping bug puts the wrong trials into a group and
-# moves every group's fit and decisions, not one group's. The closed-form
-# rules stay exact, iteration counts included.
+# The ex-Gaussian mixture is the one rule in the roster fitted by a numerical
+# optimiser, and where its fit ends for a group can turn on a single rounding
+# step: at the fixture's parameters, at another point with a higher
+# likelihood, or without convergence, in which case the rule keeps the group's
+# trials. Its fitted parameters and probabilities therefore differ between
+# platforms, as can whether a group converges, and a group whose fit ends
+# elsewhere can keep other trials, 12 of its 60 in the widest case seen. So
+# differing groups are counted, not differing trials. With the starting values
+# perturbed by one ulp to 1e-8, 600 fits of this data set differed from the
+# fixture in at most 2 groups, and in all but one fit in at most 1, counting a
+# group that differs in convergence status or in any keep decision. On every
+# platform this rule is therefore compared on the bookkeeping and the bounds
+# exactly, which is where a trial in the wrong group shows first, and on the
+# keep decisions outside at most that many groups, and on its fitted
+# parameters and probabilities only off CRAN.
 optim_rules <- "mix_exgaussian"
 max_divergent_groups <- 2L
-max_flip_share <- 0.005
 
-test_that("every rule returns the frozen per-trial columns and fits", {
+# The screen of an optimiser-fitted rule next to the fixture's, with the
+# groups whose convergence status agrees and the groups that differ from the
+# fixture in that status or in a keep decision.
+optim_case <- function(nm) {
   d <- reference$data
-  for (nm in names(reference$screens)) {
+  got <- .engine_screen(d, .engine_roster()[[nm]])
+  want <- reference$screens[[nm]]
+  fits <- attr(got, "fits")
+  conv_got <- fits$converged %in% TRUE
+  conv_want <- want$fits$converged %in% TRUE
+  same <- conv_got == conv_want
+  flipped <- got$.keep != want$.keep
+  list(
+    got = got, want = want, fits = fits,
+    same = same, both = conv_got & conv_want,
+    in_same = d$id %in% fits$.group[same],
+    differs = !same | fits$.group %in% d$id[flipped]
+  )
+}
+
+test_that("rules without an optimiser return the frozen columns and fits", {
+  d <- reference$data
+  for (nm in setdiff(names(reference$screens), optim_rules)) {
     got <- .engine_screen(d, .engine_roster()[[nm]])
     want <- reference$screens[[nm]]
-    fits <- attr(got, "fits")
 
     expect_equal(got$.rule, want$.rule, info = nm)
+    expect_equal(got$.prob, want$.prob, info = nm)
+    expect_equal(attr(got, "fits"), want$fits, info = nm)
+  }
+})
 
-    if (nm %in% optim_rules) {
-      wf <- want$fits
-      expect_equal(names(fits), names(wf), info = nm)
-      expect_equal(fits$.group, wf$.group, info = nm)
+test_that("the optimiser-fitted rule keeps the frozen trials", {
+  for (nm in optim_rules) {
+    case <- optim_case(nm)
+    got <- case$got
+    want <- case$want
 
-      conv_got <- fits$converged %in% TRUE
-      conv_want <- wf$converged %in% TRUE
-      same <- conv_got == conv_want
-      both <- conv_got & conv_want
-      expect_lte(sum(!same), max_divergent_groups)
+    expect_equal(got$.rule, want$.rule, info = nm)
+    expect_equal(names(case$fits), names(want$fits), info = nm)
+    # computed from the group's trials before the fit, so exact wherever the
+    # right trials reach the right group
+    exact <- c(
+      ".group", "n_trials", "n_fitted", "distribution", "bound_lower",
+      "bound_upper", "bound_inverted", "bound_excludes_fast",
+      "bound_excludes_slow"
+    )
+    expect_equal(case$fits[exact], want$fits[exact], info = nm)
 
-      num_cols <- setdiff(names(fits), "iterations")
-      expect_equal(
-        fits[both, num_cols], wf[both, num_cols],
-        tolerance = 1e-2, info = nm
-      )
+    expect_lte(sum(case$differs), max_divergent_groups)
+    d <- reference$data
+    ungrouped <- !(d$id %in% case$fits$.group)
+    expect_equal(got$.keep[ungrouped], want$.keep[ungrouped], info = nm)
+    agree <- !(d$id %in% case$fits$.group[case$differs])
+    expect_equal(got$.reason[agree], want$.reason[agree], info = nm)
+  }
+})
 
-      in_same <- d$id %in% fits$.group[same]
-      flipped <- which(in_same & got$.keep != want$.keep)
-      expect_lte(length(flipped) / sum(in_same), max_flip_share)
-      # drift can only flip a trial whose posterior sits at the threshold
-      expect_true(all(abs(want$.prob[flipped] - 0.5) < 0.05), info = nm)
-      agree <- in_same & !(seq_along(in_same) %in% flipped)
-      expect_equal(got$.reason[agree], want$.reason[agree], info = nm)
-      expect_equal(
-        got$.prob[in_same], want$.prob[in_same],
-        tolerance = 1e-3, info = nm
-      )
-    } else {
-      expect_equal(got$.prob, want$.prob, info = nm)
-      expect_equal(fits, want$fits, info = nm)
-    }
+test_that("the optimiser-fitted rule reproduces the frozen fits", {
+  skip_on_cran()
+  for (nm in optim_rules) {
+    case <- optim_case(nm)
+    got <- case$got
+    want <- case$want
+
+    # the iteration count moves with the optimiser's path while the parameters
+    # it ends on stay within tolerance, so it is not compared
+    num_cols <- setdiff(names(case$fits), "iterations")
+    expect_equal(
+      case$fits[case$both, num_cols], want$fits[case$both, num_cols],
+      tolerance = 1e-2, info = nm
+    )
+
+    flipped <- which(case$in_same & got$.keep != want$.keep)
+    # a decision may differ only for a trial whose posterior sits at the
+    # threshold
+    expect_true(all(abs(want$.prob[flipped] - 0.5) < 0.05), info = nm)
+    expect_equal(
+      got$.prob[case$in_same], want$.prob[case$in_same],
+      tolerance = 1e-3, info = nm
+    )
   }
 })
 

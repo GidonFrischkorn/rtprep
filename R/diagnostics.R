@@ -34,7 +34,10 @@
 #'     \item{`bf_01`}{Savage–Dickey Bayes factor for guessing against not.}
 #'     \item{`guess_in_hdi`}{whether `chance` falls inside the interval.}
 #'     \item{`bf_evidence`}{the Bayes factor on Jeffreys' scale.}
-#'     \item{`posterior_alpha`, `posterior_beta`, `n_tested`, `rt_threshold`,
+#'     \item{`n_tested`}{number of trials the test used: excluded, fast, and
+#'       with a response. A trial whose response is missing is not tested and
+#'       not counted.}
+#'     \item{`posterior_alpha`, `posterior_beta`, `rt_threshold`,
 #'       `threshold_type`, `credible_mass`, `mean_rt_tested`}{the inputs and
 #'       intermediates, so a results table is self-describing.}
 #'   }
@@ -43,6 +46,8 @@
 #' The test looks only at trials that were **both excluded and fast**. Slow
 #' exclusions are a different claim: a slow contaminant is an attention lapse,
 #' not a guess, and there is no reason to expect chance accuracy from one.
+#' Among those trials, one with a missing `response` is left out, since it is
+#' neither a correct response nor an error.
 #'
 #' This is the diagnostic counterpart of `rule_mixture(use_accuracy = TRUE)`:
 #' one checks accuracy after flagging, the other uses it during. The package's
@@ -50,9 +55,10 @@
 #' actively hurts when contaminants keep their accuracy, which makes this
 #' currently the safer of the two instruments.
 #'
-#' When no trial is both excluded and fast, the row comes back with
-#' `n_tested = 0` and `NA` statistics rather than an error. In a simulation that
-#' cell is common, and informative: it means the rule removed nothing fast.
+#' When no trial with a response is both excluded and fast, the row comes back
+#' with `n_tested = 0` and `NA` statistics rather than an error. In a
+#' simulation that cell is common, and informative: it means the rule removed
+#' nothing fast.
 #'
 #' @references
 #' Jeffreys, H. (1961). *Theory of Probability* (3rd ed.). Oxford University
@@ -108,6 +114,11 @@ check_guessing <- function(keep, rt, response,
   # only trials that were both excluded and fast: a slow exclusion is an
   # attention lapse, and there is no reason to expect chance accuracy from one
   tested <- !is.na(keep) & !keep & !is.na(rt) & rt < cut
+  if (any(tested)) {
+    # a trial without a response is neither a correct response nor an error
+    is_upper <- .as_upper(response)
+    tested <- tested & !is.na(is_upper)
+  }
   n_tested <- sum(tested)
 
   empty <- data.frame(
@@ -122,8 +133,7 @@ check_guessing <- function(keep, rt, response,
     return(empty)
   }
 
-  is_upper <- .as_upper(response)
-  n_upper <- sum(is_upper[tested], na.rm = TRUE)
+  n_upper <- sum(is_upper[tested])
   posterior_alpha <- prior_alpha + n_upper
   posterior_beta <- prior_beta + (n_tested - n_upper)
 

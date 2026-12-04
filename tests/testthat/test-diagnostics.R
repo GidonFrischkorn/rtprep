@@ -196,6 +196,42 @@ test_that("check_guessing() rejects malformed input", {
   )
 })
 
+test_that("a trial without a response is neither tested nor counted", {
+  # ten excluded fast trials: five without a response, then five errors
+  keep <- rep(FALSE, 10)
+  rt <- rep(c(0.1, 0.2), each = 5)
+  out <- check_guessing(keep, rt, c(rep(NA, 5), rep(0, 5)),
+    threshold_type = "absolute", rt_threshold = 0.5
+  )
+
+  expect_equal(out$n_tested, 5L)
+  expect_equal(out$prop_upper, 0)
+  # five errors on the uniform prior give Beta(1, 6), whose density at one
+  # half is 6 * 0.5^5; the prior's density there is 1
+  expect_equal(out$posterior_alpha, 1)
+  expect_equal(out$posterior_beta, 6)
+  expect_equal(out$bf_01, 6 * 0.5^5)
+  expect_equal(out$mean_rt_tested, 0.2)
+
+  labelled <- check_guessing(
+    keep, rt, c(rep(NA, 5), "correct", "correct", rep("error", 3)),
+    threshold_type = "absolute", rt_threshold = 0.5
+  )
+  expect_equal(labelled$n_tested, 5L)
+  expect_equal(labelled$prop_upper, 2 / 5)
+})
+
+test_that("fast exclusions that all lack a response give the empty row", {
+  out <- check_guessing(rep(FALSE, 4), rep(0.2, 4), rep(NA_real_, 4),
+    threshold_type = "absolute", rt_threshold = 0.5
+  )
+
+  expect_equal(out$n_tested, 0L)
+  expect_true(is.na(out$bf_01))
+  expect_true(is.na(out$prop_upper))
+  expect_true(is.na(out$mean_rt_tested))
+})
+
 test_that("a screening rule's output drops straight in", {
   # the argument is `keep`, not a contaminant flag, so no negation is needed
   set.seed(109)

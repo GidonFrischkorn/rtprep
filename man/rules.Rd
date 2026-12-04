@@ -271,6 +271,16 @@ than of either package. It is still a reason to check
 \code{attr(x, "fits")$contaminant_prop} against what you expected rather than
 trusting the default.
 
+The ex-Gaussian core also has no closed-form update: its parameters are
+found by numerical optimisation inside every EM step, where the lognormal
+and inverse Gaussian cores are updated exactly. For some groups that
+optimisation stops early. The fit is then still reported as converged, but
+the \verb{par_*} values and \code{loglik} in \code{attr(x, "fits")} are not the
+maximum-likelihood values, and they can differ between platforms, as can
+whether a group converges at all. The keep decisions usually change little,
+but a group whose fit ends elsewhere can keep other trials. Read a single
+group's ex-Gaussian parameters with that in mind.
+
 When the EM does not converge, or a group has fewer than five trials inside
 the bounds, \strong{nothing is flagged} and \code{attr(x, "fits")$converged} is
 \code{FALSE}. \code{rt_screen()} warns once for the whole call, naming how many groups
