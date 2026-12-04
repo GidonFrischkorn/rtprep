@@ -423,6 +423,11 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     return(paste0(head, "."))
   }
   span <- .fmt_pct_range(cells$min, cells$max)
+  if (is.null(span)) {
+    return(paste0(
+      head, ", the same ", .fmt_pct(cells$min), " from every cell."
+    ))
+  }
   where <- if (has_grouping) {
     " per cell"
   } else {
@@ -578,7 +583,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 }
 
 # Widen the precision until the two endpoints read differently, so that a range
-# never prints as "between 4% and 4%".
+# never prints as "between 4% and 4%". NULL when no precision separates them.
 .fmt_pct_range <- function(lo, hi) {
   for (digits in 0:2) {
     a <- format(round(100 * lo, digits), trim = TRUE, nsmall = digits)
@@ -587,7 +592,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
       return(paste0("between ", a, "% and ", b, "%"))
     }
   }
-  paste0("the same ", .fmt_pct(lo), " from every cell")
+  NULL
 }
 
 .ordinal_word <- function(n) {

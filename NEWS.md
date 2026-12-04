@@ -1,5 +1,8 @@
 # rtprep (development version)
 
+* `report_screening()` no longer writes "the same 5.0% from every cell per
+  cell" when every cell lost the same share of its trials.
+
 * `rule_all()`, `rule_any()` and `rule_then()` now stop when they are built
   with a rule that works across every group at once, such as
   `rule_hierarchical()`, and say what to do instead. Before, the combination

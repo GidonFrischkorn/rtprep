@@ -347,3 +347,17 @@ test_that("the policy clause appears only when it changes the answer", {
   ))
   expect_match(drawn$text, "single draw")
 })
+
+test_that("equal drop rates in every cell read as one rate, not a doubled phrase", {
+  # each cell drops its slowest trial: 1 of 20 in every one of the three cells
+  rt <- rep(seq(0.3, 1.2, length.out = 20), 3)
+  scr <- rt_screen(
+    rt, rule_custom("slowest", function(rt) rt < max(rt)),
+    .by = rep(c("a", "b", "c"), each = 20)
+  )
+  text <- report_screening(scr, groups = "participant")$text
+
+  expect_match(text, "\\(5\\.0%\\), the same 5\\.0% from every cell\\.")
+  expect_no_match(text, "every cell per cell", fixed = TRUE)
+  expect_no_match(text, "every cell across", fixed = TRUE)
+})
