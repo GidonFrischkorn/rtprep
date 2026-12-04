@@ -346,7 +346,8 @@
 #' @param st0 Range of across-trial variability in non-decision time, in
 #'   seconds. The per-trial non-decision time is uniform on `ndt ± st0 / 2`,
 #'   the centred parameterization, so the mean response time is invariant and
-#'   only the leading edge smears.
+#'   only the leading edge smears. At most `2 * ndt`: a wider range would
+#'   make the non-decision time negative on some trials.
 #' @param anticipation_anchor Observable the anticipation band is centred on:
 #'   the minimum (`"min"`) or the 10th percentile (`"q10"`) of the clean
 #'   trials generated in this call.
@@ -454,6 +455,13 @@ r_contaminated <- function(n, generator = c("ddm", "rdm"),
     )
   )
   par <- .check_generator_par(par, generator)
+  # the per-trial non-decision time is uniform on ndt +/- st0 / 2, so a wider
+  # range draws negative non-decision times and with them negative RTs
+  .stopif(st0 > 2 * par$ndt, paste0(
+    "'st0' (", st0, ") must not exceed twice the non-decision time ",
+    "'par$ndt' (", par$ndt, "): the per-trial non-decision time is uniform ",
+    "on ndt +/- st0 / 2 and would be negative on some trials."
+  ))
 
   core <- .r_core(n, generator, par, st0, dt)
   rt <- core$rt

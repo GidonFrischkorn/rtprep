@@ -6,6 +6,11 @@
   the proportion correct and could turn evidence for guessing into evidence
   against it.
 
+* `r_contaminated()` stops with an error when `st0` is larger than twice the
+  non-decision time. Such a call used to return negative response times,
+  because the per-trial non-decision time, uniform on `ndt ± st0 / 2`, could
+  be negative.
+
 # rtprep 0.1.0
 
 Initial CRAN release. `rtprep` gives the response time preprocessing steps
