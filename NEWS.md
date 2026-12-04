@@ -1,5 +1,10 @@
 # rtprep (development version)
 
+* `check_guessing()` now checks `rt` as `rt_screen()` does: text, non-positive
+  and infinite response times are errors, and values that look like
+  milliseconds give the usual warning. Before, they were accepted and gave an
+  answer built on them.
+
 * In `screen_compare()`, a custom rule whose reason is called `n_trials`,
   `n_dropped`, `prop_dropped`, `.group` or `.rule` no longer overwrites that
   column of `drops`; the count for the reason gets a suffix, such as

@@ -12,7 +12,8 @@
 #'   [rt_screen()]. Note this is the *keep* flag, not a contaminant flag, which
 #'   is `rtprep`'s convention throughout, so a screen's output drops straight
 #'   in.
-#' @param rt Numeric vector of response times, in seconds.
+#' @param rt Numeric vector of response times, in seconds: positive and finite
+#'   where observed, `NA` where missing, as for [rt_screen()].
 #' @param response Response coding of the same length, in any form
 #'   [rt_screen()] accepts.
 #' @param threshold_type Whether `rt_threshold` is a quantile of the response
@@ -86,6 +87,7 @@ check_guessing <- function(keep, rt, response,
     !is.logical(keep) || length(keep) == 0L,
     "'keep' must be a non-empty logical vector."
   )
+  .check_rt(rt)
   .stopif(
     length(rt) != length(keep) || length(response) != length(keep),
     "'rt' and 'response' must have the same length as 'keep'."
