@@ -16,16 +16,21 @@ test_that("the fixture is the data set this file builds", {
 # likelihood, or without convergence, in which case the rule keeps the group's
 # trials. Its fitted parameters and probabilities therefore differ between
 # platforms, as can whether a group converges, and a group whose fit ends
-# elsewhere can keep other trials. So this rule is compared on every platform
-# on the bookkeeping and the bounds exactly and on the keep decisions within
-# the two allowances below, and on its fitted parameters and probabilities
-# only off CRAN.
+# elsewhere can keep other trials, 12 of its 60 in the widest case seen. So
+# differing groups are counted, not differing trials. With the starting values
+# perturbed by one ulp to 1e-8, 600 fits of this data set differed from the
+# fixture in at most 2 groups, and in all but one fit in at most 1, counting a
+# group that differs in convergence status or in any keep decision. An error
+# in the bookkeeping moves every group. On every platform this rule is
+# therefore compared on the bookkeeping and the bounds exactly and on the keep
+# decisions outside at most that many groups, and on its fitted parameters and
+# probabilities only off CRAN.
 optim_rules <- "mix_exgaussian"
 max_divergent_groups <- 2L
-max_flip_share <- 0.005
 
-# The screen of an optimiser-fitted rule next to the fixture's, with the rows
-# of the groups whose convergence status agrees.
+# The screen of an optimiser-fitted rule next to the fixture's, with the
+# groups whose convergence status agrees and the groups that differ from the
+# fixture in that status or in a keep decision.
 optim_case <- function(nm) {
   d <- reference$data
   got <- .engine_screen(d, .engine_roster()[[nm]])
@@ -34,10 +39,12 @@ optim_case <- function(nm) {
   conv_got <- fits$converged %in% TRUE
   conv_want <- want$fits$converged %in% TRUE
   same <- conv_got == conv_want
+  flipped <- got$.keep != want$.keep
   list(
     got = got, want = want, fits = fits,
     same = same, both = conv_got & conv_want,
-    in_same = d$id %in% fits$.group[same]
+    in_same = d$id %in% fits$.group[same],
+    differs = !same | fits$.group %in% d$id[flipped]
   )
 }
 
@@ -70,10 +77,11 @@ test_that("the optimiser-fitted rule keeps the frozen trials", {
     )
     expect_equal(case$fits[exact], want$fits[exact], info = nm)
 
-    expect_lte(sum(!case$same), max_divergent_groups)
-    flipped <- case$in_same & got$.keep != want$.keep
-    expect_lte(sum(flipped) / sum(case$in_same), max_flip_share)
-    agree <- case$in_same & !flipped
+    expect_lte(sum(case$differs), max_divergent_groups)
+    d <- reference$data
+    ungrouped <- !(d$id %in% case$fits$.group)
+    expect_equal(got$.keep[ungrouped], want$.keep[ungrouped], info = nm)
+    agree <- !(d$id %in% case$fits$.group[case$differs])
     expect_equal(got$.reason[agree], want$.reason[agree], info = nm)
   }
 })
