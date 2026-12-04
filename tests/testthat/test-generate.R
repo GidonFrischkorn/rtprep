@@ -93,6 +93,32 @@ test_that("st0 smears the leading edge without moving the mean", {
   expect_lt(min(smeared$rt), min(smooth$rt))
 })
 
+test_that("r_contaminated() refuses an st0 wider than twice the ndt", {
+  # the per-trial ndt is uniform on ndt +/- st0 / 2: a wider range draws
+  # negative non-decision times, and with them negative response times
+  expect_error(
+    r_contaminated(10, par = list(ndt = 0.1), st0 = 1),
+    "'st0' \\(1\\).*'par\\$ndt' \\(0\\.1\\)"
+  )
+  expect_error(
+    r_contaminated(10, generator = "rdm", par = list(ndt = 0.1), st0 = 0.25),
+    "'st0' \\(0\\.25\\).*'par\\$ndt' \\(0\\.1\\)"
+  )
+  # against the default ndt of 0.30 as well
+  expect_error(r_contaminated(10, st0 = 0.7), "'par\\$ndt' \\(0\\.3\\)")
+})
+
+test_that("r_contaminated() accepts an st0 of exactly twice the ndt", {
+  withr::local_seed(105)
+  for (generator in c("ddm", "rdm")) {
+    d <- r_contaminated(
+      2000,
+      generator = generator, par = list(ndt = 0.1), st0 = 0.2, rate = 0
+    )
+    expect_gt(min(d$rt), 0)
+  }
+})
+
 # ---- observable-space matching ---------------------------------------------
 
 test_that("matching hits the target observables for the ddm", {
