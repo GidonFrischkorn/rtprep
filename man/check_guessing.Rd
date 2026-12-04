@@ -51,7 +51,10 @@ proportion.}
 \item{\code{bf_01}}{Savage–Dickey Bayes factor for guessing against not.}
 \item{\code{guess_in_hdi}}{whether \code{chance} falls inside the interval.}
 \item{\code{bf_evidence}}{the Bayes factor on Jeffreys' scale.}
-\item{\code{posterior_alpha}, \code{posterior_beta}, \code{n_tested}, \code{rt_threshold},
+\item{\code{n_tested}}{number of trials the test used: excluded, fast, and
+with a response. A trial whose response is missing is not tested and
+not counted.}
+\item{\code{posterior_alpha}, \code{posterior_beta}, \code{rt_threshold},
 \code{threshold_type}, \code{credible_mass}, \code{mean_rt_tested}}{the inputs and
 intermediates, so a results table is self-describing.}
 }
@@ -68,6 +71,8 @@ A Beta-Binomial test with a Savage–Dickey Bayes factor, ported from
 The test looks only at trials that were \strong{both excluded and fast}. Slow
 exclusions are a different claim: a slow contaminant is an attention lapse,
 not a guess, and there is no reason to expect chance accuracy from one.
+Among those trials, one with a missing \code{response} is left out, since it is
+neither a correct response nor an error.
 
 This is the diagnostic counterpart of \code{rule_mixture(use_accuracy = TRUE)}:
 one checks accuracy after flagging, the other uses it during. The package's
@@ -75,9 +80,10 @@ own tests found that the latter collapses on overlapping contamination and
 actively hurts when contaminants keep their accuracy, which makes this
 currently the safer of the two instruments.
 
-When no trial is both excluded and fast, the row comes back with
-\code{n_tested = 0} and \code{NA} statistics rather than an error. In a simulation that
-cell is common, and informative: it means the rule removed nothing fast.
+When no trial with a response is both excluded and fast, the row comes back
+with \code{n_tested = 0} and \code{NA} statistics rather than an error. In a
+simulation that cell is common, and informative: it means the rule removed
+nothing fast.
 }
 \examples{
 set.seed(3)

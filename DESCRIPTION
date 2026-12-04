@@ -1,6 +1,6 @@
 Package: rtprep
 Title: Screening, Trimming, and Aggregating Response Time Data
-Version: 0.1.0.9000
+Version: 0.1.1.9000
 Authors@R:
     person("Gidon T.", "Frischkorn", , "gfrischkorn@icloud.com",
            role = c("aut", "cre", "cph"),
@@ -50,4 +50,4 @@ Config/Needs/website: rmarkdown, ggplot2, dplyr, tidyr
 VignetteBuilder: knitr
 LazyData: true
 Language: en-GB
-Config/roxygen2/version: 8.1.0
+Config/roxygen2/version: 8.1.2
