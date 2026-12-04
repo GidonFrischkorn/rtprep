@@ -183,14 +183,13 @@ is a dispatch target; one of four lines or fewer needs three callers, and a
 numerical or parsing unit that tests call directly may have one. Otherwise it
 is inlined. Comments say why the code does something; they do not narrate it,
 and they carry no dates, milestones, decision numbers or pointers to files
-outside the repository. A function that is not exported has no roxygen block,
-only up to three `#` lines.
+outside the repository. A function that is neither exported nor a registered
+S3 method has no roxygen block, only up to three `#` lines.
 
 **Tests.** Reach code through an exported function or an S3 generic and name
 the behaviour in the title; call an internal directly only as a numerical or
 parsing unit. Draws use `withr::local_seed()`. A fit or optimiser result is
-compared on CRAN only through quantities that are stable across platforms. Say
-in the pull request what you broke to watch a new test fail.
+compared on CRAN only through quantities that are stable across platforms.
 
 **Other packages' generics.** Register a method with
 `@exportS3Method pkg::generic` instead of importing the package, keep the
