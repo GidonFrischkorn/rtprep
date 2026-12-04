@@ -8,8 +8,8 @@ r-oldrel-macos-arm64, and two bugs.
 The failing test compared the fitted parameters of an ex-Gaussian mixture with
 values stored on another platform. The mixture is fitted by EM, and for the
 ex-Gaussian each M-step calls `stats::optim(method = "L-BFGS-B")`. One of the
-38 groups in the test data came out with sigma 0.001 on that flavour against
-the stored 0.020.
+38 groups the rule fits in the test data came out with sigma 0.001 on that
+flavour against the stored 0.020.
 
 What I established for that group before changing the test:
 
@@ -21,16 +21,20 @@ What I established for that group before changing the test:
   result. It has the higher likelihood (17.8 against 14.1).
 * Which of the two a platform reaches turns on a single rounding step:
   perturbing the starting values by one ulp changed where the fit ended in 44
-  of 100 runs.
+  of 100 runs, in 19 of them without convergence, where the rule keeps all of
+  the group's trials.
 * Both fits keep the same trials: the same 2 of the group's 60 are dropped and
   no keep decision differs.
 
-So the package screens the data identically on that flavour, and the test was
-comparing a quantity that is not stable across platforms.
+So a fit at the value that flavour reports screens the group like the stored
+one, and the test was comparing a quantity that is not stable across
+platforms.
 
 What changed: for this rule the test now compares, on every platform, the
 group bookkeeping, the bounds of the uniform component and the keep decisions.
-The comparison of the fitted parameters runs where `skip_on_cran()` allows it.
+As before, up to 2 groups may differ in whether the fit converges and up to
+0.5 % of the keep decisions may differ. The comparison of the fitted
+parameters runs where `skip_on_cran()` allows it.
 The rules that involve no numerical optimiser are still compared exactly
 everywhere. No function's result changed for this fix.
 
@@ -38,8 +42,11 @@ everywhere. No function's result changed for this fix.
 
 * `check_guessing()` counted a trial with a missing response as an error. Such
   trials are now left out of the test.
-* `r_contaminated()` returned negative response times when `st0` was larger
-  than twice the non-decision time. It now stops with an error.
+* `r_contaminated()` could return negative response times when `st0` was
+  larger than twice the non-decision time. It now stops with an error.
+* `?rule_mixture` now says that the ex-Gaussian parameters reported for a
+  group can be the point where the optimisation stopped and can differ between
+  platforms.
 
 ## R CMD check results
 
@@ -48,9 +55,10 @@ everywhere. No function's result changed for this fix.
 ## Test environments
 
 * local macOS 27.2.1, R 4.6.1 (2026-06-24), aarch64-apple-darwin23:
-  `R CMD check --as-cran` on the built tarball, 0 errors, 0 warnings. The CRAN
-  incoming check ran without network access, so its URL note says nothing.
-  [Replace with the result of a run that is online.]
+  `R CMD check --as-cran` on the built tarball, 0 errors, 0 warnings, 1 note.
+  The note is from the CRAN incoming check, which ran without network access
+  and could not reach the ORCID URL. [Replace with the result of a run that
+  is online.]
 * win-builder R-devel, R-release, R-oldrelease: [to be added]
 * R 4.5 on macOS arm64, the flavour that failed: [to be added, from R-hub or
   the macOS builder, or stated as not available]
