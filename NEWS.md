@@ -1,5 +1,10 @@
 # rtprep (development version)
 
+* `rule_all()`, `rule_any()` and `rule_then()` now stop when they are built
+  with a rule that works across every group at once, such as
+  `rule_hierarchical()`, and say what to do instead. Before, the combination
+  was built and failed with "not yet implemented" when it was screened.
+
 * A custom rule with a parameter called `rules` no longer fails with
   "$ operator is invalid for atomic vectors" when it is screened or reported.
 

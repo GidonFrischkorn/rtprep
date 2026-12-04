@@ -14,7 +14,10 @@ rule_any(...)
 rule_then(..., threshold = 0.5)
 }
 \arguments{
-\item{...}{Two or more rule objects.}
+\item{...}{Two or more rule objects. A rule that works across every group at
+once, such as \code{\link[=rule_hierarchical]{rule_hierarchical()}}, cannot be a component: building the
+combination stops with an error. Screen it separately and combine the
+\code{.keep} columns.}
 
 \item{threshold}{Probability above which a trial survives a stage and is
 passed to the next. Only \code{rule_then()} takes this: which trials the later
