@@ -566,6 +566,11 @@ adjust_accuracy <- function(n_upper, n_trials, contaminant_prop,
 #' @return A `data.frame` with `drift`, `bound`, `ndt`, and a logical
 #'   `edge_corrected`, one row per input element (inputs recycle to a common
 #'   length). `edge_corrected` flags the rows that needed the correction below.
+#'   A row comes back with `NA` in `drift`, `bound` and `ndt`, and no warning,
+#'   when any of its inputs is missing, when `var_rt` is not a positive finite
+#'   number, or when `accuracy` is 0, 0.5 or 1 from a single trial, which leaves
+#'   no room for the correction. An input that is missing throughout may be of
+#'   any type.
 #'
 #' @details
 #' The equations divide by `logit(accuracy)` and break down at accuracies of 0,
@@ -602,15 +607,22 @@ adjust_accuracy <- function(n_upper, n_trials, contaminant_prop,
 #' @export
 ez_ddm <- function(mean_rt, var_rt, accuracy, n_trials, s = 1) {
   .check_scalar(s, "s", lower = 0, incl_lower = FALSE)
-  for (arg in list(
-    list(mean_rt, "mean_rt"), list(var_rt, "var_rt"),
-    list(accuracy, "accuracy"), list(n_trials, "n_trials")
-  )) {
+  # a bare NA is logical, and a column that is missing everywhere may be of any
+  # type; neither is a reason to refuse the call
+  as_number <- function(x, name) {
+    if (is.atomic(x) && length(x) > 0L && all(is.na(x))) {
+      return(as.numeric(x))
+    }
     .stopif(
-      !is.numeric(arg[[1]]),
-      paste0("'", arg[[2]], "' must be numeric, not ", class(arg[[1]])[1], ".")
+      !is.numeric(x),
+      paste0("'", name, "' must be numeric, not ", class(x)[1], ".")
     )
+    x
   }
+  mean_rt <- as_number(mean_rt, "mean_rt")
+  var_rt <- as_number(var_rt, "var_rt")
+  accuracy <- as_number(accuracy, "accuracy")
+  n_trials <- as_number(n_trials, "n_trials")
   .stopif(
     any(accuracy < 0 | accuracy > 1, na.rm = TRUE),
     "'accuracy' must be between 0 and 1."
@@ -639,18 +651,23 @@ ez_ddm <- function(mean_rt, var_rt, accuracy, n_trials, s = 1) {
 
   # Wagenmakers et al.'s edge correction: the equations divide by logit(Pc), so
   # 0, 0.5 and 1 all have to be nudged by half a trial
+  # every shift is read off the accuracy that came in: a corrected value must
+  # not be corrected again by the next line
   shift <- 1 / (2 * n_trials)
   pc <- accuracy
-  corrected <- !is.na(pc) & pc %in% c(0, 0.5, 1)
-  pc[!is.na(pc) & pc == 1] <- 1 - shift[!is.na(pc) & pc == 1]
-  pc[!is.na(pc) & pc == 0] <- shift[!is.na(pc) & pc == 0]
-  pc[!is.na(pc) & pc == 0.5] <- 0.5 + shift[!is.na(pc) & pc == 0.5]
+  corrected <- !is.na(accuracy) & accuracy %in% c(0, 0.5, 1)
+  at_one <- !is.na(accuracy) & accuracy == 1
+  at_zero <- !is.na(accuracy) & accuracy == 0
+  at_half <- !is.na(accuracy) & accuracy == 0.5
+  pc[at_one] <- 1 - shift[at_one]
+  pc[at_zero] <- shift[at_zero]
+  pc[at_half] <- 0.5 + shift[at_half]
 
   s2 <- s^2
   # a single trial leaves no room for the correction: 0 and 1 both land on 0.5,
   # where the equations break down for a different reason
   usable <- !is.na(pc) & !is.na(var_rt) & !is.na(mean_rt) & !is.na(n_trials) &
-    var_rt > 0 & !(corrected & n_trials < 2)
+    is.finite(var_rt) & var_rt > 0 & !(corrected & n_trials < 2)
 
   drift <- bound <- ndt <- rep(NA_real_, n)
   if (any(usable)) {

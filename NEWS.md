@@ -1,5 +1,10 @@
 # rtprep (development version)
 
+* `ez_ddm()` accepts a missing value of any type, such as a bare `NA`, and
+  returns a row of `NA` for it. A variance that is infinite or `NaN` now also
+  gives `NA` instead of numbers that mean nothing. `?ez_ddm` lists the inputs
+  that give an `NA` row.
+
 * A custom rule whose diagnostics have a column called `.group`, `n_trials`,
   `n_dropped` or `prop_dropped` now stops with an error that says the name is
   reserved. Before, the table from `screen_fits()` came back with two columns
