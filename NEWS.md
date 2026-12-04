@@ -1,5 +1,9 @@
 # rtprep (development version)
 
+* `?rt_summary` now says that `n_upper` and `n_trials` count the trials passed
+  in whatever the method or weights, that `mean_rt` is over all of them, and
+  that it holds the median under `method = "robust"`. No number changes.
+
 * `ez_ddm()` accepts a missing value of any type, such as a bare `NA`, and
   returns a row of `NA` for it. A variance that is infinite or `NaN` now also
   gives `NA` instead of numbers that mean nothing. `?ez_ddm` lists the inputs

@@ -14,7 +14,10 @@
 #'   boundary and is left out of both, but still counts towards `n_trials`, as
 #'   in `bmm`, so `n_upper / n_trials` understates accuracy when responses are
 #'   missing. Drop those trials first if that matters.
-#' @param method How the moments are computed.
+#' @param method How the moments are computed. Whichever it is, `n_upper` and
+#'   `n_trials` count the trials passed in, trimmed, Winsorized or contaminant
+#'   trials included, and `mean_rt` is a mean over all of them rather than over
+#'   correct trials only. With `"robust"` it holds the median.
 #'
 #'   * `"simple"` gives the sample mean and variance. The baseline, and what
 #'     almost everyone does.
@@ -35,7 +38,10 @@
 #'   [rule_mixture()].
 #' @param robust_scale Spread statistic for `method = "robust"`.
 #' @param weights Optional per-trial weights, typically the `.prob` column of
-#'   [rt_screen()]. Defined for `method = "simple"` only.
+#'   [rt_screen()]. Defined for `method = "simple"` only. Weights enter the
+#'   moments and not the counts: a trial with weight 0 still counts in
+#'   `n_upper` and `n_trials`. To count only the trials a screen kept, subset
+#'   them first (see the examples).
 #' @param trim Proportion of trials cut from *each* tail by
 #'   `method = "trimmed"` and `method = "winsorized"`, as in
 #'   [base::mean()]. `floor(n * trim)` trials go from each end.
@@ -58,6 +64,13 @@
 #'
 #'   `contaminant_prop` is `NA` for every method but `"mixture"`, which is the
 #'   only one that estimates it.
+#'
+#'   `n_trials` counts the trials passed in that have a response time and
+#'   `n_upper` those of them with an upper-boundary response, whatever `method`
+#'   and `weights`; neither is reduced by trimming, by weights of zero or by the
+#'   mixture's contaminant trials. `mean_rt` is over all of these trials, not
+#'   over correct trials only, and under `method = "robust"` it holds the
+#'   median.
 #'
 #' @details
 #' # Two ways of not letting contaminants count
@@ -137,6 +150,11 @@
 #' # a probabilistic screen can feed aggregation without a threshold
 #' scr <- rt_screen(rt, rule = rule_sd(2))
 #' rt_summary(rt, correct, weights = scr$.prob, min_trials = 5)
+#'
+#' # weights change the moments but not the counts; subsetting changes both
+#' kept <- correct == 1
+#' rt_summary(rt, correct, weights = as.numeric(kept), min_trials = 5)
+#' rt_summary(rt[kept], correct[kept], min_trials = 5)
 #'
 #' @export
 rt_summary <- function(rt, response = NULL,
