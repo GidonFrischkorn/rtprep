@@ -1,134 +1,63 @@
-## Resubmission
+## Patch release
 
-This is a resubmission. In response to the comment on `:::` in
-`man/rules_experimental.Rd`, in this version I have:
+This is rtprep 0.1.1. It fixes the test failure that rtprep 0.1.0 shows on
+r-oldrel-macos-arm64, and two bugs.
 
-* Removed `:::` from the documentation. The help page `rules_experimental`
-  documents two unexported rules; its examples called them through
-  `rtprep:::` and its description named that route. The examples are removed,
-  since the functions are not exported, and the description no longer refers
-  to `:::`. No help page contains `:::` now.
-* Removed `rtprep:::` from the tests, where it was redundant: the tests run
-  inside the package namespace.
-* Added two tests that keep it that way. One reads the installed help pages
-  for `:::`. The other checks the package sources against the reviewer rules
-  that `R CMD check` does not enforce, among them `:::` and examples for
-  unexported functions; it needs the source tree, so it skips under
-  `R CMD check`.
+## The ERROR on r-oldrel-macos-arm64
 
-The `:::` left in the sources are in comments, in the test that searches the
-help pages for it, and in nine test calls to unexported functions of 'bmm',
-against which the mixture EM is checked for equivalence; those tests are
-skipped on CRAN. No R code and no documentation
-uses `:::`, and no function's code changed in this version.
+The failing test compared the fitted parameters of an ex-Gaussian mixture with
+values stored on another platform. The mixture is fitted by EM, and for the
+ex-Gaussian each M-step calls `stats::optim(method = "L-BFGS-B")`. One of the
+38 groups in the test data came out with sigma 0.001 on that flavour against
+the stored 0.020.
+
+What I established for that group before changing the test:
+
+* The stored value is not an optimum. It is the point where the optimiser's
+  line search stopped; the package then keeps the previous parameters, and the
+  EM meets its tolerance.
+* The value r-oldrel-macos-arm64 reports is what the same optimiser step gives
+  when it completes. I reproduced it on my machine by keeping that step's
+  result. It has the higher likelihood (17.8 against 14.1).
+* Which of the two a platform reaches turns on a single rounding step:
+  perturbing the starting values by one ulp changed where the fit ended in 44
+  of 100 runs.
+* Both fits keep the same trials: the same 2 of the group's 60 are dropped and
+  no keep decision differs.
+
+So the package screens the data identically on that flavour, and the test was
+comparing a quantity that is not stable across platforms.
+
+What changed: for this rule the test now compares, on every platform, the
+group bookkeeping, the bounds of the uniform component and the keep decisions.
+The comparison of the fitted parameters runs where `skip_on_cran()` allows it.
+The rules that involve no numerical optimiser are still compared exactly
+everywhere. No function's result changed for this fix.
+
+## Other changes
+
+* `check_guessing()` counted a trial with a missing response as an error. Such
+  trials are now left out of the test.
+* `r_contaminated()` returned negative response times when `st0` was larger
+  than twice the non-decision time. It now stops with an error.
 
 ## R CMD check results
 
-0 errors | 0 warnings | 1 note
-
-* This is a new release.
-
-The single NOTE comes from the CRAN incoming check and is identical on all
-three win-builder versions (R-devel, R-release, R-oldrelease), both for the
-first submission (2026-09-14) and for this resubmission (2026-09-24); quoted
-here from the R-devel run of 2026-09-24:
-
-```text
-Maintainer: 'Gidon T. Frischkorn <gfrischkorn@icloud.com>'
-
-New submission
-
-Possibly misspelled words in DESCRIPTION:
-  EZ (15:31, 22:39)
-  Grasman (23:22)
-  Jolicoeur (19:45)
-  Maas (23:13)
-  Ratcliff (21:25)
-  Selst (19:35)
-  Tuerlinckx (21:38)
-  Wagenmakers (22:62)
-  der (23:9)
-```
-
-All nine are spelled as intended. Eight are author surnames from the three
-method references cited in the Description -- Van Selst and Jolicoeur (1994),
-Ratcliff and Tuerlinckx (2002), and Wagenmakers, van der Maas and Grasman
-(2007), where "der" is the particle in "van der Maas". "EZ" is the established
-name of the EZ-diffusion model of that third reference. Eight of the nine are
-listed in `inst/WORDLIST`; "der" is not flagged by the dictionary the package's
-own `spelling` test uses and so needs no entry there. That test passes on every
-platform below.
+[To be completed before submission.]
 
 ## Test environments
 
-For this resubmission, 2026-09-24:
-
-* local macOS 26.6.2 (Darwin 25.6.0), R 4.6.1 (2026-06-24),
-  aarch64-apple-darwin23: `devtools::check(cran = TRUE)` 0 errors,
-  0 warnings, 0 notes (48 s)
-* win-builder, Windows Server 2022 x64 (build 20348), x86_64-w64-mingw32,
-  each **Status: 1 NOTE** -- the NOTE quoted above, word for word, no other
-  finding; installation clean, examples OK, vignettes re-built OK, PDF and
-  HTML manuals OK. Each reports 0 test failures and 0 warnings over 2167
-  passing expectations, with 29 tests skipped: the 25 `skip_on_cran()` tests
-  of the first submission, the three self-tests of the new source check, and
-  the source check itself, which needs the source tree:
-  * R-devel (2026-09-21 r90579 ucrt): tests OK (118 s)
-  * R-release, R 4.6.1 (2026-06-24 ucrt): tests OK (120 s)
-  * R-oldrelease, R 4.5.3 (2026-03-11 ucrt): tests OK (158 s)
-
-For the first submission, 2026-09-14. Its package differs from this one only
-in documentation, comments, tests and `inst/WORDLIST`; the R code is
-identical:
-
-* local macOS 26.6.2 (Darwin 25.6.0), R 4.6.1 (2026-06-24),
-  aarch64-apple-darwin23, 2026-09-14: `devtools::check(cran = TRUE)` 0 errors,
-  0 warnings, 0 notes (48 s); `rcmdcheck --as-cran` with
-  `_R_CHECK_DEPENDS_ONLY_=true` 0 errors, 0 warnings, 1 note (the
-  new-submission part of the NOTE above, 44.6 s); `urlchecker::url_check()`
-  reports only the two CRAN badge URLs in `README.md`, which do not resolve
-  before the first release (`README.md` is not part of the built package)
-* win-builder, Windows Server 2022 x64 (build 20348), x86_64-w64-mingw32,
-  2026-09-14, each **Status: 1 NOTE** -- the NOTE quoted above, word for word,
-  no other finding; installation clean, examples OK, vignettes re-built OK,
-  PDF and HTML manuals OK:
-  * R-devel (2026-09-13 r90534 ucrt): tests OK (76 s)
-  * R-release, R 4.6.1 (2026-06-24 ucrt): tests OK (76 s)
-  * R-oldrelease, R 4.5.3 (2026-03-11 ucrt): tests OK (84 s)
-* R-hub v2, 2026-09-14, all five platforms **Status: OK** -- 0 errors, 0
-  warnings, 0 notes each (these runs do not perform the CRAN incoming check,
-  so the NOTE above does not appear on any of them). All five report the
-  identical test summary, 0 failures and 0 warnings over 2165 passing
-  expectations, with the 25 `skip_on_cran()` tests skipped on each:
-  * `linux`, R-devel (2026-09-13 r90534), x86_64-pc-linux-gnu, Ubuntu 24.04.5
-    LTS: vignettes re-built OK
-  * `windows`, R-devel (2026-09-13 r90534 ucrt), x86_64-w64-mingw32, Windows
-    Server 2022 x64 (build 26100): tests OK (57 s), vignettes re-built OK
-  * `macos`, R-devel (2026-09-13 r90534), x86_64-apple-darwin20, macOS
-    Sequoia 15.7.9: vignettes re-built OK
-  * `nold` (R built without long doubles), R-devel (2026-09-12 r90533),
-    Ubuntu 22.04.5 LTS: vignettes not re-built on this container image
-  * `atlas` (ATLAS BLAS/LAPACK), R-devel (2026-06-21 r90185), Fedora Linux 42:
-    vignettes not re-built on this container image
-* GitHub Actions, 2026-09-14, `R CMD check` passing on ubuntu-latest (R-devel,
-  release, oldrel-1), windows-latest (release) and macos-latest (release)
-* The macOS builder (mac.r-project.org) could not be used: its submission
-  endpoint returned HTTP 502 on 2026-09-11 and again on 2026-09-14. macOS is
-  covered by the local check, R-hub `macos` and GitHub Actions macos-latest
-  above.
+* local macOS 27.2.1, R 4.6.1 (2026-06-24), aarch64-apple-darwin23:
+  `R CMD check --as-cran` on the built tarball, 0 errors, 0 warnings. The CRAN
+  incoming check ran without network access, so its URL note says nothing.
+  [Replace with the result of a run that is online.]
+* win-builder R-devel, R-release, R-oldrelease: [to be added]
+* R 4.5 on macOS arm64, the flavour that failed: [to be added, from R-hub or
+  the macOS builder, or stated as not available]
 
 ## Notes for the reviewers
 
-* The package has no runtime dependency beyond `graphics`, `stats` and
-  `utils`, all base. `graphics` is used only by the base-graphics fallback in
-  `plot.rtprep_comparison()`, which runs when the suggested `ggplot2` is not
-  installed. The `Suggests` packages support the equivalence tests, the test
-  suite's own scaffolding (`testthat`, `withr`), the vignette and the ggplot2
-  plot path only. The package checks clean under
-  `_R_CHECK_DEPENDS_ONLY_=true`.
-* Tests that compare live against `bmm`, `trimr`, and `rtdists`, and the
-  tolerance-based parameter-recovery tests, are skipped on CRAN
-  (`skip_on_cran()`); they run in the package's continuous integration. The
-  `trimr` comparison also runs unconditionally against a frozen fixture of
-  trimr's own output, which stays on everywhere.
-* The method references in the Description carry their DOIs.
+* Tests that compare live against `bmm`, `trimr` and `rtdists`, the
+  tolerance-based parameter-recovery tests, and now the comparison of the
+  ex-Gaussian mixture's fitted parameters are skipped on CRAN
+  (`skip_on_cran()`); they run in the package's continuous integration.
