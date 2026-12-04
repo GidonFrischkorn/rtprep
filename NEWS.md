@@ -1,3 +1,11 @@
+# rtprep 0.1.1
+
+* `check_guessing()` no longer counts a trial with a missing response as an
+  error. Such trials are left out of the test, and `n_tested` is the number of
+  excluded fast trials that have a response. Before, missing responses lowered
+  the proportion correct and could turn evidence for guessing into evidence
+  against it.
+
 # rtprep 0.1.0
 
 Initial CRAN release. `rtprep` gives the response time preprocessing steps
