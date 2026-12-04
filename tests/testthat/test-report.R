@@ -406,3 +406,23 @@ test_that("references are listed only when the paragraph cites them", {
   expect_identical(empty$references, character())
   expect_length(empty$bibliography, 0L)
 })
+
+test_that("a reason the package does not word appears as the rule wrote it", {
+  rt <- seq(0.1, 1.2, length.out = 200)
+  one <- rule_custom("fast", function(rt) rt >= 0.35, reason = "anticipations")
+  text <- report_screening(rt_screen(rt, one))$text
+  expect_match(text, "All the exclusions were anticipations\\.")
+  expect_no_match(text, "NA", fixed = TRUE)
+
+  # two reasons, one the package words and one it does not
+  both <- rule_custom("both", function(rt) {
+    list(
+      prob = as.numeric(rt >= 0.35 & rt <= 1),
+      reason = ifelse(rt < 0.35, "anticipations", ifelse(rt > 1, "too_slow", NA)),
+      fit = NULL
+    )
+  })
+  text <- report_screening(rt_screen(rt, both))$text
+  expect_match(text, "were anticipations and .* were slow trials")
+  expect_no_match(text, "NA", fixed = TRUE)
+})

@@ -447,7 +447,9 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     too_fast = "fast trials", too_slow = "slow trials",
     contaminant = "trials flagged as contaminants", missing = "missing"
   )
-  named <- function(nm) unname(label[nm] %||% nm)
+  # indexing by an unknown name gives NA, not NULL, so a reason without a
+  # wording of its own has to be looked up first
+  named <- function(nm) unname(ifelse(nm %in% names(label), label[nm], nm))
 
   # One reason accounting for every exclusion is the common case, and the
   # partitive form reads as though something else was going on.

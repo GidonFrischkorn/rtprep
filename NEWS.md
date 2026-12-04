@@ -1,5 +1,8 @@
 # rtprep (development version)
 
+* `report_screening()` names a custom rule's own reason as the rule wrote it
+  ("All the exclusions were anticipations.") instead of "NA".
+
 * `report_screening()` lists a reference, and `toBibtex()` returns it, only when
   the paragraph cites it. Before, a paragraph shortened by `max_words`, or one
   for a screen in which nothing could be screened, still listed references it
