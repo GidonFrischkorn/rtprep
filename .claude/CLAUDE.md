@@ -40,6 +40,29 @@ whichever rule produced them.
   reported. It needs a rationale in the pull request and a `NEWS.md` entry,
   and it normally arrives behind a new argument rather than by moving a
   default.
+- A helper function in `R/` has two callers or is a dispatch target (an S3
+  method, a name looked up with `do.call()` or `get()`); one of four lines or
+  fewer needs three callers. A numerical or parsing unit that tests call
+  directly may have one caller whatever its length. A single-use helper is a
+  finding: it is inlined, and the comment saying why moves with it.
+- Comments say why. A banner block, a comment that narrates the next line, and
+  a comment carrying history or provenance (dates, milestones, decision
+  numbers, who measured what, a pointer to a file outside the repository) are
+  findings.
+- A function that is not exported has no roxygen block and at most three `#`
+  lines saying why it exists and what it assumes. The two exceptions are the
+  unexported experimental rules, `rule_adaptive_trim()` and `rule_ez_support()`,
+  which keep their block and their `@keywords internal` page.
+- A rule is one constructor: its description, report phrase and references are
+  set where the rule is constructed, not in a table elsewhere. This takes
+  effect when that change merges; until then a new rule follows the existing
+  layout.
+- A package's generic is extended without importing the package: the method is
+  registered with `@exportS3Method pkg::generic`, the package is in `Suggests`,
+  and a call into it is guarded with `requireNamespace()`.
+- `NEWS.md` entries are for users: under 100 words, the symptom or feature and
+  what changes in their call or output, no internal function names, no account
+  of the mechanism. A behaviour-neutral change has none.
 
 ## Tests
 
@@ -58,6 +81,15 @@ whichever rule produced them.
   paths that share the helper under test, or asserting on a value the test
   itself computed the same way, proves nothing.
 - Comparisons against other packages are wrapped in `skip_on_cran()`.
+- A test reaches code through an exported function or an S3 generic, and its
+  title names the behaviour. An internal function is called directly only as a
+  numerical or parsing unit.
+- Random draws in a test use `withr::local_seed()`.
+- A fit or an optimiser result is compared on CRAN only through quantities that
+  are stable across platforms (decisions, ranks, or a tolerance justified in a
+  comment by a measured spread).
+- A test of a claim is shown to fail: the pull request says what was broken to
+  turn it red.
 
 ## Documentation and language
 
