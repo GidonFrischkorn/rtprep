@@ -101,6 +101,15 @@ NULL
   )
 }
 
+# The components of a composite, NULL for any other rule. Decided by class,
+# because a custom rule may legitimately store a parameter called `rules`.
+.components <- function(rule) {
+  composites <- c("rtprep_rule_all", "rtprep_rule_any", "rtprep_rule_then")
+  if (inherits(rule, composites)) {
+    rule$rules
+  }
+}
+
 #' @rdname rules_compose
 #' @export
 rule_all <- function(...) {

@@ -1,5 +1,8 @@
 # rtprep (development version)
 
+* A custom rule with a parameter called `rules` no longer fails with
+  "$ operator is invalid for atomic vectors" when it is screened or reported.
+
 * A custom rule that returns `NA` as the probability of a trial now stops with
   an error that names the rule. Before, the `NA` reached `.keep` and the
   dropped counts, as the screen's own documentation said it must not. The

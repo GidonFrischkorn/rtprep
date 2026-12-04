@@ -539,7 +539,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 # cutoff, a pass-through and an oracle estimate nothing, so saying they were
 # "computed separately within each participant" would be false.
 .estimates_per_group <- function(rule) {
-  if (!is.null(rule$rules)) {
+  if (!is.null(.components(rule))) {
     return(any(vapply(rule$rules, .estimates_per_group, logical(1))))
   }
   !inherits(

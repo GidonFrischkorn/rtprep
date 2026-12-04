@@ -372,3 +372,23 @@ test_that("a function that returns NA for a probability is rejected by rule labe
     "function of rule 'short' returned 'prob' of length 1"
   )
 })
+
+test_that("a rule parameter named `rules` is an ordinary parameter, not a composite", {
+  d <- contaminated()
+  r <- rule_custom(
+    "limit", function(rt, rules) rt < rules, rules = 1.5,
+    per_trial = character()
+  )
+  s <- rt_screen(d$rt, r, .by = d$id)
+  expect_identical(s$.keep, d$rt < 1.5)
+
+  per_trial <- rule_custom(
+    "per-trial", function(rt, rules) rules, rules = d$rt < 1.5,
+    per_trial = "rules"
+  )
+  expect_identical(rt_screen(d$rt, per_trial, .by = d$id)$.keep, d$rt < 1.5)
+
+  # the report reads the same field
+  expect_match(report_screening(s, groups = "id")$text, "limit")
+  expect_s3_class(screen_compare(d$rt, list(limit = r), .by = d$id), "rtprep_comparison")
+})

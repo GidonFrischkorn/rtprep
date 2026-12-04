@@ -529,7 +529,7 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
   for (nm in .per_trial_fields(rule)) rule[[nm]] <- rule[[nm]][idx]
   # a composite holds its components in `rules`, and one of them may carry
   # per-trial values of its own
-  if (!is.null(rule$rules)) {
+  if (!is.null(.components(rule))) {
     rule$rules <- lapply(rule$rules, .subset_rule, idx)
   }
   rule
@@ -541,7 +541,7 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
   own <- lapply(.per_trial_fields(rule), function(nm) {
     stats::setNames(length(rule[[nm]]), nm)
   })
-  nested <- if (is.null(rule$rules)) {
+  nested <- if (is.null(.components(rule))) {
     list()
   } else {
     unlist(lapply(rule$rules, .per_trial_lengths))
