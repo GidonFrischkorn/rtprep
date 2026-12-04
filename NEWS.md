@@ -1,5 +1,10 @@
 # rtprep (development version)
 
+* In `screen_compare()`, a custom rule whose reason is called `n_trials`,
+  `n_dropped`, `prop_dropped`, `.group` or `.rule` no longer overwrites that
+  column of `drops`; the count for the reason gets a suffix, such as
+  `n_trials_1`.
+
 * After `dplyr::filter()` or `dplyr::slice()` a screen no longer carries the
   per-group counts of the unfiltered screen, so `report_screening()` stops with
   the message it already gave after `scr[rows, ]`, instead of reporting that

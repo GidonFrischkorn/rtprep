@@ -285,3 +285,28 @@ test_that("screen_compare() forwards the policy under its new name only", {
     screen_compare(rt, standard_rules(), keep = "threshold"), "unused argument"
   )
 })
+
+test_that("a reason named like a column of the drops table does not overwrite it", {
+  rt <- compare_fixture()
+  clash <- function(reason) {
+    rule_custom("clash", function(rt) rt > 0.2, reason = reason)
+  }
+  for (reason in c("n_trials", "n_dropped", "prop_dropped", ".group", ".rule")) {
+    cmp <- screen_compare(rt, list(clash = clash(reason)))
+    drops <- cmp$drops
+
+    expect_false(anyDuplicated(names(drops)) > 0L, info = reason)
+    expect_identical(drops$n_trials, length(rt), info = reason)
+    expect_identical(drops$n_dropped, sum(rt <= 0.2), info = reason)
+    # the count of trials flagged for the reason is still in the table
+    extra <- setdiff(names(drops), c(
+      ".rule", ".group", "n_trials", "n_dropped", "prop_dropped"
+    ))
+    expect_length(extra, 1L)
+    expect_identical(drops[[extra]], sum(rt <= 0.2), info = reason)
+  }
+  # an ordinary reason keeps its own name
+  expect_true("anticipations" %in% names(
+    screen_compare(rt, list(clash = clash("anticipations")))$drops
+  ))
+})
