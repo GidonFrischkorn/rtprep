@@ -456,7 +456,7 @@ r_contaminated <- function(n, generator = c("ddm", "rdm"),
   )
   par <- .check_generator_par(par, generator)
   # the per-trial non-decision time is uniform on ndt +/- st0 / 2, so a wider
-  # range draws negative non-decision times and with them negative RTs
+  # range can draw negative non-decision times and with them negative RTs
   .stopif(st0 > 2 * par$ndt, paste0(
     "'st0' (", st0, ") must not exceed twice the non-decision time ",
     "'par$ndt' (", par$ndt, "): the per-trial non-decision time is uniform ",

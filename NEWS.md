@@ -7,9 +7,10 @@
   against it.
 
 * `r_contaminated()` stops with an error when `st0` is larger than twice the
-  non-decision time. Such a call used to return negative response times,
+  non-decision time. Such a call could return negative response times,
   because the per-trial non-decision time, uniform on `ndt ± st0 / 2`, could
-  be negative.
+  be negative. A call with `st0` only a little above that limit, which
+  returned positive response times before, is now an error as well.
 
 * `?rule_mixture` now says that with the ex-Gaussian core the fitted
   parameters and log-likelihood reported for a group can be the point where
