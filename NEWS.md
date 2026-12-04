@@ -1,5 +1,11 @@
 # rtprep (development version)
 
+* A custom rule that returns `NA` as the probability of a trial now stops with
+  an error that names the rule. Before, the `NA` reached `.keep` and the
+  dropped counts, as the screen's own documentation said it must not. The
+  error for a rule built from a function now names that rule, not a method it
+  does not have.
+
 # rtprep 0.1.1
 
 * `check_guessing()` no longer counts a trial with a missing response as an

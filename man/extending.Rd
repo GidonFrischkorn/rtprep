@@ -168,7 +168,8 @@ returns a list of three elements:
 \describe{
 \item{\code{prob}}{numeric, \code{length(rt)}, in [0, 1]: the probability that the
 trial came from the decision process. Note the direction: this is
-P(valid), not P(contaminant). A deterministic rule returns 0 and 1.}
+P(valid), not P(contaminant). A deterministic rule returns 0 and 1.
+\code{NA} is an error, whichever route the rule takes.}
 \item{\code{reason}}{character, \code{length(rt)}, \code{NA} wherever the trial is valid.
 \code{rtprep}'s own rules use \code{"too_fast"}, \code{"too_slow"} and \code{"contaminant"};
 a new rule may use any label.}

@@ -86,6 +86,23 @@ test_that("the return contract is enforced rather than merely documented", {
   expect_error(rt_screen(rt_example$rt, rows), "one-row data frame")
 })
 
+test_that("a method that returns NA for a probability is rejected by name", {
+  r <- new_rule("test_na_prob", label = "na-prob")
+  registerS3method(
+    "apply_rule", "rtprep_rule_test_na_prob",
+    function(rule, rt, response = NULL) {
+      list(
+        prob = c(NA, rep(1, length(rt) - 1L)),
+        reason = rep(NA_character_, length(rt)), fit = NULL
+      )
+    }
+  )
+  expect_error(
+    rt_screen(rt_example$rt, r),
+    "rtprep_rule_test_na_prob.*NA.*1 trial"
+  )
+})
+
 test_that("a rule with no method fails at the boundary, not in the loop", {
   expect_error(
     rt_screen(rt_example$rt, new_rule("test_nomethod", "nope")),

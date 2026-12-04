@@ -349,3 +349,26 @@ test_that("a function-route rule reproduces one of rtprep's own exactly", {
     rt_screen(rt_example$rt, rule_mad(2.5), .by = rt_example$id)$.keep
   )
 })
+
+test_that("a function that returns NA for a probability is rejected by rule label", {
+  d <- contaminated()
+  r <- rule_custom("na-prob", function(rt) {
+    list(
+      prob = c(NA, rep(1, length(rt) - 1L)),
+      reason = rep(NA_character_, length(rt)), fit = NULL
+    )
+  })
+  expect_error(
+    rt_screen(d$rt, r, .by = d$id),
+    "function of rule 'na-prob'.*NA"
+  )
+  # a function-route rule has no method to look for, so the message must not
+  # send the author to one
+  wrong_length <- rule_custom("short", function(rt) {
+    list(prob = 1, reason = NA_character_, fit = NULL)
+  })
+  expect_error(
+    rt_screen(d$rt, wrong_length),
+    "function of rule 'short' returned 'prob' of length 1"
+  )
+})

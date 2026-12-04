@@ -101,7 +101,8 @@
 #' \describe{
 #'   \item{`prob`}{numeric, `length(rt)`, in \[0, 1\]: the probability that the
 #'     trial came from the decision process. Note the direction: this is
-#'     P(valid), not P(contaminant). A deterministic rule returns 0 and 1.}
+#'     P(valid), not P(contaminant). A deterministic rule returns 0 and 1.
+#'     `NA` is an error, whichever route the rule takes.}
 #'   \item{`reason`}{character, `length(rt)`, `NA` wherever the trial is valid.
 #'     `rtprep`'s own rules use `"too_fast"`, `"too_slow"` and `"contaminant"`;
 #'     a new rule may use any label.}
@@ -443,12 +444,22 @@ apply_rule_grouped.default <- function(rule, rt, response = NULL,
 
 # --- the contract, enforced -------------------------------------------------
 
+# Names where a result came from, so a rule built from a function is not
+# blamed on a method it does not have. Two callers: the result and the fit check.
+.rule_source <- function(rule, what) {
+  if (inherits(rule, "rtprep_rule_fun")) {
+    paste0("The function of rule '", rule$label, "' ")
+  } else {
+    paste0("The ", what, " method for '", class(rule)[1], "' ")
+  }
+}
+
 # Checked on every return, because the generic is public: without this a method
 # returning the wrong length recycles into prob[idx] and produces a wrong answer
 # under a warning R raises three assignments later.
 .check_rule_result <- function(res, n, rule, grouped = FALSE) {
   what <- if (grouped) "apply_rule_grouped()" else "apply_rule()"
-  where <- paste0("The ", what, " method for '", class(rule)[1], "' ")
+  where <- .rule_source(rule, what)
   .stopif(
     !is.list(res) || !all(c("prob", "reason", "fit") %in% names(res)),
     paste0(where, "must return a list with elements 'prob', 'reason', 'fit'.")
@@ -461,7 +472,14 @@ apply_rule_grouped.default <- function(rule, rt, response = NULL,
     )
   )
   .stopif(
-    !all(is.na(res$prob) | (res$prob >= 0 & res$prob <= 1)),
+    anyNA(res$prob),
+    paste0(
+      where, "returned NA in 'prob' for ", sum(is.na(res$prob)), " trial(s). ",
+      "A rule that cannot evaluate a trial keeps it: return 1 for that trial."
+    )
+  )
+  .stopif(
+    !all(res$prob >= 0 & res$prob <= 1),
     paste0(
       where, "returned 'prob' outside [0, 1]. 'prob' is the probability ",
       "that a trial is valid."
@@ -483,7 +501,7 @@ apply_rule_grouped.default <- function(rule, rt, response = NULL,
     return(invisible(NULL))
   }
   what <- if (grouped) "apply_rule_grouped()" else "apply_rule()"
-  where <- paste0("The ", what, " method for '", class(rule)[1], "' ")
+  where <- .rule_source(rule, what)
   if (grouped) {
     .stopif(
       !is.list(fit) || length(fit) != n_groups,
