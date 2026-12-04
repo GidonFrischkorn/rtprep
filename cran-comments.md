@@ -32,8 +32,9 @@ platforms.
 
 What changed: for this rule the test now compares, on every platform, the
 group bookkeeping, the bounds of the uniform component and the keep decisions.
-As before, up to 2 groups may differ in whether the fit converges and up to
-0.5 % of the keep decisions may differ. The comparison of the fitted
+Up to 2 of the groups may differ from the stored result in whether the fit
+converges or in a keep decision; before, the allowance was 2 groups for
+convergence and 0.5 % of all keep decisions. The comparison of the fitted
 parameters runs where `skip_on_cran()` allows it.
 The rules that involve no numerical optimiser are still compared exactly
 everywhere. No function's result changed for this fix.

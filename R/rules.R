@@ -483,9 +483,9 @@ rule_ez_support <- function(c_ndt = 1, refit = TRUE) {
 #' optimisation stops early. The fit is then still reported as converged, but
 #' the `par_*` values and `loglik` in `attr(x, "fits")` are not the
 #' maximum-likelihood values, and they can differ between platforms, as can
-#' whether a group converges at all. The keep decisions are much less
-#' sensitive than the parameters. Read a single group's ex-Gaussian parameters
-#' with that in mind.
+#' whether a group converges at all. The keep decisions usually change little,
+#' but a group whose fit ends elsewhere can keep other trials. Read a single
+#' group's ex-Gaussian parameters with that in mind.
 #'
 #' When the EM does not converge, or a group has fewer than five trials inside
 #' the bounds, **nothing is flagged** and `attr(x, "fits")$converged` is
