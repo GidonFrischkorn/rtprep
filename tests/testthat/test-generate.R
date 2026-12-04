@@ -374,3 +374,23 @@ test_that(".r_ddm closes out stragglers at the step cap, dropping none", {
   expect_equal(d$rt, rep(0.3 + 3 * 0.01, 25))
   expect_true(all(d$response %in% c(0L, 1L)))
 })
+
+test_that("r_contaminated() rejects arguments it cannot use", {
+  expect_error(r_contaminated(0), "'n' must be")
+  expect_error(r_contaminated(10, generator = "lba"), "should be one of")
+  expect_error(r_contaminated(10, st0 = -1), "'st0'")
+  expect_error(r_contaminated(10, anticipation_depth = 0), "'anticipation_depth'")
+  expect_error(r_contaminated(10, delay_min = 2, delay_max = 1), "must exceed")
+  expect_error(r_contaminated(10, lapse_prop = 2), "'lapse_prop'")
+  expect_error(r_contaminated(10, dt = 0), "'dt'")
+  expect_error(r_contaminated(10, mix = c(1, 1)), "'mix' must be three")
+  expect_error(r_contaminated(10, mix = c(0, 0, 0)), "'mix' must be three")
+  expect_error(r_contaminated(10, mix = c(-1, 1, 1)), "'mix' must be three")
+  expect_error(r_contaminated(10, par = 1), "'par' must be a list")
+  expect_error(r_contaminated(10, par = list(speed = 1)), "Unknown 'par'")
+  expect_error(r_contaminated(10, par = list(zr = 1)), "'par\\$zr'")
+  expect_error(
+    r_contaminated(10, generator = "rdm", par = list(drift = 1)),
+    "two positive drifts"
+  )
+})

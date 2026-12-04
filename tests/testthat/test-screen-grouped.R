@@ -116,3 +116,13 @@ test_that("missing response times do not shift the groups a cross-group rule see
   bare <- rt_screen(d$rt[complete], rule_hierarchical(2.5), .by = d$id[complete])
   expect_equal(scr$.prob[complete], bare$.prob)
 })
+
+test_that("rule_hierarchical() checks its arguments", {
+  expect_error(rule_hierarchical(n_sd = 0), "'n_sd' must be a single number")
+  expect_error(rule_hierarchical(n_sd = "2.5"), "'n_sd'")
+  expect_error(rule_hierarchical(n0 = -1), "'n0' must be a single number")
+  expect_error(rule_hierarchical(n0 = NA_real_), "'n0'")
+  expect_error(rule_hierarchical(center = "mode"), "should be one of")
+  expect_error(rule_hierarchical(scale = "iqr"), "should be one of")
+  expect_no_error(rule_hierarchical(n0 = Inf))
+})

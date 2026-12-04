@@ -127,3 +127,15 @@ test_that("per-trial parameters are subset to the group, never recycled", {
     "must be the same length"
   )
 })
+
+test_that("apply_rule_grouped() without a method says which class lacks one", {
+  expect_error(
+    apply_rule_grouped(rule_sd(2.5), c(0.4, 0.5), idx_by_group = list(1:2)),
+    "apply_rule_grouped\\(\\) is not implemented for rule class 'rtprep_rule_sd'"
+  )
+  odd <- structure(list(label = "odd"), class = c("rtprep_rule_odd", "rtprep_rule"))
+  expect_error(
+    apply_rule_grouped(odd, c(0.4, 0.5), idx_by_group = list(1:2)),
+    "'rtprep_rule_odd'"
+  )
+})
