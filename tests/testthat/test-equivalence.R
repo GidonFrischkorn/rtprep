@@ -425,8 +425,16 @@ test_that("EZ summary statistics match bmm::ezdm_summary_stats()", {
         ))
 
         expect_equal(names(ours), names(theirs), info = label)
-        expect_equal(ours$n_trials, theirs$n_trials, info = label)
-        expect_equal(ours$n_upper, theirs$n_upper, info = label)
+        # rtprep reports the counts of all trials whatever the method. bmm
+        # does so for "simple" and "robust"; from 1.4.1 on its mixture arm
+        # returns the counts of the responses its moments rest on, so there
+        # the counts are no longer comparable and only the moments are.
+        expect_equal(ours$n_trials, length(rt), info = label)
+        expect_equal(ours$n_upper, sum(correct), info = label)
+        if (method != "mixture") {
+          expect_equal(ours$n_trials, theirs$n_trials, info = label)
+          expect_equal(ours$n_upper, theirs$n_upper, info = label)
+        }
 
         # the mixture arm inherits the M-step difference documented above, so
         # it gets the same tolerance the probabilities do; the other two are
