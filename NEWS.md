@@ -1,3 +1,5 @@
+# rtprep (development version)
+
 # rtprep 0.1.1
 
 * `check_guessing()` no longer counts a trial with a missing response as an
