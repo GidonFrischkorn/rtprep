@@ -14,12 +14,12 @@ test_that("the fixture is the data set this file builds", {
 # optimiser, and where its fit ends for a group can turn on a single rounding
 # step: at the fixture's parameters, at another point with a higher
 # likelihood, or without convergence, in which case the rule keeps the group's
-# trials. Perturbing the starting values by one ulp to 1e-8 changed the
-# convergence status of at most one group and at most 3 of the 2,273 keep
-# decisions, while single parameters moved by more than 90 %. So this rule is
-# compared on every platform on what is stable, the bookkeeping, the bounds
-# and the keep decisions within the two allowances below, and on its fitted
-# parameters only off CRAN.
+# trials. Its fitted parameters and probabilities therefore differ between
+# platforms, as can whether a group converges, and a group whose fit ends
+# elsewhere can keep other trials. So this rule is compared on every platform
+# on the bookkeeping and the bounds exactly and on the keep decisions within
+# the two allowances below, and on its fitted parameters and probabilities
+# only off CRAN.
 optim_rules <- "mix_exgaussian"
 max_divergent_groups <- 2L
 max_flip_share <- 0.005
@@ -61,9 +61,13 @@ test_that("the optimiser-fitted rule keeps the frozen trials", {
 
     expect_equal(got$.rule, want$.rule, info = nm)
     expect_equal(names(case$fits), names(want$fits), info = nm)
-    # computed from the group's trials without the optimiser, so exact
-    # wherever the right trials reach the right group
-    exact <- c(".group", "n_trials", "n_fitted", "bound_lower", "bound_upper")
+    # computed from the group's trials before the fit, so exact wherever the
+    # right trials reach the right group
+    exact <- c(
+      ".group", "n_trials", "n_fitted", "distribution", "bound_lower",
+      "bound_upper", "bound_inverted", "bound_excludes_fast",
+      "bound_excludes_slow"
+    )
     expect_equal(case$fits[exact], want$fits[exact], info = nm)
 
     expect_lte(sum(!case$same), max_divergent_groups)
