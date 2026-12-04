@@ -392,3 +392,39 @@ test_that("a rule parameter named `rules` is an ordinary parameter, not a compos
   expect_match(report_screening(s, groups = "id")$text, "limit")
   expect_s3_class(screen_compare(d$rt, list(limit = r), .by = d$id), "rtprep_comparison")
 })
+
+test_that("a fit column named like a bookkeeping column is rejected", {
+  d <- contaminated()
+  for (reserved in c(".group", "n_trials", "n_dropped", "prop_dropped")) {
+    fit <- stats::setNames(data.frame(1), reserved)
+    r <- rule_custom("clash", function(rt, fit) {
+      list(
+        prob = rep(1, length(rt)), reason = rep(NA_character_, length(rt)),
+        fit = fit
+      )
+    }, fit = fit)
+    expect_error(
+      rt_screen(d$rt, r, .by = d$id),
+      paste0("function of rule 'clash'.*'", reserved, "'.*reserved")
+    )
+  }
+
+  # the grouped route has its own fit shape and the same reservation
+  pooled <- rule_custom("pooled", function(rt, idx_by_group) {
+    list(
+      prob = rep(1, length(rt)), reason = rep(NA_character_, length(rt)),
+      fit = lapply(idx_by_group, function(i) data.frame(n_trials = 1))
+    )
+  }, grouped = TRUE)
+  expect_error(rt_screen(d$rt, pooled, .by = d$id), "'n_trials'.*reserved")
+
+  ok <- rule_custom("fine", function(rt) {
+    list(
+      prob = rep(1, length(rt)), reason = rep(NA_character_, length(rt)),
+      fit = data.frame(criterion = 1)
+    )
+  })
+  expect_named(screen_fits(d$rt, ok), c(
+    ".group", "n_trials", "n_dropped", "prop_dropped", "criterion"
+  ))
+})

@@ -175,7 +175,9 @@ P(valid), not P(contaminant). A deterministic rule returns 0 and 1.
 a new rule may use any label.}
 \item{\code{fit}}{a one-row \code{data.frame} of whatever the rule estimated for that
 group (bounds, criteria, convergence), or \code{NULL} if it estimated
-nothing. These become the extra columns of \code{\link[=screen_fits]{screen_fits()}}.}
+nothing. These become the extra columns of \code{\link[=screen_fits]{screen_fits()}}. The names
+\code{.group}, \code{n_trials}, \code{n_dropped} and \code{prop_dropped} are the screen's own
+columns and are reserved: a \code{fit} column with one of them is an error.}
 }
 
 A rule that cannot be evaluated on a group returns

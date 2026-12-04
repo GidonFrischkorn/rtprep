@@ -108,7 +108,9 @@
 #'     a new rule may use any label.}
 #'   \item{`fit`}{a one-row `data.frame` of whatever the rule estimated for that
 #'     group (bounds, criteria, convergence), or `NULL` if it estimated
-#'     nothing. These become the extra columns of [screen_fits()].}
+#'     nothing. These become the extra columns of [screen_fits()]. The names
+#'     `.group`, `n_trials`, `n_dropped` and `prop_dropped` are the screen's own
+#'     columns and are reserved: a `fit` column with one of them is an error.}
 #' }
 #'
 #' A rule that cannot be evaluated on a group returns
@@ -502,6 +504,20 @@ apply_rule_grouped.default <- function(rule, rt, response = NULL,
   }
   what <- if (grouped) "apply_rule_grouped()" else "apply_rule()"
   where <- .rule_source(rule, what)
+  # the engine puts its own counts under these names, and a second column with
+  # the same name would sit beside them in the fits table
+  reserved <- c(".group", "n_trials", "n_dropped", "prop_dropped")
+  no_clash <- function(f) {
+    clash <- intersect(names(f), reserved)
+    .stopif(
+      length(clash) > 0L,
+      paste0(
+        where, "returned a 'fit' column named '", clash[1], "'. ",
+        paste0("'", reserved, "'", collapse = ", "),
+        " are reserved for the screen's own counts; rename it."
+      )
+    )
+  }
   if (grouped) {
     .stopif(
       !is.list(fit) || length(fit) != n_groups,
@@ -517,6 +533,7 @@ apply_rule_grouped.default <- function(rule, rt, response = NULL,
           where, "returned a 'fit' entry that is not a one-row data frame."
         )
       )
+      if (!is.null(f)) no_clash(f)
     }
   } else {
     .stopif(
@@ -527,6 +544,7 @@ apply_rule_grouped.default <- function(rule, rt, response = NULL,
         "."
       )
     )
+    no_clash(fit)
   }
   invisible(fit)
 }

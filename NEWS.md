@@ -1,5 +1,10 @@
 # rtprep (development version)
 
+* A custom rule whose diagnostics have a column called `.group`, `n_trials`,
+  `n_dropped` or `prop_dropped` now stops with an error that says the name is
+  reserved. Before, the table from `screen_fits()` came back with two columns
+  of that name.
+
 * `rbind()` of screens returns a plain data frame, with a message when the
   screens were made with different rules. Before, the result kept the first
   screen's rule and diagnostics, so `report_screening()` described only the
