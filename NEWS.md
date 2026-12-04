@@ -1,5 +1,10 @@
 # rtprep (development version)
 
+* `report_screening()` lists a reference, and `toBibtex()` returns it, only when
+  the paragraph cites it. Before, a paragraph shortened by `max_words`, or one
+  for a screen in which nothing could be screened, still listed references it
+  did not mention.
+
 * `report_screening()` writes "<0.1%" for a share of exclusions that rounds to
   zero, instead of "0.0%".
 

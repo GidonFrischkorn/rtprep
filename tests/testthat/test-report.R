@@ -381,3 +381,28 @@ test_that("a share that rounds to zero is printed as below 0.1%, not as 0.0%", {
   scr <- rt_screen(rt, rule_sd(2.5))
   expect_match(report_screening(scr)$text, "\\(<0\\.1%\\) had a missing")
 })
+
+test_that("references are listed only when the paragraph cites them", {
+  scr <- screened(rule_mad(2.5))
+  full <- report_screening(scr, groups = "participant")
+  expect_match(full$text, "described by")
+  expect_gt(length(full$references), 0L)
+  expect_identical(length(full$bibliography), length(full$references))
+
+  # a cap that drops the citation clause takes the references with it
+  short <- report_screening(scr, groups = "participant", max_words = 40)
+  expect_no_match(short$text, "described by")
+  expect_identical(short$references, character())
+  expect_length(short$bibliography, 0L)
+  expect_length(utils::toBibtex(short), 0L)
+  expect_match(
+    paste(utils::capture.output(print(short)), collapse = "\n"),
+    "0 references"
+  )
+
+  # nothing screened: no criterion ran, so none is cited
+  empty <- report_screening(rt_screen(rep(NA_real_, 5), rule_sd()))
+  expect_no_match(empty$text, "described by")
+  expect_identical(empty$references, character())
+  expect_length(empty$bibliography, 0L)
+})

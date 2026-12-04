@@ -250,9 +250,15 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   clauses <- .report_clauses(
     rule, num, groups, prob, policy, threshold, fits, keys, staged
   )
-  text <- .report_assemble(
+  clauses <- .report_assemble(
     clauses, c("cells_empty", "stages", "citations"), max_words
   )
+  text <- paste(unlist(clauses), collapse = " ")
+  # the lists and the BibTeX name what the paragraph cites, so they follow the
+  # clause when it is dropped or never written
+  if (is.null(clauses$citations)) {
+    keys <- character()
+  }
 
   structure(
     list(
@@ -559,13 +565,11 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 # journal would take. Clauses are dropped whole; no sentence is ever truncated.
 .report_assemble <- function(clauses, optional, max_words) {
   clauses <- clauses[!vapply(clauses, is.null, logical(1))]
-  text <- paste(unlist(clauses), collapse = " ")
   for (nm in optional) {
-    if (.word_count(text) <= max_words) break
+    if (.word_count(paste(unlist(clauses), collapse = " ")) <= max_words) break
     clauses[[nm]] <- NULL
-    text <- paste(unlist(clauses), collapse = " ")
   }
-  text
+  clauses
 }
 
 .word_count <- function(text) {
