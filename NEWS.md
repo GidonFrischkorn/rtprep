@@ -1,5 +1,11 @@
 # rtprep (development version)
 
+* After `dplyr::filter()` or `dplyr::slice()` a screen no longer carries the
+  per-group counts of the unfiltered screen, so `report_screening()` stops with
+  the message it already gave after `scr[rows, ]`, instead of reporting that
+  nothing was removed from a screen that removed trials. `dplyr::arrange()`
+  keeps them.
+
 * `?rt_summary` now says that `n_upper` and `n_trials` count the trials passed
   in whatever the method or weights, that `mean_rt` is over all of them, and
   that it holds the median under `method = "robust"`. No number changes.

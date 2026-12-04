@@ -16,7 +16,10 @@
 #' and is dropped by row subsetting: after `scr[scr$.keep, ]` its `n_dropped`
 #' and `prop_dropped` count rows that are no longer there, and carrying it along
 #' would attach a table that quietly disagrees with the object. The class
-#' survives for as long as the four columns do.
+#' survives for as long as the four columns do. The dplyr verbs that choose
+#' rows (`filter()`, `slice()`) do the same, and [report_screening()] then asks
+#' for the screen to be reported before it is filtered; `arrange()` keeps the
+#' table, because every row is still there.
 #'
 #' The `rule` and `group_names` attributes, which [report_screening()] reads,
 #' name the screen rather than count it, so they survive row subsetting too.
@@ -194,4 +197,17 @@ rbind.rtprep_screen <- function(..., deparse.level = 1) {
     rbind,
     c(lapply(parts, as.data.frame), list(deparse.level = deparse.level))
   )
+}
+
+# dplyr's row verbs rebuild the frame from a template, attributes included, so
+# without this a filtered screen would carry the table of the unfiltered one.
+# Rows that are only reordered still have their counts, so those keep it.
+#' @exportS3Method dplyr::dplyr_row_slice
+#' @noRd
+dplyr_row_slice.rtprep_screen <- function(data, i, ...) {
+  out <- NextMethod()
+  if (length(i) != nrow(data) || anyDuplicated(i) > 0L) {
+    attr(out, "fits") <- NULL
+  }
+  out
 }

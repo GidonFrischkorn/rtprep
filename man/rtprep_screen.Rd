@@ -51,7 +51,10 @@ The \code{fits} attribute describes the screen, so it survives column subsetting
 and is dropped by row subsetting: after \code{scr[scr$.keep, ]} its \code{n_dropped}
 and \code{prop_dropped} count rows that are no longer there, and carrying it along
 would attach a table that quietly disagrees with the object. The class
-survives for as long as the four columns do.
+survives for as long as the four columns do. The dplyr verbs that choose
+rows (\code{filter()}, \code{slice()}) do the same, and \code{\link[=report_screening]{report_screening()}} then asks
+for the screen to be reported before it is filtered; \code{arrange()} keeps the
+table, because every row is still there.
 
 The \code{rule} and \code{group_names} attributes, which \code{\link[=report_screening]{report_screening()}} reads,
 name the screen rather than count it, so they survive row subsetting too.

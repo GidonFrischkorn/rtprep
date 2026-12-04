@@ -438,6 +438,31 @@ test_that("the fits attribute survives column subsetting and not row subsetting"
   expect_s3_class(utils::head(scr), "rtprep_screen")
 })
 
+test_that("dplyr::filter() drops the diagnostics like row subsetting, so no wrong report", {
+  skip_if_not_installed("dplyr")
+  scr <- rt_screen(rt_example$rt, rule_mad(2.5), .by = rt_example$id)
+  kept <- dplyr::filter(scr, .keep)
+
+  expect_equal(nrow(kept), sum(scr$.keep))
+  expect_null(attr(kept, "fits"))
+  expect_identical(attr(kept, "rule"), attr(scr, "rule"))
+  expect_error(report_screening(kept), "lost its per-group diagnostics")
+  expect_match(
+    paste(utils::capture.output(print(kept)), collapse = " "),
+    "dropped by subsetting"
+  )
+  expect_null(attr(dplyr::slice_head(scr, n = 10), "fits"))
+  expect_null(attr(dplyr::slice(scr, c(1, 1)), "fits"))
+
+  # rows that are all still there keep their table: a reorder
+  sorted <- dplyr::arrange(scr, .prob)
+  expect_identical(attr(sorted, "fits"), attr(scr, "fits"))
+  expect_identical(
+    report_screening(sorted, groups = "participant")$text,
+    report_screening(scr, groups = "participant")$text
+  )
+})
+
 test_that("rbind() of screens returns a plain data frame and says when the rules differ", {
   d <- rt_example[1:80, ]
   by_sd <- rt_screen(d$rt, rule_sd(2.5))
