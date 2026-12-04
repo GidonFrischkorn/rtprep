@@ -11,6 +11,11 @@
   because the per-trial non-decision time, uniform on `ndt ± st0 / 2`, could
   be negative.
 
+* `?rule_mixture` now says that with the ex-Gaussian core the fitted
+  parameters and log-likelihood reported for a group can be the point where
+  the numerical optimisation stopped, not the maximum-likelihood values, and
+  can differ between platforms. No result changes.
+
 # rtprep 0.1.0
 
 Initial CRAN release. `rtprep` gives the response time preprocessing steps
