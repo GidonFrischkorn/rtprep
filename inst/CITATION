@@ -8,11 +8,11 @@ bibentry(
     comment = c(ORCID = "0000-0002-5055-9764")
   ),
   year = "2026",
-  note = "R package version 0.1.0",
+  note = "R package version 0.1.1",
   url = "https://github.com/GidonFrischkorn/rtprep",
   textVersion = paste(
     "Frischkorn, G. T. (2026). rtprep: Screening, trimming, and aggregating",
-    "response time data. R package version 0.1.0.",
+    "response time data. R package version 0.1.1.",
     "https://github.com/GidonFrischkorn/rtprep"
   )
 )
