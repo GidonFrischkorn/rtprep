@@ -254,6 +254,25 @@ test_that("the grouping clause says what it can and no more", {
   expect_no_match(fixed_bounds$text, "computed separately")
 })
 
+# report_screening() checks the nesting depth itself and names a deep rule by
+# its label before any phrase is built, and describes rule_none() in its own
+# sentence, so these three fallbacks and the phrase of rule_none() are not
+# reached through the export. They stay as direct tests until the code is
+# removed or the report reaches them.
+test_that("a phrase asked for at depth 3 falls back to the rule's label", {
+  parts <- list(rule_mad(2.5), rule_iqr())
+  for (rule in list(
+    do.call(rule_all, parts), do.call(rule_any, parts),
+    do.call(rule_then, parts)
+  )) {
+    expect_match(
+      .rule_phrase(rule, depth = 3L), paste0("the rule \"", rule$label, "\""),
+      fixed = TRUE
+    )
+  }
+  expect_identical(.rule_phrase(rule_none()), "no screening")
+})
+
 test_that("author-year follows the number of authors", {
   # two authors take "and" in running prose, three or more take et al.
   expect_match(
