@@ -480,7 +480,13 @@ test_that("data.table's := with by = gives the keep vector of the plain call", {
   dt <- data.table::as.data.table(rt_example)
   rule <- rule_mad(2.5)
   plain <- rt_screen(dt$rt, rule, .by = list(dt$id, dt$condition))$.keep
-  dt[, keep := rt_screen(rt, rule)$.keep, by = .(id, condition)]
+  # data.table only evaluates `:=` for callers it knows to be data.table-aware;
+  # a test inside the package namespace is not, so the call runs in a child of
+  # the global environment.
+  env <- list2env(list(dt = dt, rule = rule), parent = globalenv())
+  eval(quote(
+    dt[, keep := rtprep::rt_screen(rt, rule)$.keep, by = .(id, condition)]
+  ), env)
   expect_identical(dt$keep, plain)
 })
 
