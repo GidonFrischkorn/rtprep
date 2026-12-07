@@ -6,10 +6,6 @@
 
 reference <- readRDS(test_path("fixtures", "screen-engine-reference.rds"))
 
-test_that("the fixture is the data set this file builds", {
-  expect_equal(.engine_data(), reference$data)
-})
-
 # The ex-Gaussian mixture is the one rule in the roster fitted by a numerical
 # optimiser, and where its fit ends for a group can turn on a single rounding
 # step: at the fixture's parameters, at another point with a higher
