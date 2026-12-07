@@ -151,8 +151,8 @@
 #' scr <- rt_screen(rt, rule = rule_sd(2))
 #' rt_summary(rt, correct, weights = scr$.prob, min_trials = 5)
 #'
-#' # weights change the moments but not the counts; subsetting changes both
-#' kept <- correct == 1
+#' # weights leave the counts alone; subsetting to the kept trials changes them
+#' kept <- scr$.keep
 #' rt_summary(rt, correct, weights = as.numeric(kept), min_trials = 5)
 #' rt_summary(rt[kept], correct[kept], min_trials = 5)
 #'
@@ -586,8 +586,8 @@ adjust_accuracy <- function(n_upper, n_trials, contaminant_prop,
 #'   length). `edge_corrected` flags the rows that needed the correction below.
 #'   A row comes back with `NA` in `drift`, `bound` and `ndt`, and no warning,
 #'   when any of its inputs is missing, when `var_rt` is not a positive finite
-#'   number, or when `accuracy` is 0, 0.5 or 1 from a single trial, which leaves
-#'   no room for the correction. An input that is missing throughout may be of
+#'   number, or when `accuracy` is 0, 0.5 or 1 from fewer than two trials, which
+#'   leaves no room for the correction. An input that is missing throughout may be of
 #'   any type.
 #'
 #' @details

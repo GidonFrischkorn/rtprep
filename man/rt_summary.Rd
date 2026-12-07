@@ -166,8 +166,8 @@ rt_summary(rt, correct, method = "robust", min_trials = 5)
 scr <- rt_screen(rt, rule = rule_sd(2))
 rt_summary(rt, correct, weights = scr$.prob, min_trials = 5)
 
-# weights change the moments but not the counts; subsetting changes both
-kept <- correct == 1
+# weights leave the counts alone; subsetting to the kept trials changes them
+kept <- scr$.keep
 rt_summary(rt, correct, weights = as.numeric(kept), min_trials = 5)
 rt_summary(rt[kept], correct[kept], min_trials = 5)
 

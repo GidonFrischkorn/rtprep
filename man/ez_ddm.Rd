@@ -30,8 +30,8 @@ A \code{data.frame} with \code{drift}, \code{bound}, \code{ndt}, and a logical
 length). \code{edge_corrected} flags the rows that needed the correction below.
 A row comes back with \code{NA} in \code{drift}, \code{bound} and \code{ndt}, and no warning,
 when any of its inputs is missing, when \code{var_rt} is not a positive finite
-number, or when \code{accuracy} is 0, 0.5 or 1 from a single trial, which leaves
-no room for the correction. An input that is missing throughout may be of
+number, or when \code{accuracy} is 0, 0.5 or 1 from fewer than two trials, which
+leaves no room for the correction. An input that is missing throughout may be of
 any type.
 }
 \description{
