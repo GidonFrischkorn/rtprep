@@ -263,7 +263,14 @@ test_that("min_trials counts information, not rows", {
 
   # Kish's effective n, so a broad shallow down-weighting still counts
   expect_false(is.na(rt_summary(rt, weights = rep(0.2, 100))$mean_rt))
-  expect_equal(.effective_n(rep(0.5, 40)), 40)
+  # equal weights of 0.5 on 40 trials are an effective n of exactly 40
+  x40 <- seq(0.4, 0.8, length.out = 40)
+  expect_false(is.na(
+    rt_summary(x40, weights = rep(0.5, 40), min_trials = 40)$mean_rt
+  ))
+  expect_true(is.na(
+    rt_summary(x40, weights = rep(0.5, 40), min_trials = 41)$mean_rt
+  ))
 })
 
 test_that("weighted moments match a hand computation under unequal weights", {
