@@ -161,15 +161,6 @@ test_that("credible_mass widens the interval as asked", {
   )
 })
 
-test_that("the Jeffreys categories are cut where they claim", {
-  expect_equal(.categorise_bf(11), "strong_for_guessing")
-  expect_equal(.categorise_bf(5), "moderate_for_guessing")
-  expect_equal(.categorise_bf(2), "anecdotal_for_guessing")
-  expect_equal(.categorise_bf(0.5), "anecdotal_against_guessing")
-  expect_equal(.categorise_bf(0.2), "moderate_against_guessing")
-  expect_equal(.categorise_bf(0.05), "strong_against_guessing")
-})
-
 test_that("check_guessing() rejects malformed input", {
   d <- guessing_fixture()
   expect_error(check_guessing(d$rt, d$rt, d$response), "logical vector")

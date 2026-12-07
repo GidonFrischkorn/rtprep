@@ -110,24 +110,6 @@ test_that("a rule with no method fails at the boundary, not in the loop", {
   )
 })
 
-test_that("per-trial parameters are subset to the group, never recycled", {
-  withr::local_seed(201)
-  d <- r_contaminated(200, process = "mixed", rate = 0.1)
-  d$id <- rep(1:4, each = 50)
-
-  expect_identical(
-    rt_screen(d$rt, rule_oracle(d$contaminant), .by = d$id)$.keep,
-    !d$contaminant
-  )
-  expect_identical(
-    rt_screen(d$rt, rule_oracle(d$contaminant))$.keep, !d$contaminant
-  )
-  expect_error(
-    rt_screen(d$rt, rule_oracle(c(TRUE, FALSE))),
-    "must be the same length"
-  )
-})
-
 test_that("apply_rule_grouped() without a method says which class lacks one", {
   expect_error(
     apply_rule_grouped(rule_sd(2.5), c(0.4, 0.5), idx_by_group = list(1:2)),

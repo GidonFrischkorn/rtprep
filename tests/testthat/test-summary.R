@@ -349,17 +349,18 @@ test_that("adjust_accuracy() leaves the counts alone when there is nothing", {
 })
 
 test_that("adjust_accuracy() validates its inputs", {
-  bad_scalar <- "must be a single"
-  expect_error(adjust_accuracy("a", 100, 0.1), "whole number")
-  expect_error(adjust_accuracy(80, 100, 0.1, guess_rate = 1.5), bad_scalar)
-  expect_error(adjust_accuracy(80, 100, 0.1, guess_rate = -1), bad_scalar)
-  expect_error(adjust_accuracy(120, 100, 0.1), "cannot exceed")
+  expect_errors_table(c(
+    'adjust_accuracy("a", 100, 0.1)' = "whole number",
+    'adjust_accuracy(80, 100, 0.1, guess_rate = 1.5)' = "must be a single",
+    'adjust_accuracy(80, 100, 0.1, guess_rate = -1)' = "must be a single",
+    'adjust_accuracy(120, 100, 0.1)' = "cannot exceed",
+    'adjust_accuracy(80.5, 100.7, 0.1)' = "whole number",
+    'adjust_accuracy(80, 100, 1.5)' = "cannot exceed 1",
+    'adjust_accuracy(80, 100, "0.1")' = "must be numeric",
+    'adjust_accuracy(c(80, 120), 100, 0.1)' = "cannot exceed"
+  ))
   # counts must be whole numbers, and a proportion must be in [0, 1]
-  expect_error(adjust_accuracy(80.5, 100.7, 0.1), "whole number")
-  expect_error(adjust_accuracy(80, 100, 1.5), "cannot exceed 1")
-  expect_error(adjust_accuracy(80, 100, "0.1"), "must be numeric")
   # one bad row is enough
-  expect_error(adjust_accuracy(c(80, 120), 100, 0.1), "cannot exceed")
 })
 
 test_that("adjust_accuracy() vectorises over rows, one draw per row", {
@@ -602,12 +603,14 @@ test_that("ez_ddm() returns NA for a variance that is not finite", {
 })
 
 test_that("ez_ddm() validates its inputs", {
-  expect_error(ez_ddm(0.7, 0.1, 1.5, 100), "between 0 and 1")
-  expect_error(ez_ddm(0.7, 0.1, -0.1, 100), "between 0 and 1")
-  expect_error(ez_ddm(0.7, 0.1, 0.8, 0), "at least 1")
-  expect_error(ez_ddm(0.7, 0.1, 0.8, 100, s = 0), "must be a single")
-  expect_error(ez_ddm(0.7, 0.1, 0.8, "100"), "must be numeric")
-  expect_error(ez_ddm("a", 0.1, 0.8, 100), "must be numeric")
+  expect_errors_table(c(
+    'ez_ddm(0.7, 0.1, 1.5, 100)' = "between 0 and 1",
+    'ez_ddm(0.7, 0.1, -0.1, 100)' = "between 0 and 1",
+    'ez_ddm(0.7, 0.1, 0.8, 0)' = "at least 1",
+    'ez_ddm(0.7, 0.1, 0.8, 100, s = 0)' = "must be a single",
+    'ez_ddm(0.7, 0.1, 0.8, "100")' = "must be numeric",
+    'ez_ddm("a", 0.1, 0.8, 100)' = "must be numeric"
+  ))
 })
 
 test_that("rt_summary() output feeds ez_ddm() directly", {
