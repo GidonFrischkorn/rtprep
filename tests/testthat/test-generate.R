@@ -57,12 +57,14 @@ test_that("the diffusion sampler reproduces the closed-form EZ observables", {
   # (20 seeds at n = 1e5: sd 0.0016, largest 0.0090); a 5% error in the
   # diffusion scale moves accuracy by -2.1%, so 0.012 sits between the two.
   # The mean RT (bias about +2%) and the variance (bias about +7%) are
-  # dominated by the step bias; their tolerances are plausibility bounds, and
-  # the variance one (0.15 against a value of 0.049) is an absolute bound
-  # that accepts a large error.
+  # dominated by the step bias; their tolerances are plausibility bounds. The
+  # variance is asserted on its relative error: tolerance = 0.15 against a
+  # value of 0.049 was an absolute bound. 20 seeds at n = 5e4: relative error
+  # +6.7% +- 1.1% (range +5.0% to +9.0%); 0.13 holds that and fails a 15%
+  # error in the diffusion scale (about +32% in the variance).
   expect_equal(got[["accuracy"]], fwd[["accuracy"]], tolerance = 0.012)
   expect_equal(got[["mean_rt"]], fwd[["mean_rt"]], tolerance = 0.03)
-  expect_equal(got[["var_rt"]], fwd[["var_rt"]], tolerance = 0.15)
+  expect_lt(abs(got[["var_rt"]] / fwd[["var_rt"]] - 1), 0.13)
 })
 
 test_that("the diffusion sampler agrees with rtdists", {
@@ -151,7 +153,10 @@ test_that("matching hits the target observables for the ddm", {
   got <- obs_of(d)
   expect_equal(got[["mean_rt"]], anchor$mean_rt, tolerance = 0.02)
   expect_equal(got[["accuracy"]], anchor$accuracy, tolerance = 0.02)
-  expect_equal(got[["var_rt"]], anchor$var_rt, tolerance = 0.15)
+  # variance as a relative error (tolerance = 0.15 on 0.1225 was absolute);
+  # 20 seeds at n = 2e4: +5.3% +- 1.5% (range +3.0% to +8.4%), the Euler step
+  # bias again
+  expect_lt(abs(got[["var_rt"]] / anchor$var_rt - 1), 0.13)
 })
 
 test_that("matching hits the target observables for the rdm", {
@@ -170,7 +175,9 @@ test_that("matching hits the target observables for the rdm", {
   got <- obs_of(d)
   expect_equal(got[["mean_rt"]], anchor$mean_rt, tolerance = 0.02)
   expect_equal(got[["accuracy"]], anchor$accuracy, tolerance = 0.02)
-  expect_equal(got[["var_rt"]], anchor$var_rt, tolerance = 0.10)
+  # variance as a relative error (tolerance = 0.10 on 0.1225 was absolute);
+  # 20 seeds at n = 3e4: +0.2% +- 1.9% (range -3.0% to +3.7%)
+  expect_lt(abs(got[["var_rt"]] / anchor$var_rt - 1), 0.08)
 })
 
 test_that("an unattainable target is refused, not silently approximated", {
