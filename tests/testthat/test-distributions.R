@@ -98,7 +98,9 @@ test_that("ex-Gaussian draws follow the distribution they claim", {
   expect_equal(mean(x), mu + tau, tolerance = 0.02)
   # tolerance = 0.05 on a variance of 0.025 was absolute; 20 seeds at n = 2e4:
   # relative error +0.3% +- 2.2% (range -4.2% to +5.8%)
-  expect_lt(abs(var(x) / (sigma^2 + tau^2) - 1), 0.12)
+  rel_var <- var(x) / (sigma^2 + tau^2) - 1
+  lab <- sprintf("relative variance error %.3f", rel_var)
+  expect_lt(abs(rel_var), 0.12, label = lab)
 
   cdf <- function(q) {
     vapply(q, function(u) {
@@ -122,7 +124,9 @@ test_that("inverse Gaussian draws follow the distribution they claim", {
   expect_equal(mean(x), mu, tolerance = 0.02)
   # tolerance = 0.1 on a variance of 0.042 was absolute; 20 seeds at n = 2e4:
   # relative error +0.6% +- 1.1% (range -0.9% to +2.6%)
-  expect_lt(abs(var(x) / (mu^3 / lambda) - 1), 0.06)
+  rel_var <- var(x) / (mu^3 / lambda) - 1
+  lab <- sprintf("relative variance error %.3f", rel_var)
+  expect_lt(abs(rel_var), 0.06, label = lab)
 
   cdf <- function(q) {
     vapply(q, function(u) {
