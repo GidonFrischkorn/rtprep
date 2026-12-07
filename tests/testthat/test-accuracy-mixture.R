@@ -164,17 +164,18 @@ test_that("the p_c M-step moves p_c away from the observed accuracy", {
 })
 
 test_that("the joint EM recovers the valid accuracy of the decision process", {
-  d <- guessing_data(n_core = 2000, n_contam = 300, p_correct = 0.9, seed = 85)
+  # Separable guesses (fast, at chance): the raw accuracy is dragged down to
+  # about 0.85, the accuracy of the decision process is 0.9. A fit whose
+  # accuracy update did nothing would return the raw accuracy.
+  # 20 seeds: fitted 0.920 +- 0.009 (range 0.904 to 0.936), raw 0.846 +- 0.008.
+  d <- guessing_data(
+    n_core = 2000, n_contam = 300, p_correct = 0.9, overlap = FALSE, seed = 85
+  )
   fit <- fit_joint(d$rt, d$correct)
 
   expect_true(fit$converged)
-  # These guesses lie inside the core's RT range, so the mixing weight is not
-  # recovered here (the fit gives about 0.005 against a true 0.130 over 20
-  # seeds, see the collapse test in this file) and is not asserted. The
-  # accuracy is:
-  # 20 seeds at n = 2300 and 11500 gave fitted / true - 1 of -0.055, largest
-  # absolute value 0.065, hence the 0.09 relative tolerance.
-  expect_equal(as.numeric(fit$p_correct), 0.9, tolerance = 0.09)
+  expect_lt(abs(as.numeric(fit$p_correct) - 0.9), 0.04)
+  expect_gt(as.numeric(fit$p_correct) - mean(d$correct), 0.04)
   expect_false(fit$accuracy_inverted)
 })
 

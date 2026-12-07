@@ -34,8 +34,15 @@ test_that("every rule in the roster gets a real phrase and resolvable refs", {
     # every key the paragraph cites resolves to a stored reference and is
     # written as author-year
     expect_length(rep$bibliography, length(rep$references))
-    if (length(rep$references) > 0L) {
-      expect_match(rep$text, "described by .*\\(\\d{4}\\)", info = nm)
+    for (i in seq_along(rep$references)) {
+      entry <- rep$bibliography[[i]]
+      expect_s3_class(entry, "bibentry")
+      # the paragraph cites this key as "<first author> ... (<year>)"
+      expect_match(
+        rep$text,
+        paste0(entry$author[[1]]$family, "[^()]*\\(", entry$year, "\\)"),
+        info = paste(nm, rep$references[i])
+      )
     }
   }
 })
