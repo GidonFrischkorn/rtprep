@@ -5,7 +5,7 @@
 # The main fixture is a gamma core with high accuracy plus a block of fast
 # chance-accuracy guesses. On it, the pass-1 fit lands between the guesses and
 # the core, and the refit ratchets upward into the core's edge — both
-# directions the spec pins behaviorally on this fixture, not as theorems.
+# directions pinned behaviourally on this fixture, not proved.
 
 ez_fixture <- function() {
   set.seed(42)
@@ -151,7 +151,7 @@ test_that("rule_ez_support() requires response", {
 
 test_that("the EZ support screen fits per group under .by", {
   d <- ez_fixture()
-  set.seed(7)
+  withr::local_seed(7)
   slow_rt <- rgamma(40, shape = 5, rate = 10) + 0.60
   slow_ok <- rbinom(40, 1, 0.9)
   rt <- c(d$rt, slow_rt)

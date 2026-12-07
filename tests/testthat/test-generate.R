@@ -3,9 +3,8 @@
 # these tests draw data -- so each stochastic test fixes its seed (test code
 # is not package code; the no-set.seed rule binds R/, not tests/).
 #
-# The anchor cell used throughout is the jointly attainable moderate cell from
-# the Milestone-0 verification (attainable_observable_region.R):
-# MRT 1.0 s, Pc .80, sd(RT) 35% of MRT.
+# The anchor cell used throughout is a moderate cell both generators can
+# reach: MRT 1.0 s, Pc .80, sd(RT) 35% of MRT.
 
 anchor <- list(mean_rt = 1.0, var_rt = 0.35^2, accuracy = 0.80)
 
@@ -31,7 +30,7 @@ test_that("the EZ forward equations invert ez_ddm() exactly", {
 })
 
 test_that("the race decision-time moments integrate to what .r_rdm draws", {
-  set.seed(101)
+  withr::local_seed(101)
   mom <- .race_dt_moments(v_correct = 2, v_error = 1, bound = 1.5)
   d <- .r_rdm(
     4e4,
@@ -45,24 +44,32 @@ test_that("the race decision-time moments integrate to what .r_rdm draws", {
 
 # ---- samplers ---------------------------------------------------------------
 
-test_that(".r_ddm reproduces the closed-form EZ observables", {
-  set.seed(102)
+test_that("the diffusion sampler reproduces the closed-form EZ observables", {
+  withr::local_seed(102)
   d <- .r_ddm(
-    2e4,
+    5e4,
     drift = 1.5, bound = 1.2, ndt = 0.30, dt = 5e-4
   )
   fwd <- .ez_forward(drift = 1.5, bound = 1.2, ndt = 0.30)
   got <- obs_of(d)
-  expect_equal(got[["accuracy"]], fwd[["accuracy"]], tolerance = 0.02)
-  expect_equal(got[["mean_rt"]], fwd[["mean_rt"]], tolerance = 0.02)
+  # Only the accuracy assertion is sharp. Euler steps at dt = 5e-4 overshoot
+  # the bounds, which leaves a relative bias of about +0.6% in accuracy
+  # (20 seeds at n = 1e5: sd 0.0016, largest 0.0090); a 5% error in the
+  # diffusion scale moves accuracy by -2.1%, so 0.012 sits between the two.
+  # The mean RT (bias about +2%) and the variance (bias about +7%) are
+  # dominated by the step bias; their tolerances are plausibility bounds, and
+  # the variance one (0.15 against a value of 0.049) is an absolute bound
+  # that accepts a large error.
+  expect_equal(got[["accuracy"]], fwd[["accuracy"]], tolerance = 0.012)
+  expect_equal(got[["mean_rt"]], fwd[["mean_rt"]], tolerance = 0.03)
   expect_equal(got[["var_rt"]], fwd[["var_rt"]], tolerance = 0.15)
 })
 
-test_that(".r_ddm agrees with rtdists", {
+test_that("the diffusion sampler agrees with rtdists", {
   # tolerance-based distributional comparison, slow-ish; CI runs it
   skip_on_cran()
   skip_if_not_installed("rtdists")
-  set.seed(103)
+  withr::local_seed(103)
   d <- .r_ddm(
     2e4,
     drift = 1.5, bound = 1.2, ndt = 0.30, dt = 5e-4
@@ -79,7 +86,7 @@ test_that(".r_ddm agrees with rtdists", {
 })
 
 test_that("st0 smears the leading edge without moving the mean", {
-  set.seed(104)
+  withr::local_seed(104)
   smooth <- .r_ddm(2e4, drift = 1.5, bound = 1.2, ndt = 0.30)
   smeared <- .r_ddm(
     2e4,
@@ -136,7 +143,7 @@ test_that("matching hits the target observables for the ddm", {
   expect_gte(m$par$ndt, 0.206)
   expect_lte(m$par$ndt, 0.942)
 
-  set.seed(105)
+  withr::local_seed(105)
   d <- .r_ddm(
     2e4, m$par$drift, m$par$bound, m$par$ndt,
     dt = 5e-4
@@ -158,7 +165,7 @@ test_that("matching hits the target observables for the rdm", {
   expect_equal(m$observables[["mean_rt"]], anchor$mean_rt, tolerance = 1e-6)
   expect_equal(m$observables[["var_rt"]], anchor$var_rt, tolerance = 1e-6)
 
-  set.seed(106)
+  withr::local_seed(106)
   d <- .r_rdm(3e4, m$par$drift, m$par$bound, m$par$ndt)
   got <- obs_of(d)
   expect_equal(got[["mean_rt"]], anchor$mean_rt, tolerance = 0.02)
@@ -167,8 +174,8 @@ test_that("matching hits the target observables for the rdm", {
 })
 
 test_that("an unattainable target is refused, not silently approximated", {
-  # sd(RT) at 50% of a 1 s MRT with Pc .95: the Milestone-0 map shows the race
-  # cannot reach this with a plausible non-decision time
+  # sd(RT) at 50% of a 1 s MRT with Pc .95: the race cannot reach this
+  # with a plausible non-decision time
   expect_error(
     .match_observables(1.0, 0.5^2, 0.95, generator = "rdm"),
     "attainable"
@@ -190,7 +197,7 @@ test_that("matched generators agree on the EZ statistics, differ at the edge", {
     anchor$mean_rt, anchor$var_rt, anchor$accuracy,
     generator = "rdm"
   )
-  set.seed(107)
+  withr::local_seed(107)
   dd <- .r_ddm(
     3e4, md$par$drift, md$par$bound, md$par$ndt,
     dt = 5e-4
@@ -212,7 +219,7 @@ test_that("matched generators agree on the EZ statistics, differ at the edge", {
 # ---- the evidence-quality lapse parameterization ----------------------------
 
 test_that("prop = 0 gives chance accuracy with RTs inside the core's range", {
-  set.seed(108)
+  withr::local_seed(108)
   # for the ddm the lapse sends the drift to zero
   lp <- .lapse_pars(
     list(drift = 1.5, bound = 1.2, ndt = 0.30, zr = 0.5),
@@ -253,7 +260,7 @@ test_that("prop = 1 reproduces the clean process", {
 })
 
 test_that("intermediate prop is ordered in accuracy", {
-  set.seed(109)
+  withr::local_seed(109)
   pcs <- vapply(c(0, 0.5, 1), function(p) {
     lp <- .lapse_pars(
       list(drift = c(3, 1.5), bound = 1.5, ndt = 0.30),
@@ -267,7 +274,7 @@ test_that("intermediate prop is ordered in accuracy", {
 # ---- r_contaminated() -------------------------------------------------------
 
 test_that("r_contaminated() returns the documented shape and ground truth", {
-  set.seed(110)
+  withr::local_seed(110)
   d <- r_contaminated(
     500,
     generator = "ddm", process = "delay", rate = 0.10,
@@ -284,7 +291,7 @@ test_that("r_contaminated() returns the documented shape and ground truth", {
 })
 
 test_that("rate 0 yields no contaminants; rate is validated", {
-  set.seed(111)
+  withr::local_seed(111)
   d <- r_contaminated(
     200,
     generator = "ddm", process = "delay", rate = 0,
@@ -298,7 +305,7 @@ test_that("rate 0 yields no contaminants; rate is validated", {
 })
 
 test_that("delayed start-ups shift genuine trials by the stated window", {
-  set.seed(112)
+  withr::local_seed(112)
   d <- r_contaminated(
     2000,
     generator = "rdm", process = "delay", rate = 0.15,
@@ -312,7 +319,7 @@ test_that("delayed start-ups shift genuine trials by the stated window", {
 })
 
 test_that("leading-edge anticipations anchor to the observed clean minimum", {
-  set.seed(113)
+  withr::local_seed(113)
   d <- r_contaminated(
     2000,
     generator = "ddm", process = "leading_edge", rate = 0.15,
@@ -330,7 +337,7 @@ test_that("leading-edge anticipations anchor to the observed clean minimum", {
 })
 
 test_that("informationless responses are at chance but not runaway slow", {
-  set.seed(114)
+  withr::local_seed(114)
   d <- r_contaminated(
     3000,
     generator = "rdm", process = "informationless", rate = 0.3,
@@ -345,7 +352,7 @@ test_that("informationless responses are at chance but not runaway slow", {
 })
 
 test_that("the mixed process draws all three with the stated weights", {
-  set.seed(115)
+  withr::local_seed(115)
   d <- r_contaminated(
     4000,
     generator = "ddm", process = "mixed", rate = 0.3,
@@ -363,8 +370,8 @@ test_that("the mixed process draws all three with the stated weights", {
   )
 })
 
-test_that(".r_ddm closes out stragglers at the step cap, dropping none", {
-  set.seed(109)
+test_that("the diffusion sampler closes out stragglers, dropping none", {
+  withr::local_seed(109)
   # zero drift and a wide boundary: nothing crosses in three steps
   d <- .r_ddm(
     25,

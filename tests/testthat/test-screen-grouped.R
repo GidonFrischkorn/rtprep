@@ -1,7 +1,6 @@
 # The hierarchical screen and the cross-group engine path it uses.
 #
-# The two limit tests are the rule's characterising properties, promoted here
-# from scripts/04_conformance_checks.R.
+# The two limit tests are the rule's characterising properties.
 
 grouped_data <- function(seed = 21) {
   set.seed(seed)
@@ -53,11 +52,29 @@ test_that("shrinkage moves each group between its own value and the pooled one",
   )]) >= -1e-9))
 })
 
-test_that("only a cross-group rule takes the cross-group path", {
-  expect_false(.is_grouped_rule(rule_sd(2.5)))
-  expect_false(.is_grouped_rule(rule_mixture()))
-  expect_true(.is_grouped_rule(rule_hierarchical()))
-  expect_false(.is_grouped_rule(rule_all(rule_sd(2.5), rule_mad(2.5))))
+test_that("only a cross-group rule lets one group move another's bounds", {
+  withr::local_seed(60)
+  a <- rnorm(60, 0.55, 0.08)
+  b <- rnorm(60, 0.60, 0.09)
+  id <- rep(c("a", "b"), each = 60)
+  fits_of_a <- function(rule, b_rt) {
+    screen_fits(c(a, b_rt), rule, .by = id)[1, ]
+  }
+  # group b's spread tripled: only a rule that sees every group at once can
+  # let that reach the bounds of group a
+  wide_b <- 3 * (b - mean(b)) + mean(b)
+  independent <- list(
+    rule_sd(2.5), rule_mixture(), rule_all(rule_sd(2.5), rule_mad(2.5))
+  )
+  for (rule in independent) {
+    expect_equal(fits_of_a(rule, b), fits_of_a(rule, wide_b),
+      info = rule$label
+    )
+  }
+  expect_false(isTRUE(all.equal(
+    fits_of_a(rule_hierarchical(), b),
+    fits_of_a(rule_hierarchical(), wide_b)
+  )))
 })
 
 test_that("a combination refuses a rule that has to see every group at once", {
@@ -93,6 +110,7 @@ test_that("a combination refuses a rule that has to see every group at once", {
 })
 
 test_that("a group whose own spread is unusable pools completely", {
+  withr::local_seed(95)
   rt <- c(rep(0.5, 3), rnorm(60, 0.55, 0.08), rnorm(60, 0.6, 0.09))
   id <- c(rep("tied", 3), rep("a", 60), rep("b", 60))
   fits <- screen_fits(rt, rule_hierarchical(2.5, n0 = 20), .by = id)

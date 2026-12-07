@@ -302,11 +302,11 @@ test_that("a registered method takes precedence over a stored function", {
   d <- contaminated()
   r <- new_rule("precedence", "precedence",
                 fun = function(rt) rep(TRUE, length(rt)))
-  registerS3method("apply_rule", "rtprep_rule_precedence",
-                   function(rule, rt, response = NULL) {
-                     list(prob = rep(0, length(rt)),
-                          reason = rep("method", length(rt)), fit = NULL)
-                   })
+  local_s3_method("apply_rule", "rtprep_rule_precedence",
+                  function(rule, rt, response = NULL) {
+                    list(prob = rep(0, length(rt)),
+                         reason = rep("method", length(rt)), fit = NULL)
+                  })
   s <- rt_screen(d$rt, r, .by = d$id)
   expect_false(any(s$.keep))
   expect_identical(unique(s$.reason), "method")
@@ -320,7 +320,7 @@ test_that("rule_custom() builds the three classes the engine dispatches on", {
   )
   mine <- rule_custom("c", function(rt) rt > 0, subclass = "mine")
   expect_identical(class(mine)[1], "rtprep_rule_mine")
-  # a rule with no function keeps the two-element class it always had
+  # a rule with no function has the two-element class
   expect_identical(class(new_rule("plain", "plain")),
                    c("rtprep_rule_plain", "rtprep_rule"))
 })

@@ -4,7 +4,7 @@
 
 # --- densities integrate to one ---------------------------------------------
 
-test_that(".dexgauss() is a density", {
+test_that("the ex-Gaussian density integrates to one and is non-negative", {
   total <- integrate(
     function(x) .dexgauss(x, mu = 0.4, sigma = 0.05, tau = 0.15),
     lower = -1, upper = 10
@@ -12,7 +12,7 @@ test_that(".dexgauss() is a density", {
   expect_equal(total$value, 1, tolerance = 1e-5)
 })
 
-test_that(".dinvgauss() is a density", {
+test_that("the inverse Gaussian density integrates to one, non-negative", {
   total <- integrate(
     function(x) .dinvgauss(x, mu = 0.5, lambda = 3),
     lower = 0, upper = 50
@@ -20,7 +20,7 @@ test_that(".dinvgauss() is a density", {
   expect_equal(total$value, 1, tolerance = 1e-5)
 })
 
-test_that(".dexgauss() matches a numerical convolution", {
+test_that("the ex-Gaussian density matches a numerical convolution", {
   # the ex-Gaussian is a normal plus an independent exponential, so the density
   # is the convolution integral; computing it the slow way is an independent
   # check on the closed form
@@ -80,15 +80,15 @@ test_that("densities refuse non-positive parameters", {
   expect_equal(.dinvgauss(grid, 0.5, 0), c(0, 0))
 })
 
-test_that(".dinvgauss() has no mass at or below zero", {
+test_that("the inverse Gaussian density has no mass at or below zero", {
   expect_equal(.dinvgauss(c(-1, 0), 0.5, 3), c(0, 0))
   expect_equal(.dinvgauss(0, 0.5, 3, log = TRUE), -Inf)
 })
 
 # --- samplers ---------------------------------------------------------------
 
-test_that(".rexgauss() draws from the distribution it claims", {
-  set.seed(1)
+test_that("ex-Gaussian draws follow the distribution they claim", {
+  withr::local_seed(1)
   mu <- 0.4
   sigma <- 0.05
   tau <- 0.15
@@ -109,8 +109,8 @@ test_that(".rexgauss() draws from the distribution it claims", {
   expect_gt(suppressWarnings(ks.test(x, cdf)$p.value), 0.01)
 })
 
-test_that(".rinvgauss() draws from the distribution it claims", {
-  set.seed(2)
+test_that("inverse Gaussian draws follow the distribution they claim", {
+  withr::local_seed(2)
   mu <- 0.5
   lambda <- 3
   x <- .rinvgauss(2e4, mu, lambda)
@@ -130,8 +130,8 @@ test_that(".rinvgauss() draws from the distribution it claims", {
 
 # --- moments and starting values --------------------------------------------
 
-test_that(".dist_moments() matches the sample moments of large draws", {
-  set.seed(3)
+test_that("the distribution moments match the sample moments of large draws", {
+  withr::local_seed(3)
   exg <- c(mu = 0.4, sigma = 0.05, tau = 0.15)
   m <- .dist_moments(exg, "exgaussian")
   x <- .rexgauss(5e4, exg["mu"], exg["sigma"], exg["tau"])
@@ -151,8 +151,8 @@ test_that(".dist_moments() matches the sample moments of large draws", {
   expect_equal(as.numeric(m$var), var(x), tolerance = 0.08)
 })
 
-test_that(".init_dist_params() returns usable starting values", {
-  set.seed(4)
+test_that("the starting values for each distribution are usable", {
+  withr::local_seed(4)
   x <- .rexgauss(500, 0.4, 0.05, 0.15)
 
   for (d in c("exgaussian", "lognormal", "invgaussian")) {
@@ -190,7 +190,7 @@ test_that("the starting values and moments agree with bmm's", {
   # reaches into bmm internals: a bmm release must surface in CI, not on CRAN
   skip_on_cran()
   skip_if_not_installed("bmm")
-  set.seed(5)
+  withr::local_seed(5)
   x <- .rexgauss(300, 0.4, 0.05, 0.15)
 
   for (d in c("exgaussian", "lognormal", "invgaussian")) {

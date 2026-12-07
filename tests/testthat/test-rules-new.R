@@ -1,7 +1,7 @@
 # rule_iqr() and rule_oracle().
 
 test_that("rule_iqr() places Tukey's fences at type-7 quartiles", {
-  set.seed(301)
+  withr::local_seed(301)
   rt <- stats::rgamma(300, shape = 5, scale = 0.12) + 0.15
   fits <- screen_fits(rt, rule_iqr(1.5))
   q <- stats::quantile(rt, c(0.25, 0.75), names = FALSE, type = 7)
@@ -21,7 +21,7 @@ test_that("rule_iqr() places Tukey's fences at type-7 quartiles", {
 })
 
 test_that("rule_iqr() fences are asymmetric on a skewed distribution", {
-  set.seed(302)
+  withr::local_seed(302)
   rt <- stats::rlnorm(2000, log(0.5), 0.4)
   fits <- screen_fits(rt, rule_iqr(1.5))
   centre <- stats::median(rt)
@@ -30,7 +30,7 @@ test_that("rule_iqr() fences are asymmetric on a skewed distribution", {
 })
 
 test_that("a larger k removes no more than a smaller one", {
-  set.seed(303)
+  withr::local_seed(303)
   rt <- stats::rgamma(400, shape = 4, scale = 0.15)
   dropped <- vapply(c(1, 1.5, 3), function(k) {
     sum(!rt_screen(rt, rule_iqr(k))$.keep)
@@ -47,7 +47,7 @@ test_that("rule_iqr() removes nothing it cannot evaluate", {
 })
 
 test_that("rule_oracle() removes exactly the contaminants and nothing else", {
-  set.seed(304)
+  withr::local_seed(304)
   d <- r_contaminated(400, process = "mixed", rate = 0.12)
   scr <- rt_screen(d$rt, rule_oracle(d$contaminant))
 

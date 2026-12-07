@@ -1,7 +1,6 @@
 # The accuracy-informed mixture: accuracy inside the likelihood rather than
-# checked after the fact. Experimental, and staged deliberately -- these tests
-# are what Study 1's evidence will be weighed against, so they assert the
-# claims the method makes rather than just that it runs.
+# checked after the fact. Experimental: these tests assert the claims the
+# method makes rather than just that it runs.
 
 fit_joint <- function(rt, y, chance = 0.5, distribution = "lognormal",
                       maxit = 500) {
@@ -24,21 +23,14 @@ fit_rt_only <- function(rt, distribution = "lognormal", maxit = 500) {
 # guessing contaminants: fast-ish, and at chance
 guessing_data <- function(n_core = 500, n_contam = 60, p_correct = 0.9,
                           overlap = TRUE, seed = 81) {
-  set.seed(seed)
-  core <- .rexgauss(n_core, mu = 0.45, sigma = 0.05, tau = 0.15)
-  contam <- if (overlap) {
-    # squarely inside the core's range: RT alone cannot separate these
-    runif(n_contam, 0.35, 0.75)
-  } else {
-    runif(n_contam, 0.10, 0.20)
-  }
-  data.frame(
-    rt = c(core, contam),
-    correct = c(
-      rbinom(n_core, 1, p_correct), rbinom(n_contam, 1, 0.5)
-    ),
-    contaminant = rep(c(FALSE, TRUE), c(n_core, n_contam))
+  # overlapping contaminants lie squarely inside the core's range: RT alone
+  # cannot separate them
+  d <- exg_contaminated(
+    n_core, n_contam,
+    contam = if (overlap) c(0.35, 0.75) else c(0.10, 0.20), seed = seed
   )
+  d$correct <- c(rbinom(n_core, 1, p_correct), rbinom(n_contam, 1, 0.5))
+  d[c("rt", "correct", "contaminant")]
 }
 
 # --- the extra term is wired in correctly -----------------------------------
@@ -49,7 +41,7 @@ test_that("p_c equal to chance cancels out of the responsibilities exactly", {
   # is the sharpest check that the joint likelihood is assembled the right way
   # round; anything looser would tolerate the factors being applied to the
   # wrong component.
-  set.seed(93)
+  withr::local_seed(93)
   x <- .rexgauss(200, 0.45, 0.05, 0.15)
   y <- rbinom(200, 1, 0.7)
   par <- .init_dist_params(x, "lognormal")
@@ -76,7 +68,7 @@ test_that("the accuracy factors are attached to the right components", {
   # asymmetric p_correct and chance, so applying them the wrong way round
   # changes the answer. Without this the whole joint likelihood can be fitted
   # backwards with every other test still green.
-  set.seed(95)
+  withr::local_seed(95)
   x <- .rexgauss(200, 0.45, 0.05, 0.15)
   y <- rbinom(200, 1, 0.7)
   par <- .init_dist_params(x, "lognormal")
@@ -97,7 +89,7 @@ test_that("the accuracy factors are attached to the right components", {
   expect_lt(mean(swapped$gamma_rt[correct]), mean(swapped$gamma_rt[!correct]))
 })
 
-test_that(".bernoulli_factor() is p^y (1 - p)^(1 - y)", {
+test_that("the Bernoulli accuracy factor is p^y (1 - p)^(1 - y)", {
   y <- c(1, 0, 1, 1, 0)
   for (p in c(0.25, 0.5, 0.9)) {
     expect_equal(.bernoulli_factor(y, p), p^y * (1 - p)^(1 - y))
@@ -126,7 +118,7 @@ test_that("a decision process at chance gives back nearly the RT-only fit", {
 })
 
 test_that("the p_c M-step is the responsibility-weighted mean of accuracy", {
-  set.seed(83)
+  withr::local_seed(83)
   y <- rbinom(200, 1, 0.8)
   w <- runif(200, 1e-6, 1)
   expect_equal(.p_correct_step(y, w), sum(w * y) / sum(w))
@@ -138,7 +130,7 @@ test_that("the p_c M-step is the responsibility-weighted mean of accuracy", {
 })
 
 test_that("the RT-only path is untouched by the joint machinery", {
-  # milestone 2's bmm equivalence rests on this
+  # the equivalence with bmm's RT-only EM rests on this
   d <- guessing_data()
   bound <- .resolve_bounds(c("min", "max"), d$rt)$bound
   explicit_null <- .fit_rt_mixture(
@@ -158,10 +150,8 @@ test_that("the p_c M-step moves p_c away from the observed accuracy", {
   # p_correct starts at the raw accuracy. If the M-step were a no-op the fit
   # would stay there and every tolerance-based recovery test would still pass,
   # so the movement itself has to be asserted.
-  set.seed(11)
-  rt <- c(
-    .rexgauss(800, 0.45, 0.05, 0.15), runif(120, 0.10, 0.20)
-  )
+  withr::local_seed(11)
+  rt <- exg_contaminated(800, 120)$rt
   y <- c(rbinom(800, 1, 0.95), rbinom(120, 1, 0.5))
 
   fit <- fit_joint(rt, y)
@@ -173,17 +163,24 @@ test_that("the p_c M-step moves p_c away from the observed accuracy", {
   expect_false(fit$collapsed)
 })
 
-test_that("the joint EM recovers the mixing weight and the valid accuracy", {
-  d <- guessing_data(n_core = 2000, n_contam = 300, p_correct = 0.9, seed = 85)
+test_that("the joint EM recovers the valid accuracy of the decision process", {
+  # Separable guesses (fast, at chance): the raw accuracy is dragged down to
+  # about 0.85, the accuracy of the decision process is 0.9. A fit whose
+  # accuracy update did nothing would return the raw accuracy.
+  # 20 seeds: fitted 0.920 +- 0.009 (range 0.904 to 0.936), raw 0.846 +- 0.008.
+  d <- guessing_data(
+    n_core = 2000, n_contam = 300, p_correct = 0.9, overlap = FALSE, seed = 85
+  )
   fit <- fit_joint(d$rt, d$correct)
 
   expect_true(fit$converged)
-  expect_equal(fit$contaminant_prop, 300 / 2300, tolerance = 0.6)
-  expect_equal(as.numeric(fit$p_correct), 0.9, tolerance = 0.15)
+  expect_lt(abs(as.numeric(fit$p_correct) - 0.9), 0.04)
+  expect_gt(as.numeric(fit$p_correct) - mean(d$correct), 0.04)
   expect_false(fit$accuracy_inverted)
 })
 
-test_that("the joint log-likelihood increases across EM iterations", {
+test_that("a tighter tolerance never ends at a lower log-likelihood", {
+  # compares the final values of two fits; it does not inspect iterations
   d <- guessing_data()
   loose <- fit_joint(d$rt, d$correct, maxit = 500)
   tight <- .fit_rt_mixture(
@@ -259,7 +256,7 @@ test_that("accuracy actively hurts when the contaminants' accuracy is intact", {
   # The delay is small enough that the RT-only comparator is well off ceiling;
   # at a larger delay it sits at exactly 1.0 and the comparison cannot fail in
   # either direction.
-  set.seed(89)
+  withr::local_seed(89)
   n_core <- 1200
   n_contam <- 200
   core <- .rexgauss(n_core, 0.45, 0.05, 0.15)
@@ -379,7 +376,7 @@ test_that("the accuracy-informed rule still requires a response", {
 test_that("a chance rate other than one half is honoured", {
   # a four-alternative task guesses correctly a quarter of the time
   d <- guessing_data(n_core = 800, n_contam = 150, p_correct = 0.9, seed = 91)
-  set.seed(91)
+  withr::local_seed(91)
   d$correct[d$contaminant] <- rbinom(sum(d$contaminant), 1, 0.25)
 
   fit <- fit_joint(d$rt, d$correct, chance = 0.25)

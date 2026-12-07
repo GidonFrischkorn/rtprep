@@ -3,11 +3,6 @@
 # The paragraph is prose, so most of what matters here is that the numbers in it
 # are the numbers in the fits table and that no branch produces a sentence with
 # an "NA" or a dangling range in it.
-#
-# Mutation-checked, by breaking the implementation and confirming the test goes
-# red: the roster completeness check, the missing-data decomposition, the
-# NA-free claim, the composite prose shapes, the staged counts, the agreement
-# between the two methods, the accuracy clause, and the author-year derivation.
 
 screened <- function(rule, data = .engine_data(), grouped = TRUE,
                      needs_response = FALSE, ...) {
@@ -24,18 +19,30 @@ test_that("every rule in the roster gets a real phrase and resolvable refs", {
   # to its label, which is legible but is not a description, and the paragraph
   # would say nothing about what the rule does.
   for (nm in names(.engine_roster())) {
-    rule <- .engine_roster()[[nm]]$rule
-    phrase <- .rule_phrase(rule)
-    expect_type(phrase, "character")
-    expect_length(phrase, 1L)
-    expect_false(is.na(phrase))
-    expect_true(nzchar(phrase))
-    expect_no_match(phrase, "^the rule \"", info = nm)
+    spec <- .engine_roster()[[nm]]
+    rep <- report_screening(screened(
+      spec$rule,
+      grouped = isTRUE(spec$grouped),
+      needs_response = isTRUE(spec$needs_response)
+    ))
+    expect_type(rep$text, "character")
+    expect_length(rep$text, 1L)
+    expect_false(is.na(rep$text))
+    expect_true(nzchar(rep$text))
+    expect_no_match(rep$text, "the rule \"", info = nm)
 
-    keys <- .rule_reference(rule)
-    for (key in keys) {
-      expect_s3_class(.ref_entry(key), "bibentry")
-      expect_match(.ref_cite(key), "\\(\\d{4}\\)$")
+    # every key the paragraph cites resolves to a stored reference and is
+    # written as author-year
+    expect_length(rep$bibliography, length(rep$references))
+    for (i in seq_along(rep$references)) {
+      entry <- rep$bibliography[[i]]
+      expect_s3_class(entry, "bibentry")
+      # the paragraph cites this key as "<first author> ... (<year>)"
+      expect_match(
+        rep$text,
+        paste0(entry$author[[1]]$family, "[^()]*\\(", entry$year, "\\)"),
+        info = paste(nm, rep$references[i])
+      )
     }
   }
 })
@@ -43,13 +50,12 @@ test_that("every rule in the roster gets a real phrase and resolvable refs", {
 test_that("the rules with no published reference are named, not skipped", {
   # Asserted by name so that giving one of them a reference later is a visible
   # test change rather than a silent one.
-  expect_identical(.rule_reference(rule_none()), character())
-  expect_identical(
-    .rule_reference(rule_hierarchical(2.5, n0 = 20)), character()
-  )
-  expect_identical(
-    .rule_reference(rule_oracle(rep(FALSE, 3))), character()
-  )
+  oracle <- rule_oracle(.engine_data()$contaminant)
+  for (rule in list(rule_none(), rule_hierarchical(2.5, n0 = 20), oracle)) {
+    rep <- report_screening(screened(rule))
+    expect_identical(rep$references, character(), info = rule$label)
+    expect_no_match(rep$text, "described by", info = rule$label)
+  }
 })
 
 test_that("an unknown key is an error rather than a silent gap", {
@@ -156,8 +162,6 @@ test_that("a rule nested more than two deep falls back to its label", {
     rule_then(rule_all(rule_mad(2.5), rule_iqr()), rule_cutoff(0.2)),
     rule_sd(3)
   )
-  expect_identical(.rule_depth(deep), 3L)
-
   rep <- report_screening(screened(deep))
   expect_match(rep$text, 'the rule "all(sd(2.5, median, mad), iqr(1.5))"',
     fixed = TRUE
@@ -257,25 +261,54 @@ test_that("the grouping clause says what it can and no more", {
   expect_no_match(fixed_bounds$text, "computed separately")
 })
 
+# report_screening() checks the nesting depth itself and names a deep rule by
+# its label before any phrase is built, and describes rule_none() in its own
+# sentence, so these three fallbacks and the phrase of rule_none() are not
+# reached through the export. They stay as direct tests until the code is
+# removed or the report reaches them.
+test_that("a phrase asked for at depth 3 falls back to the rule's label", {
+  parts <- list(rule_mad(2.5), rule_iqr())
+  for (rule in list(
+    do.call(rule_all, parts), do.call(rule_any, parts),
+    do.call(rule_then, parts)
+  )) {
+    expect_match(
+      .rule_phrase(rule, depth = 3L), paste0("the rule \"", rule$label, "\""),
+      fixed = TRUE
+    )
+  }
+  expect_identical(.rule_phrase(rule_none()), "no screening")
+})
+
 test_that("author-year follows the number of authors", {
   # two authors take "and" in running prose, three or more take et al.
-  expect_identical(.ref_cite("miller1991"), "Miller (1991)")
-  expect_identical(
-    .ref_cite("ulrich1994"), "Ulrich and Miller (1994)"
+  expect_match(
+    report_screening(screened(rule_sd(2.5)))$text, "described by Miller (1991)",
+    fixed = TRUE
   )
-  expect_identical(.ref_cite("leys2013"), "Leys et al. (2013)")
+  expect_match(
+    report_screening(screened(rule_cutoff(0.2, 2)))$text,
+    "Ulrich and Miller (1994)",
+    fixed = TRUE
+  )
+  expect_match(
+    report_screening(screened(rule_mad(2.5)))$text, "Leys et al. (2013)",
+    fixed = TRUE
+  )
 })
 
 test_that("references are collected over a composite and de-duplicated", {
   # both components cite Miller (1991); it must appear once
   both <- rule_all(rule_sd(2.5), rule_mad(2.5))
-  keys <- .rule_reference(both)
+  keys <- report_screening(screened(both))$references
   expect_identical(sum(keys == "miller1991"), 1L)
   expect_true("leys2013" %in% keys)
 
   # the MAD criterion cites Leys et al., which argues against the SD criterion,
   # so a mean/SD screen must not cite it
-  expect_false("leys2013" %in% .rule_reference(rule_sd(2.5)))
+  expect_false(
+    "leys2013" %in% report_screening(screened(rule_sd(2.5)))$references
+  )
 
   rep <- report_screening(screened(rule_recursive("modified")))
   expect_match(paste(utils::toBibtex(rep), collapse = " "), "Van Selst")

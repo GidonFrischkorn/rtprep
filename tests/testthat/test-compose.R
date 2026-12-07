@@ -1,6 +1,5 @@
 # Composition. The claim tests here are the algebra (idempotence, identity) and
-# the equivalence with trimr's published two-stage idiom; both were checked by
-# mutation, breaking the implementation and confirming they go red.
+# the equivalence with trimr's published two-stage idiom.
 
 roster <- function() {
   list(
@@ -20,7 +19,7 @@ test_that("a combination needs at least two rules, and they must be rules", {
 })
 
 test_that("rule_all() is idempotent and rule_none() is its identity", {
-  set.seed(101)
+  withr::local_seed(101)
   d <- r_contaminated(300, process = "mixed", rate = 0.1)
   for (nm in names(roster())) {
     r <- roster()[[nm]]
@@ -40,7 +39,7 @@ test_that("rule_all() is idempotent and rule_none() is its identity", {
 })
 
 test_that("all() takes the minimum probability and any() the maximum", {
-  set.seed(102)
+  withr::local_seed(102)
   d <- r_contaminated(200, process = "mixed", rate = 0.1)
   a <- rule_mixture("lognormal")
   b <- rule_sd(2)
@@ -57,7 +56,7 @@ test_that("all() takes the minimum probability and any() the maximum", {
 })
 
 test_that("all() removes the union and any() the intersection", {
-  set.seed(103)
+  withr::local_seed(103)
   d <- r_contaminated(300, process = "mixed", rate = 0.1)
   ka <- rt_screen(d$rt, rule_mad(2.5))$.keep
   kb <- rt_screen(d$rt, rule_cutoff(0.25, 1.5))$.keep
@@ -73,7 +72,7 @@ test_that("all() removes the union and any() the intersection", {
 })
 
 test_that("rule_then() fits each stage on the survivors of the last", {
-  set.seed(104)
+  withr::local_seed(104)
   rt <- c(runif(15, 0.05, 0.19), rnorm(150, 0.55, 0.1), runif(35, 2.5, 5))
 
   staged <- rt_screen(rt, rule_then(rule_cutoff(0.2), rule_sd(2.5)))
@@ -109,7 +108,7 @@ test_that("a composite reports each stage's diagnostics under its own prefix", {
 })
 
 test_that("a convergence warning still fires from inside a composite", {
-  set.seed(105)
+  withr::local_seed(105)
   rt <- stats::rnorm(30, 0.5, 0.05)
   hard <- rule_mixture("exgaussian", maxit = 2)
 
@@ -134,7 +133,7 @@ test_that("a composite inherits its components' need for response", {
 })
 
 test_that("composites nest and carry a per-trial component through grouping", {
-  set.seed(106)
+  withr::local_seed(106)
   d <- r_contaminated(200, process = "mixed", rate = 0.1)
   d$id <- rep(1:4, each = 50)
 
