@@ -47,7 +47,10 @@ test_that("the EM recovers ex-Gaussian parameters and the mixing weight", {
   expect_true(fit$converged)
   expect_weight_band(fit$contaminant_prop, pi_c, -0.035)
   expect_equal(as.numeric(fit$par["mu"]), 0.45, tolerance = 0.15)
-  expect_equal(as.numeric(fit$par["tau"]), 0.15, tolerance = 0.4)
+  # tolerance = 0.4 on a tau of 0.15 was an absolute bound (-0.25 to 0.55).
+  # 20 seeds at n = 2e4: fitted - true tau is +0.012 +- 0.0024 (range 0.008 to
+  # 0.016); 0.03 holds that with room and fails a 25% error in tau.
+  expect_lt(abs(as.numeric(fit$par["tau"]) - par[["tau"]]), 0.03)
 })
 
 test_that("the EM recovers lognormal parameters and the mixing weight", {
