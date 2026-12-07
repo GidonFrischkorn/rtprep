@@ -46,15 +46,22 @@ test_that("the race decision-time moments integrate to what .r_rdm draws", {
 # ---- samplers ---------------------------------------------------------------
 
 test_that(".r_ddm reproduces the closed-form EZ observables", {
+  skip_on_cran() # n = 5e4 at dt = 5e-4 takes a few seconds
   set.seed(102)
   d <- .r_ddm(
-    2e4,
+    5e4,
     drift = 1.5, bound = 1.2, ndt = 0.30, dt = 5e-4
   )
   fwd <- .ez_forward(drift = 1.5, bound = 1.2, ndt = 0.30)
   got <- obs_of(d)
-  expect_equal(got[["accuracy"]], fwd[["accuracy"]], tolerance = 0.02)
-  expect_equal(got[["mean_rt"]], fwd[["mean_rt"]], tolerance = 0.02)
+  # Euler steps at dt = 5e-4 overshoot the bounds, which leaves a relative
+  # bias of about +0.6% in accuracy, +2% in mean RT and +7% in the RT
+  # variance (20 seeds at n = 1e5: accuracy bias 0.0057, sd 0.0016, largest
+  # 0.0090). A 5% error in the diffusion scale moves accuracy by -2.1%, so
+  # the accuracy tolerance sits between the two (0.012). Mean RT and variance
+  # are dominated by the step bias and keep a plausibility tolerance only.
+  expect_equal(got[["accuracy"]], fwd[["accuracy"]], tolerance = 0.012)
+  expect_equal(got[["mean_rt"]], fwd[["mean_rt"]], tolerance = 0.03)
   expect_equal(got[["var_rt"]], fwd[["var_rt"]], tolerance = 0.15)
 })
 
