@@ -173,17 +173,22 @@ test_that("the p_c M-step moves p_c away from the observed accuracy", {
   expect_false(fit$collapsed)
 })
 
-test_that("the joint EM recovers the mixing weight and the valid accuracy", {
+test_that("the joint EM recovers the valid accuracy of the decision process", {
   d <- guessing_data(n_core = 2000, n_contam = 300, p_correct = 0.9, seed = 85)
   fit <- fit_joint(d$rt, d$correct)
 
   expect_true(fit$converged)
-  expect_equal(fit$contaminant_prop, 300 / 2300, tolerance = 0.6)
-  expect_equal(as.numeric(fit$p_correct), 0.9, tolerance = 0.15)
+  # These guesses lie inside the core's RT range, so the mixing weight is not
+  # recovered here (the fit gives about 0.005 against a true 0.130 over 20
+  # seeds, see the collapse test in this file) and is not asserted. The accuracy is:
+  # 20 seeds at n = 2300 and 11500 gave fitted / true - 1 of -0.055, largest
+  # absolute value 0.065, hence the 0.09 relative tolerance.
+  expect_equal(as.numeric(fit$p_correct), 0.9, tolerance = 0.09)
   expect_false(fit$accuracy_inverted)
 })
 
-test_that("the joint log-likelihood increases across EM iterations", {
+test_that("a tighter tolerance never ends at a lower log-likelihood", {
+  # compares the final values of two fits; it does not inspect iterations
   d <- guessing_data()
   loose <- fit_joint(d$rt, d$correct, maxit = 500)
   tight <- .fit_rt_mixture(

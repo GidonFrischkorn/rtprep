@@ -148,7 +148,8 @@ test_that("the M-step strictly improves the weighted likelihood", {
   }
 })
 
-test_that("the EM log-likelihood increases across iterations", {
+test_that("a tighter tolerance never ends at a lower log-likelihood", {
+  # compares the final values of two fits; it does not inspect iterations
   x <- contaminated()
   bound <- .resolve_bounds(c("min", "max"), x)$bound
 
