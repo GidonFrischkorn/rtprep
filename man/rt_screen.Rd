@@ -73,8 +73,8 @@ Trials with a missing response time, or a missing value in any \code{.by}
 component, are excluded from every rule's computation and returned with
 \code{.keep = FALSE}, \code{.prob = NA}, and \code{.reason = "missing"}.
 
-Under \code{policy = "probabilistic"} the decision is stochastic by design. There
-is no \code{set.seed()} anywhere in \code{rtprep}; reproducibility is the caller's.
+Under \code{policy = "probabilistic"} the decision is stochastic by design; see
+"Randomness" in \link{rtprep-package}.
 }
 \section{Inside a data-frame pipeline}{
 The function takes vectors and returns a data frame, so it drops into

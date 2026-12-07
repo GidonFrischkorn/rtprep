@@ -121,8 +121,7 @@ screen_compare <- function(rt, rules, response = NULL, .by = NULL,
 # Drop rates per rule and group, with the reasons broken out.
 #
 # The group key is recomputed here rather than read back off the screens:
-# rt_screen() does not expose it, and reconstructing it from `.by` is exactly
-# how it was built in the first place. The reason columns are the union across
+# rt_screen() does not expose it. The reason columns are the union across
 # rules, so a rule that never flags anything "too_fast" gets a zero rather than
 # a gap.
 .drop_table <- function(screens, labels, .by, n) {
@@ -131,10 +130,9 @@ screen_compare <- function(rt, rules, response = NULL, .by = NULL,
     s$.reason[!is.na(s$.reason)]
   }))))
 
-  # Same index list as the screening engine builds, for the same reason: the
-  # per-group scan this replaces ran once per rule per group over the whole
-  # trial vector. Missing trials are keyed here, unlike in rt_screen(), because
-  # "missing" is one of the reasons being counted.
+  # Same index list as the screening engine builds, so each group is split out
+  # once rather than rescanned per rule. Missing trials are keyed here, unlike
+  # in rt_screen(), because "missing" is one of the reasons being counted.
   keyed <- which(!is.na(key$id))
   idx_by_group <- split(
     keyed, factor(key$id[keyed], levels = seq_along(key$labels))

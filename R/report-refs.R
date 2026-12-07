@@ -2,13 +2,12 @@
 #
 # The canonical text of each entry is the roxygen @references block of the rule
 # that implements it, in R/rules.R. Roxygen is not readable at run time, so the
-# entries are transcribed here, and the completeness test in test-report.R is
-# what keeps the two from drifting.
+# entries are transcribed here; the completeness test in test-report.R keeps the
+# two from drifting.
 #
-# .rule_reference() returns keys rather than bibentry objects for three reasons:
-# de-duplication over a composite is unique() on a character vector, collection
-# recurses in one line to any depth, and the prose citation and the BibTeX entry
-# are then built from the same object at the end, so they cannot disagree.
+# .rule_reference() returns keys rather than bibentry objects, so that
+# de-duplication over a composite is unique() on a character vector and the
+# prose citation and the BibTeX entry are built from the same object.
 
 .rule_reference <- function(x) UseMethod(".rule_reference")
 

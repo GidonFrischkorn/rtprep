@@ -102,12 +102,10 @@ truth.
   frame.
 
 * `report_screening()` turns a screen into a Methods paragraph: the rule and
-  its setting, the grouping the criterion was computed within, how much it
-  removed in total and per cell, what it caught, whether it read accuracy, the
-  keep policy, and the references for the criteria used. It separates what the
-  rule excluded from what it never saw, so a missing response time is not
-  counted as an exclusion. The returned object carries every number the
-  paragraph quotes, and `toBibtex()` on it gives the BibTeX entries.
+  its setting, the grouping, how much it removed in total and per cell, the
+  keep policy and the references. A missing response time is not counted as an
+  exclusion. The returned object carries every number the paragraph quotes, and
+  `toBibtex()` on it gives the BibTeX entries.
 
 * `rule_cutoff()`, `rule_sd()`, `rule_mad()`, `rule_iqr()`,
   `rule_recursive()`, `rule_ewma()`, and `rule_none()` implement absolute
@@ -116,11 +114,9 @@ truth.
   Vandekerckhove and Tuerlinckx (2007), and a pass-through baseline.
 
 * `rule_all()`, `rule_any()` and `rule_then()` combine rules. `rule_all()`
-  removes the union of what its components remove, which is how a slow-tail
-  criterion and a leading-edge detector cover between them what neither covers
-  alone. `rule_then()` stages them, each fitted on the trials the last one
-  left, which is what `trimr::sdTrim(minRT = , sd = )` does and what a
-  two-stage description in a Methods section usually means.
+  removes the union of what its components remove; `rule_then()` fits each
+  stage on the trials the last one left, as `trimr::sdTrim(minRT = , sd = )`
+  does.
 
 * `rule_hierarchical()` shrinks each group's centre and spread towards the
   values pooled over all groups, so a participant's criterion is not estimated
@@ -157,11 +153,9 @@ truth.
   by a Bayes factor against the chance rate.
 
 * `screen_compare()` applies several rules at once and reports drop rates,
-  pairwise agreement, and the Jaccard overlap of the excluded sets.
-  `summary()` returns those tables as an object with its own `print()` method,
-  so assigning it is quiet; `print()` and `plot()` return their input
-  invisibly, and `plot()` draws with ggplot2 when it is installed and base
-  graphics when it is not.
+  pairwise agreement, and the Jaccard overlap of the excluded sets. `summary()`
+  returns those tables, and `plot()` draws with ggplot2 when it is installed
+  and base graphics when it is not.
 
 * `r_contaminated()` generates response times from a diffusion or racing
   diffusion core with leading-edge anticipations, delayed start-ups, or
@@ -172,14 +166,9 @@ truth.
   removed and why, rather than as one row per trial.
 
 * `new_rule(fun = )` takes the screening function itself, so adding a rule needs
-  neither an S3 method nor a `registerS3method()` call. The function declares
-  what it needs by name -- `rt`, `response`, `rule`, `idx_by_group` for a
-  grouped rule, and any parameter stored on the rule -- and the engine passes
-  exactly that; an argument it cannot supply is an error when the rule is built
-  rather than in the middle of a screen. The function may return a logical
-  vector (`TRUE` = keep), a numeric vector of probabilities, or the full
-  `list(prob, reason, fit)`. `description =` gives the rule a sentence for
-  `print()`, and `reason =` names what a dropped trial was dropped for.
+  no S3 method. The function names what it needs as arguments and may return a
+  logical keep vector, probabilities, or `list(prob, reason, fit)`;
+  `description =` and `reason =` label it.
 
 * `rule_custom()` does the whole thing in one call, for a rule used once:
   `rule_custom("fast(0.35)", function(rt, cut) rt >= cut, cut = 0.35)`.
@@ -188,11 +177,5 @@ truth.
   a screening family with one constructor and one method instead. `?extending`
   documents both routes, and the engine checks the contract on every return.
 
-* `?rtprep` describes the package and `?rtprep-glossary` defines the terms the
-  rest of the documentation uses.
-
 * `rt_example` is a small simulated data set with ground truth, used by the
   examples and the get-started vignette (`vignette("rtprep")`).
-
-* Equivalence tests check the screening rules against `trimr` and the mixture,
-  aggregation, and accuracy functions against `bmm`.

@@ -57,6 +57,26 @@ hard <- c(
 # the vignettes may point at it.
 hard_pages_only <- "DESIGN\\.(md|html)"
 
+# Provenance in code and test comments: the history of how or by whom a piece
+# of code came about. A comment says why the code is the way it is; where it
+# was decided, in which milestone or by which session belongs in the commit.
+hard_code <- c(
+  "(?i)\\bmilestones?\\b",
+  "(?i)\\bdecision[- ]log\\b",
+  "(?i)\\bdecision\\s+(#|no\\.?\\s*)\\d+",
+  "(?<![A-Za-z])local/",
+  "\\bLayer[- ][0-9]",
+  "(?i)\\bspec-[a-z-]+\\.md",
+  "(?i)\\bsimulation scripts?\\b",
+  "(?i)\\bpackage's own tests?\\b",
+  "\\bdata-raw\\b",
+  "^\\s*#.*\\b20[0-9]{2}-[0-9]{2}-[0-9]{2}\\b"
+)
+# tests/ is added here once its comments are clean (the same patterns hit
+# tests/testthat/test-accuracy-mixture.R, test-generate.R and
+# test-screen-mixture.R).
+code_files <- list_under("R", "\\.[Rr]$")
+
 soft <- c(
   "the manuscript", "the tutorial", "the simulation", "in preparation",
   "the paper", "AMPPS"
@@ -90,7 +110,8 @@ report <- function(title, hits) {
 pages <- c(sources[startsWith(sources, "vignettes")], site)
 hard_hits <- c(
   scan(c(sources, site), hard),
-  scan(pages, hard_pages_only)
+  scan(pages, hard_pages_only),
+  scan(code_files, hard_code)
 )
 residual_refs <- scan(
   sources[startsWith(sources, "vignettes") & grepl("\\.Rmd$", sources)],

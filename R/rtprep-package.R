@@ -43,6 +43,11 @@
 #' or a fit that did not converge keeps every trial in the group and records why
 #' in [screen_fits()]. [extending] states the contract that follows from.
 #'
+#' @section Randomness:
+#' No function in `rtprep` sets a random seed, so a result that involves a draw
+#' ([r_contaminated()], `policy = "probabilistic"`, [adjust_accuracy()]) is
+#' reproduced by calling `set.seed()` before it.
+#'
 #' @section Terms:
 #' See [rtprep-glossary] for *contaminant*, *drift*, *bound*, *ndt*,
 #' *leading edge*, and the difference between screening, trimming and

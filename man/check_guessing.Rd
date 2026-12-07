@@ -22,8 +22,8 @@ check_guessing(
 is \code{rtprep}'s convention throughout, so a screen's output drops straight
 in.}
 
-\item{rt}{Numeric vector of response times, in seconds: positive and finite
-where observed, \code{NA} where missing, as for \code{\link[=rt_screen]{rt_screen()}}.}
+\item{rt}{Numeric vector of response times \strong{in seconds}. \code{NA} is allowed;
+non-positive values are an error.}
 
 \item{response}{Response coding of the same length, in any form
 \code{\link[=rt_screen]{rt_screen()}} accepts.}

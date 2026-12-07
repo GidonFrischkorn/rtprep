@@ -1,9 +1,8 @@
 # apply_rule() method for the EZ support screen.
 #
-# Layering exception, named in local/spec-experimental-screens.md: this
-# Layer-2 screen calls the Layer-3 closed-form ez_ddm(), which is what makes a
-# model-implied support bound available at screening cost. ez_ddm() is called
-# unqualified so the tests can rebind it.
+# A screening rule that calls the aggregation step's closed-form ez_ddm(), which
+# is what makes a model-implied support bound available at screening cost.
+# ez_ddm() is called unqualified so the tests can rebind it.
 
 #' @exportS3Method
 apply_rule.rtprep_rule_ez_support <- function(rule, rt, response = NULL) {

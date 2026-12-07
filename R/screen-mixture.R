@@ -21,9 +21,9 @@ apply_rule.rtprep_rule_mixture <- function(rule, rt, response = NULL) {
   fit_row <- .mixture_fit_row(fit, resolved, rule$distribution)
 
   if (!fit$converged) {
-    # milestone 1's principle: a rule that cannot be evaluated must not remove
-    # data. bmm returns NA here, which would put NA into .keep and break the
-    # return contract. rt_screen() reports the failure once from `fits`.
+    # A rule that cannot be evaluated must not remove data. bmm returns NA here,
+    # which would put NA into .keep and break the return contract. rt_screen()
+    # reports the failure once from `fits`.
     return(list(
       prob = rep(1, length(rt)),
       reason = rep(NA_character_, length(rt)),

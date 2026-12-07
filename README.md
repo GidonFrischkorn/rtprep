@@ -17,10 +17,7 @@ version](https://gidonfrischkorn.r-universe.dev/rtprep/badges/version)](https://
 Screening, trimming, and aggregating response time data before fitting
 an evidence accumulation model.
 
-The package was written for a tutorial manuscript on response time
-preprocessing. That manuscript and the simulation studies behind it are
-held back until the paper is published; this repository carries the
-package itself.
+A tutorial article on response time preprocessing is in preparation.
 
 ## The problem
 

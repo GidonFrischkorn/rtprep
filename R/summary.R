@@ -7,7 +7,7 @@
 #' give three different parameter estimates, and that is a preprocessing choice
 #' as consequential as the exclusion rule.
 #'
-#' @param rt Numeric vector of response times **in seconds**.
+#' @inheritParams rt_screen
 #' @param response Optional response coding of the same length as `rt`, in any
 #'   form [rt_screen()] accepts. Required for `version = "4par"`; without it
 #'   `n_upper` is `NA`. A trial whose response is missing belongs to neither
@@ -474,8 +474,8 @@ rt_summary <- function(rt, response = NULL,
 #' **Stochastic by design.** How many trials were contaminants, and how many of
 #' those happened to be correct, are both binomial draws, so repeated calls
 #' differ. That is faithful to the uncertainty in a mixture estimate, which a
-#' point estimate would understate, and it matches `bmm`. There is no
-#' `set.seed()` anywhere in `rtprep`; reproducibility is the caller's.
+#' point estimate would understate, and it matches `bmm`. See "Randomness" in
+#' [rtprep-package].
 #'
 #' Each row draws independently. For a single row the two draws are made in
 #' the same order as `bmm::adjust_ezdm_accuracy()`, so the two functions give
