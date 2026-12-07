@@ -587,8 +587,8 @@ adjust_accuracy <- function(n_upper, n_trials, contaminant_prop,
 #'   A row comes back with `NA` in `drift`, `bound` and `ndt`, and no warning,
 #'   when any of its inputs is missing, when `var_rt` is not a positive finite
 #'   number, or when `accuracy` is 0, 0.5 or 1 from fewer than two trials, which
-#'   leaves no room for the correction. An input that is missing throughout may be of
-#'   any type.
+#'   leaves no room for the correction. An input that is missing throughout may
+#'   be of any type.
 #'
 #' @details
 #' The equations divide by `logit(accuracy)` and break down at accuracies of 0,
