@@ -36,6 +36,7 @@ Suggests:
     trimr,
     rtdists,
     SimDesign,
+    data.table,
     dplyr,
     tibble,
     ggplot2,
