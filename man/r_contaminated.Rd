@@ -83,8 +83,8 @@ internally.}
 Smaller steps are slower and more faithful: a discretised first-passage
 sampler misses boundary crossings that happen inside a step, which
 shifts the response times slightly late. The default of one millisecond
-agrees with \code{rtdists::rdiffusion()} in accuracy and in the response time
-quantiles.}
+was checked against \code{rtdists::rdiffusion()} for one parameter set, where
+the two agree in accuracy and in the response time quantiles.}
 }
 \value{
 A \code{data.frame} with \code{n} rows:

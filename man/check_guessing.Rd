@@ -76,9 +76,9 @@ Among those trials, one with a missing \code{response} is left out, since it is
 neither a correct response nor an error.
 
 This is the diagnostic counterpart of \code{rule_mixture(use_accuracy = TRUE)}:
-one checks accuracy after flagging, the other uses it during. The package's
-own tests found that the latter collapses on overlapping contamination and
-actively hurts when contaminants keep their accuracy, which makes this
+one checks accuracy after flagging, the other uses it during. In the
+generated cases we tried, the latter collapses on overlapping contamination
+and actively hurts when contaminants keep their accuracy, which makes this
 currently the safer of the two instruments.
 
 When no trial with a response is both excluded and fast, the row comes back

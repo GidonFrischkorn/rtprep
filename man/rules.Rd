@@ -305,8 +305,8 @@ responsibility-weighted mean of \code{y}, so the extension costs the EM almost
 nothing; the fitted value comes back as \code{p_correct} in \code{attr(x, "fits")}.
 \subsection{What is known so far, and it is not all good}{
 
-The staging is deliberate, and the reasons are concrete. Three things the
-package's own tests establish:
+The staging is deliberate, and the reasons are concrete. Three things hold
+in the cases tried:
 \itemize{
 \item \strong{It can order overlapping guesses better than response time alone.} Where
 contaminants fall inside the valid distribution's range, which is the case
@@ -321,9 +321,9 @@ ordering is one the keep policy never gets to act on. Check \code{collapsed} and
 \item \strong{It actively hurts when contaminants are as accurate as valid trials.}
 A delayed start-up still runs the decision process, so it is usually
 correct, and every correct contaminant has its contaminant evidence
-attenuated by \eqn{\gamma / p_c}. This is not neutrality: in the package's
-own test the joint model loses a large part of the sensitivity the RT-only
-model had.
+attenuated by \eqn{\gamma / p_c}. This is not neutrality: in the case tried
+the joint model loses a large part of the sensitivity the RT-only model
+had.
 }
 
 The same deflation applies whenever observed accuracy is well above chance,
