@@ -215,7 +215,12 @@ test_that("matched generators agree on the EZ statistics, differ at the edge", {
   # agreement on what EZ sees
   expect_equal(od[["mean_rt"]], or[["mean_rt"]], tolerance = 0.03)
   expect_equal(od[["accuracy"]], or[["accuracy"]], tolerance = 0.02)
-  expect_equal(od[["var_rt"]], or[["var_rt"]], tolerance = 0.15)
+  # variance as a signed relative difference (tolerance = 0.15 on about 0.12
+  # was absolute); 20 seeds at n = 3e4: ddm over rdm - 1 is +6.1% +- 3.3%
+  # (range +1.1% to +12.5%), the Euler step bias again
+  rel_var <- od[["var_rt"]] / or[["var_rt"]] - 1
+  expect_gt(rel_var, -0.03)
+  expect_lt(rel_var, 0.19)
   # disagreement where the shape lives: the leading edge (cf. the handoff's
   # Q15 table -- q05/q10 carry the generator difference at 5-9x the MCSE)
   q_d <- stats::quantile(dd$rt[dd$response == 1L], c(.05, .10))
