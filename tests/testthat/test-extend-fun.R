@@ -350,7 +350,7 @@ test_that("a function-route rule reproduces one of rtprep's own exactly", {
   )
 })
 
-test_that("a function that returns NA for a probability is rejected by rule label", {
+test_that("a function returning NA for a probability is rejected by label", {
   d <- contaminated()
   r <- rule_custom("na-prob", function(rt) {
     list(
@@ -373,7 +373,7 @@ test_that("a function that returns NA for a probability is rejected by rule labe
   )
 })
 
-test_that("a rule parameter named `rules` is an ordinary parameter, not a composite", {
+test_that("a rule parameter named `rules` is not mistaken for a composite", {
   d <- contaminated()
   r <- rule_custom(
     "limit", function(rt, rules) rt < rules, rules = 1.5,
@@ -390,7 +390,10 @@ test_that("a rule parameter named `rules` is an ordinary parameter, not a compos
 
   # the report reads the same field
   expect_match(report_screening(s, groups = "id")$text, "limit")
-  expect_s3_class(screen_compare(d$rt, list(limit = r), .by = d$id), "rtprep_comparison")
+  expect_s3_class(
+    screen_compare(d$rt, list(limit = r), .by = d$id),
+    "rtprep_comparison"
+  )
 })
 
 test_that("a fit column named like a bookkeeping column is rejected", {

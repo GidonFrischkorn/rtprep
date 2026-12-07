@@ -348,7 +348,7 @@ test_that("the policy clause appears only when it changes the answer", {
   expect_match(drawn$text, "single draw")
 })
 
-test_that("equal drop rates in every cell read as one rate, not a doubled phrase", {
+test_that("equal drop rates in every cell read as one rate, not twice", {
   # each cell drops its slowest trial: 1 of 20 in every one of the three cells
   rt <- rep(seq(0.3, 1.2, length.out = 20), 3)
   scr <- rt_screen(
@@ -418,7 +418,8 @@ test_that("a reason the package does not word appears as the rule wrote it", {
   both <- rule_custom("both", function(rt) {
     list(
       prob = as.numeric(rt >= 0.35 & rt <= 1),
-      reason = ifelse(rt < 0.35, "anticipations", ifelse(rt > 1, "too_slow", NA)),
+      reason = ifelse(rt < 0.35, "anticipations",
+                      ifelse(rt > 1, "too_slow", NA)),
       fit = NULL
     )
   })
@@ -427,7 +428,7 @@ test_that("a reason the package does not word appears as the rule wrote it", {
   expect_no_match(text, "NA", fixed = TRUE)
 })
 
-test_that("format() wraps the paragraph and never narrower than 40 characters", {
+test_that("format() wraps the paragraph, never narrower than 40 characters", {
   rep <- report_screening(screened(rule_mad(2.5)), groups = "participant")
 
   wrapped <- format(rep, width = 60)

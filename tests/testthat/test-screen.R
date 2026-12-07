@@ -438,7 +438,7 @@ test_that("the fits attribute survives column subsetting and not row subsetting"
   expect_s3_class(utils::head(scr), "rtprep_screen")
 })
 
-test_that("dplyr::filter() drops the diagnostics like row subsetting, so no wrong report", {
+test_that("dplyr::filter() drops the diagnostics like `[`, no wrong report", {
   skip_if_not_installed("dplyr")
   scr <- rt_screen(rt_example$rt, rule_mad(2.5), .by = rt_example$id)
   kept <- dplyr::filter(scr, .keep)
@@ -463,7 +463,7 @@ test_that("dplyr::filter() drops the diagnostics like row subsetting, so no wron
   )
 })
 
-test_that("rbind() of screens returns a plain data frame and says when the rules differ", {
+test_that("rbind() of screens gives a plain data frame, says if rules differ", {
   d <- rt_example[1:80, ]
   by_sd <- rt_screen(d$rt, rule_sd(2.5))
   by_mad <- rt_screen(d$rt, rule_mad(2.5))
@@ -499,7 +499,7 @@ test_that("rbind() of screens returns a plain data frame and says when the rules
   expect_identical(class(rbind(by_sd, as.data.frame(by_sd))), "data.frame")
 })
 
-test_that("dplyr::bind_rows() keeps the first screen's rule, as the help page says", {
+test_that("dplyr::bind_rows() keeps the first screen's rule, as documented", {
   skip_if_not_installed("dplyr")
   skip_on_cran()
   d <- rt_example[1:80, ]

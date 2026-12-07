@@ -286,12 +286,13 @@ test_that("screen_compare() forwards the policy under its new name only", {
   )
 })
 
-test_that("a reason named like a column of the drops table does not overwrite it", {
+test_that("a reason named like a drops column does not overwrite it", {
   rt <- compare_fixture()
   clash <- function(reason) {
     rule_custom("clash", function(rt) rt > 0.2, reason = reason)
   }
-  for (reason in c("n_trials", "n_dropped", "prop_dropped", ".group", ".rule")) {
+  reasons <- c("n_trials", "n_dropped", "prop_dropped", ".group", ".rule")
+  for (reason in reasons) {
     cmp <- screen_compare(rt, list(clash = clash(reason)))
     drops <- cmp$drops
 

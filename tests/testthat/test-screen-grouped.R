@@ -62,9 +62,15 @@ test_that("only a cross-group rule takes the cross-group path", {
 
 test_that("a combination refuses a rule that has to see every group at once", {
   hier <- rule_hierarchical()
-  expect_error(rule_all(hier, rule_mad()), "rule_all\\(\\).*hierarchical.*every group")
+  expect_error(
+    rule_all(hier, rule_mad()),
+    "rule_all\\(\\).*hierarchical.*every group"
+  )
   expect_error(rule_any(rule_mad(), hier), "rule_any\\(\\).*hierarchical")
-  expect_error(rule_then(rule_cutoff(0.2), hier), "rule_then\\(\\).*hierarchical")
+  expect_error(
+    rule_then(rule_cutoff(0.2), hier),
+    "rule_then\\(\\).*hierarchical"
+  )
   # it says what to do instead
   expect_error(rule_all(hier, rule_mad()), "rt_screen\\(\\)")
 

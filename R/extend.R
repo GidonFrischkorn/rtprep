@@ -447,7 +447,8 @@ apply_rule_grouped.default <- function(rule, rt, response = NULL,
 # --- the contract, enforced -------------------------------------------------
 
 # Names where a result came from, so a rule built from a function is not
-# blamed on a method it does not have. Two callers: the result and the fit check.
+# blamed on a method it does not have. Two callers: the result and the fit
+# check.
 .rule_source <- function(rule, what) {
   if (inherits(rule, "rtprep_rule_fun")) {
     paste0("The function of rule '", rule$label, "' ")

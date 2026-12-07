@@ -379,7 +379,10 @@ test_that("r_contaminated() rejects arguments it cannot use", {
   expect_error(r_contaminated(0), "'n' must be")
   expect_error(r_contaminated(10, generator = "lba"), "should be one of")
   expect_error(r_contaminated(10, st0 = -1), "'st0'")
-  expect_error(r_contaminated(10, anticipation_depth = 0), "'anticipation_depth'")
+  expect_error(
+    r_contaminated(10, anticipation_depth = 0),
+    "'anticipation_depth'"
+  )
   expect_error(r_contaminated(10, delay_min = 2, delay_max = 1), "must exceed")
   expect_error(r_contaminated(10, lapse_prop = 2), "'lapse_prop'")
   expect_error(r_contaminated(10, dt = 0), "'dt'")
