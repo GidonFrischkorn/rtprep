@@ -170,7 +170,8 @@ test_that("the joint EM recovers the valid accuracy of the decision process", {
   expect_true(fit$converged)
   # These guesses lie inside the core's RT range, so the mixing weight is not
   # recovered here (the fit gives about 0.005 against a true 0.130 over 20
-  # seeds, see the collapse test in this file) and is not asserted. The accuracy is:
+  # seeds, see the collapse test in this file) and is not asserted. The
+  # accuracy is:
   # 20 seeds at n = 2300 and 11500 gave fitted / true - 1 of -0.055, largest
   # absolute value 0.065, hence the 0.09 relative tolerance.
   expect_equal(as.numeric(fit$p_correct), 0.9, tolerance = 0.09)

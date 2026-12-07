@@ -266,7 +266,7 @@ test_that("check_guessing() matches bmm::validate_fast_guesses()", {
   }
 })
 
-test_that("a Bayes factor is named by its band on the Jeffreys scale, edges to the weaker claim", {
+test_that("a Bayes factor is named by its Jeffreys band", {
   bands <- c(
     "strong_for_guessing", "moderate_for_guessing", "anecdotal_for_guessing",
     "anecdotal_against_guessing", "moderate_against_guessing",

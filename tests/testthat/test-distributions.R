@@ -12,7 +12,7 @@ test_that("the ex-Gaussian density integrates to one and is non-negative", {
   expect_equal(total$value, 1, tolerance = 1e-5)
 })
 
-test_that("the inverse Gaussian density integrates to one and is non-negative", {
+test_that("the inverse Gaussian density integrates to one, non-negative", {
   total <- integrate(
     function(x) .dinvgauss(x, mu = 0.5, lambda = 3),
     lower = 0, upper = 50

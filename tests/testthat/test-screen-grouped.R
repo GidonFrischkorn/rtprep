@@ -52,7 +52,7 @@ test_that("shrinkage moves each group between its own value and the pooled one",
   )]) >= -1e-9))
 })
 
-test_that("only a cross-group rule lets one group's data move another's bounds", {
+test_that("only a cross-group rule lets one group move another's bounds", {
   withr::local_seed(60)
   a <- rnorm(60, 0.55, 0.08)
   b <- rnorm(60, 0.60, 0.09)

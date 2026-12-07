@@ -92,7 +92,7 @@ test_that("the EM recovers inverse Gaussian parameters and the mixing weight", {
   expect_equal(as.numeric(fit$par["lambda"]), 3, tolerance = 0.5)
 })
 
-test_that("the recovered mixing weight is ordered like the true one, within 0.1", {
+test_that("the recovered mixing weight is ordered like the true one", {
   skip_on_cran() # tolerance-based recovery; CI and local runs cover it
   # a single point estimate can be lucky; the ordering across rates cannot
   withr::local_seed(104)

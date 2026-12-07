@@ -369,7 +369,7 @@ test_that("the mixed process draws all three with the stated weights", {
   )
 })
 
-test_that("the diffusion sampler closes out stragglers at the step cap, dropping none", {
+test_that("the diffusion sampler closes out stragglers, dropping none", {
   withr::local_seed(109)
   # zero drift and a wide boundary: nothing crosses in three steps
   d <- .r_ddm(
