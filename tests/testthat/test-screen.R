@@ -453,6 +453,8 @@ test_that("dplyr::filter() drops the diagnostics like `[`, no wrong report", {
   )
   expect_null(attr(dplyr::slice_head(scr, n = 10), "fits"))
   expect_null(attr(dplyr::slice(scr, c(1, 1)), "fits"))
+  # as many rows as before, but not the same rows: the counts no longer fit
+  expect_null(attr(dplyr::slice(scr, rep(1L, nrow(scr))), "fits"))
 
   # rows that are all still there keep their table: a reorder
   sorted <- dplyr::arrange(scr, .prob)
