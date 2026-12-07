@@ -302,11 +302,11 @@ test_that("a registered method takes precedence over a stored function", {
   d <- contaminated()
   r <- new_rule("precedence", "precedence",
                 fun = function(rt) rep(TRUE, length(rt)))
-  registerS3method("apply_rule", "rtprep_rule_precedence",
-                   function(rule, rt, response = NULL) {
-                     list(prob = rep(0, length(rt)),
-                          reason = rep("method", length(rt)), fit = NULL)
-                   })
+  local_s3_method("apply_rule", "rtprep_rule_precedence",
+                  function(rule, rt, response = NULL) {
+                    list(prob = rep(0, length(rt)),
+                         reason = rep("method", length(rt)), fit = NULL)
+                  })
   s <- rt_screen(d$rt, r, .by = d$id)
   expect_false(any(s$.keep))
   expect_identical(unique(s$.reason), "method")

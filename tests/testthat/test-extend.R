@@ -15,7 +15,8 @@ apply_rule.rtprep_rule_test_middle <- function(rule, rt, response = NULL) {
     fit = data.frame(lower = b[1], upper = b[2])
   )
 }
-registerS3method(
+# registered for the whole file, removed when the file ends
+local_s3_method(
   "apply_rule", "rtprep_rule_test_middle", apply_rule.rtprep_rule_test_middle
 )
 
@@ -58,11 +59,12 @@ test_that("new_rule() validates what it stores", {
 })
 
 test_that("the return contract is enforced rather than merely documented", {
-  bad <- function(subclass, result) {
+  bad <- function(subclass, result, env = parent.frame()) {
     r <- new_rule(subclass, label = subclass)
-    registerS3method(
+    local_s3_method(
       "apply_rule", paste0("rtprep_rule_", subclass),
-      function(rule, rt, response = NULL) result(rt)
+      function(rule, rt, response = NULL) result(rt),
+      envir = env
     )
     r
   }
@@ -88,7 +90,7 @@ test_that("the return contract is enforced rather than merely documented", {
 
 test_that("a method that returns NA for a probability is rejected by name", {
   r <- new_rule("test_na_prob", label = "na-prob")
-  registerS3method(
+  local_s3_method(
     "apply_rule", "rtprep_rule_test_na_prob",
     function(rule, rt, response = NULL) {
       list(

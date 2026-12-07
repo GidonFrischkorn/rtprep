@@ -1,7 +1,8 @@
 # Parameter recovery as a unit test, not as a simulation study: one replication
-# per cell, generous tolerances, and the question is only "does the EM find
-# roughly what generated the data" rather than "how well does it do so". The
-# real recovery study is a simulation, not a unit test.
+# per cell, and the question is only "does the EM find roughly what generated
+# the data" rather than "how well does it do so". The mixing-weight bands are
+# set from the spread over 20 seeds (see expect_weight_band()); the parameter
+# tolerances are looser.
 #
 # This is the test that would catch an M-step that is wrong but self-consistent
 # -- the failure mode the bmm equivalence test cannot see, because a shared
