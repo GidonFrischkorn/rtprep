@@ -149,7 +149,7 @@ test_that("the modified rule peels one trial at a time until it stops", {
 
 test_that("the modified rule always terminates and never empties the sample", {
   # the n < 5 guard means at most two trials can go once five remain
-  set.seed(11)
+  withr::local_seed(11)
   for (n in 5:12) {
     rt <- c(stats::rgamma(n - 2, shape = 4, rate = 12) + 0.15, 5, 9)
     out <- rt_screen(rt, rule = rule_recursive("modified"))

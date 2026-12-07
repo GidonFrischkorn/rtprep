@@ -116,7 +116,7 @@ test_that("no fast exclusions gives an empty row rather than an error", {
 test_that("a chance rate other than one half moves the answer", {
   # a four-alternative task guesses correctly a quarter of the time, so fast
   # trials at 25% accuracy are evidence FOR guessing there and against it at 0.5
-  set.seed(107)
+  withr::local_seed(107)
   rt <- c(runif(60, 0.12, 0.24), stats::rgamma(140, 5, 10) + 0.35)
   response <- c(rbinom(60, 1, 0.25), rbinom(140, 1, 0.88))
   keep <- rt >= 0.30
@@ -234,7 +234,7 @@ test_that("fast exclusions that all lack a response give the empty row", {
 
 test_that("a screening rule's output drops straight in", {
   # the argument is `keep`, not a contaminant flag, so no negation is needed
-  set.seed(109)
+  withr::local_seed(109)
   rt <- c(runif(30, 0.10, 0.20), stats::rgamma(170, 5, 10) + 0.35)
   response <- c(rbinom(30, 1, 0.5), rbinom(170, 1, 0.9))
 

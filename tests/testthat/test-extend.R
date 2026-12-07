@@ -111,7 +111,7 @@ test_that("a rule with no method fails at the boundary, not in the loop", {
 })
 
 test_that("per-trial parameters are subset to the group, never recycled", {
-  set.seed(201)
+  withr::local_seed(201)
   d <- r_contaminated(200, process = "mixed", rate = 0.1)
   d$id <- rep(1:4, each = 50)
 

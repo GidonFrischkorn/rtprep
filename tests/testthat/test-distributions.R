@@ -88,7 +88,7 @@ test_that(".dinvgauss() has no mass at or below zero", {
 # --- samplers ---------------------------------------------------------------
 
 test_that(".rexgauss() draws from the distribution it claims", {
-  set.seed(1)
+  withr::local_seed(1)
   mu <- 0.4
   sigma <- 0.05
   tau <- 0.15
@@ -110,7 +110,7 @@ test_that(".rexgauss() draws from the distribution it claims", {
 })
 
 test_that(".rinvgauss() draws from the distribution it claims", {
-  set.seed(2)
+  withr::local_seed(2)
   mu <- 0.5
   lambda <- 3
   x <- .rinvgauss(2e4, mu, lambda)
@@ -131,7 +131,7 @@ test_that(".rinvgauss() draws from the distribution it claims", {
 # --- moments and starting values --------------------------------------------
 
 test_that(".dist_moments() matches the sample moments of large draws", {
-  set.seed(3)
+  withr::local_seed(3)
   exg <- c(mu = 0.4, sigma = 0.05, tau = 0.15)
   m <- .dist_moments(exg, "exgaussian")
   x <- .rexgauss(5e4, exg["mu"], exg["sigma"], exg["tau"])
@@ -152,7 +152,7 @@ test_that(".dist_moments() matches the sample moments of large draws", {
 })
 
 test_that(".init_dist_params() returns usable starting values", {
-  set.seed(4)
+  withr::local_seed(4)
   x <- .rexgauss(500, 0.4, 0.05, 0.15)
 
   for (d in c("exgaussian", "lognormal", "invgaussian")) {
@@ -190,7 +190,7 @@ test_that("the starting values and moments agree with bmm's", {
   # reaches into bmm internals: a bmm release must surface in CI, not on CRAN
   skip_on_cran()
   skip_if_not_installed("bmm")
-  set.seed(5)
+  withr::local_seed(5)
   x <- .rexgauss(300, 0.4, 0.05, 0.15)
 
   for (d in c("exgaussian", "lognormal", "invgaussian")) {

@@ -30,7 +30,7 @@ expect_weight_band <- function(fitted, true, lower, upper = 0.01) {
 
 test_that("the EM recovers ex-Gaussian parameters and the mixing weight", {
   skip_on_cran() # tolerance-based recovery; CI and local runs cover it
-  set.seed(101)
+  withr::local_seed(101)
   n <- 20000
   pi_c <- 0.10
   par <- c(mu = 0.45, sigma = 0.05, tau = 0.15)
@@ -51,7 +51,7 @@ test_that("the EM recovers ex-Gaussian parameters and the mixing weight", {
 
 test_that("the EM recovers lognormal parameters and the mixing weight", {
   skip_on_cran() # tolerance-based recovery; CI and local runs cover it
-  set.seed(102)
+  withr::local_seed(102)
   n <- 20000
   pi_c <- 0.15
   par <- c(mu = -0.9, sigma = 0.3)
@@ -72,7 +72,7 @@ test_that("the EM recovers lognormal parameters and the mixing weight", {
 
 test_that("the EM recovers inverse Gaussian parameters and the mixing weight", {
   skip_on_cran() # tolerance-based recovery; CI and local runs cover it
-  set.seed(103)
+  withr::local_seed(103)
   n <- 20000
   pi_c <- 0.12
   par <- c(mu = 0.5, lambda = 3)
@@ -94,7 +94,7 @@ test_that("the EM recovers inverse Gaussian parameters and the mixing weight", {
 test_that("the recovered mixing weight is ordered like the true one, within 0.1", {
   skip_on_cran() # tolerance-based recovery; CI and local runs cover it
   # a single point estimate can be lucky; the ordering across rates cannot
-  set.seed(104)
+  withr::local_seed(104)
   n <- 3000
   rates <- c(0.02, 0.10, 0.25)
 
@@ -114,7 +114,7 @@ test_that("the recovered mixing weight is ordered like the true one, within 0.1"
 
 test_that("clean data yields a mixing weight near zero", {
   skip_on_cran() # tolerance-based recovery; CI and local runs cover it
-  set.seed(105)
+  withr::local_seed(105)
   rt <- rlnorm(3000, -0.9, 0.3)
   fit <- fit_known(rt, "lognormal")
 
@@ -126,7 +126,7 @@ test_that("clean data yields a mixing weight near zero", {
 
 test_that("per-trial responsibilities separate the two components", {
   skip_on_cran() # tolerance-based recovery; CI and local runs cover it
-  set.seed(106)
+  withr::local_seed(106)
   n_core <- 2000
   n_contam <- 300
   rt <- c(

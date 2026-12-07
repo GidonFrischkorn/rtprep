@@ -93,6 +93,7 @@ test_that("a combination refuses a rule that has to see every group at once", {
 })
 
 test_that("a group whose own spread is unusable pools completely", {
+  withr::local_seed(95)
   rt <- c(rep(0.5, 3), rnorm(60, 0.55, 0.08), rnorm(60, 0.6, 0.09))
   id <- c(rep("tied", 3), rep("a", 60), rep("b", 60))
   fits <- screen_fits(rt, rule_hierarchical(2.5, n0 = 20), .by = id)

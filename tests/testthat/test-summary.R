@@ -3,17 +3,9 @@
 # differently, so they are tested apart.
 
 summary_data <- function(n_core = 300, n_contam = 30, seed = 51) {
-  set.seed(seed)
-  data.frame(
-    rt = c(
-      .rexgauss(n_core, mu = 0.45, sigma = 0.05, tau = 0.15),
-      runif(n_contam, 0.10, 0.20)
-    ),
-    correct = c(
-      rbinom(n_core, 1, 0.85), rbinom(n_contam, 1, 0.5)
-    ),
-    contaminant = rep(c(FALSE, TRUE), c(n_core, n_contam))
-  )
+  d <- exg_contaminated(n_core, n_contam, seed = seed)
+  d$correct <- c(rbinom(n_core, 1, 0.85), rbinom(n_contam, 1, 0.5))
+  d[c("rt", "correct", "contaminant")]
 }
 
 # --- shape ------------------------------------------------------------------
@@ -102,7 +94,7 @@ test_that("the mixture moments are far less contamination-sensitive", {
   # the fit itself moves. What has to hold is that it moves much less than the
   # sample mean does -- the residual shift is the identifiability limit this
   # package exists to measure, not a bug.
-  set.seed(53)
+  withr::local_seed(53)
   core <- .rexgauss(400, 0.45, 0.05, 0.15)
   contaminated <- function(n, seed) {
     set.seed(seed)
@@ -164,6 +156,7 @@ test_that("a probabilistic screen can feed aggregation directly", {
 })
 
 test_that("weights only make sense alongside the simple moments", {
+  withr::local_seed(166)
   d <- summary_data()
   w <- runif(nrow(d))
 
@@ -187,6 +180,7 @@ test_that("rt_summary() rejects malformed weights", {
 })
 
 test_that("a misspelled argument is an error, not a silent no-op", {
+  withr::local_seed(189)
   # the dangerous case: `...` reaches the mixture fit only on the mixture
   # branch, so without a check a typo produces an unweighted summary quietly
   d <- summary_data()
@@ -223,7 +217,7 @@ test_that("too few trials gives NA moments but still counts them", {
 })
 
 test_that("4par lets one sparse boundary be NA without taking the other down", {
-  set.seed(57)
+  withr::local_seed(57)
   rt <- .rexgauss(40, 0.45, 0.05, 0.15)
   correct <- c(rep(1, 37), rep(0, 3))
   out <- rt_summary(rt, correct, version = "4par", min_trials = 10)
@@ -237,7 +231,7 @@ test_that("4par lets one sparse boundary be NA without taking the other down", {
 test_that("a missing response belongs to neither boundary", {
   # indexing with a logical NA puts an NA into BOTH subsets, so one missing
   # response would otherwise take down the whole 4par summary
-  set.seed(59)
+  withr::local_seed(59)
   rt <- .rexgauss(60, 0.45, 0.05, 0.15)
   correct <- rbinom(60, 1, 0.75)
   correct[c(5, 20)] <- NA
@@ -258,7 +252,7 @@ test_that("min_trials counts information, not rows", {
   # two trials at weight 1 among 98 at weight 0 is two trials' worth of
   # information; reporting a variance from it is the failure min_trials exists
   # to prevent
-  set.seed(60)
+  withr::local_seed(60)
   rt <- .rexgauss(100, 0.45, 0.05, 0.15)
   w <- c(1, 1, rep(0, 98))
 
@@ -316,7 +310,7 @@ test_that("a failed mixture fit falls back to robust moments and says so", {
 # --- adjust_accuracy --------------------------------------------------------
 
 test_that("adjust_accuracy() returns coherent integer counts", {
-  set.seed(61)
+  withr::local_seed(61)
   for (i in 1:50) {
     out <- adjust_accuracy(n_upper = 80, n_trials = 100, contaminant_prop = 0.1)
     expect_equal(names(out), c("n_upper_adj", "n_trials_adj"))
@@ -329,7 +323,7 @@ test_that("adjust_accuracy() returns coherent integer counts", {
 })
 
 test_that("adjust_accuracy() removes the right counts on average", {
-  set.seed(62)
+  withr::local_seed(62)
   draws <- vapply(1:4000, function(i) {
     unlist(adjust_accuracy(80, 100, 0.1))
   }, numeric(2))
@@ -340,7 +334,7 @@ test_that("adjust_accuracy() removes the right counts on average", {
   expect_equal(mean(draws["n_upper_adj", ]), 75, tolerance = 0.004)
 
   # and guess_rate has to move that second number
-  set.seed(63)
+  withr::local_seed(63)
   high <- mean(vapply(1:4000, function(i) {
     adjust_accuracy(80, 100, 0.1, guess_rate = 1)$n_upper_adj
   }, integer(1)))
@@ -374,7 +368,7 @@ test_that("adjust_accuracy() vectorises over rows, one draw per row", {
     n_upper = c(80L, 45L, 95L), n_trials = c(100L, 50L, 100L),
     contaminant_prop = c(0.1, 0.2, 0.05)
   )
-  set.seed(64)
+  withr::local_seed(64)
   out <- adjust_accuracy(tbl$n_upper, tbl$n_trials, tbl$contaminant_prop)
 
   expect_s3_class(out, "data.frame")
@@ -387,7 +381,7 @@ test_that("adjust_accuracy() vectorises over rows, one draw per row", {
 
   # the same rows are adjusted independently: over many draws each row's mean
   # removal matches its own proportion
-  set.seed(65)
+  withr::local_seed(65)
   draws <- vapply(1:3000, function(i) {
     adj <- adjust_accuracy(tbl$n_upper, tbl$n_trials, tbl$contaminant_prop)
     adj$n_trials_adj
@@ -396,7 +390,7 @@ test_that("adjust_accuracy() vectorises over rows, one draw per row", {
 })
 
 test_that("adjust_accuracy() recycles scalars against vectors", {
-  set.seed(66)
+  withr::local_seed(66)
   out <- adjust_accuracy(c(80, 40), 100, 0.1)
   expect_equal(nrow(out), 2L)
   expect_true(all(out$n_trials_adj <= 100L))
@@ -408,7 +402,7 @@ test_that("adjust_accuracy() recycles scalars against vectors", {
 })
 
 test_that("adjust_accuracy() leaves rows with nothing to adjust alone", {
-  set.seed(67)
+  withr::local_seed(67)
   out <- adjust_accuracy(
     n_upper = c(80L, 80L, 80L, 80L), n_trials = 100L,
     contaminant_prop = c(0.3, NA, 0, -0.1)
@@ -429,19 +423,19 @@ test_that("the length-1 path draws exactly as bmm does", {
   # the equivalence test needs bmm installed; this pins the same contract
   # without it. bmm draws rbinom(1, n_trials, prop) then rbinom(1, n_contam,
   # guess_rate), in that order, and nothing when there is nothing to adjust.
-  set.seed(68)
+  withr::local_seed(68)
   out <- adjust_accuracy(80, 100, 0.15, guess_rate = 0.5)
-  set.seed(68)
+  withr::local_seed(68)
   n_contam <- rbinom(1, 100, 0.15)
   n_contam_upper <- rbinom(1, n_contam, 0.5)
   expect_equal(out$n_trials_adj, 100L - n_contam)
   expect_equal(out$n_upper_adj, 80L - n_contam_upper)
 
   # rows that need no adjustment must not consume the stream either
-  set.seed(69)
+  withr::local_seed(69)
   adjust_accuracy(80, 100, NA)
   after_na <- runif(1)
-  set.seed(69)
+  withr::local_seed(69)
   expect_equal(after_na, runif(1))
 })
 
@@ -628,7 +622,7 @@ test_that("rt_summary() output feeds ez_ddm() directly", {
 # --- trimmed and Winsorized aggregation -------------------------------------
 
 test_that("the trimmed mean is base R's, to the order statistic", {
-  set.seed(401)
+  withr::local_seed(401)
   x <- stats::rlnorm(300, log(0.5), 0.4)
   for (trim in c(0, 0.05, 0.1, 0.2)) {
     expect_equal(
@@ -650,7 +644,7 @@ test_that("the trimmed variance estimates the distribution's, not the mean's", {
   # the divisor is the thing being tested: (1 - 2 * trim)^2 would come back
   # about 6% high at trim = 0.1 and 14% high at trim = 0.2
   skip_on_cran()
-  set.seed(402)
+  withr::local_seed(402)
   sigma <- 0.15
   # centred well away from zero: .check_rt() rejects a non-positive draw, and
   # truncating the sample would bias the very quantity under test
@@ -666,7 +660,7 @@ test_that("the trimmed variance estimates the distribution's, not the mean's", {
 })
 
 test_that("trimming and Winsorizing share a variance and differ in location", {
-  set.seed(403)
+  withr::local_seed(403)
   x <- stats::rlnorm(200, log(0.5), 0.5)
   tr <- rt_summary(x, method = "trimmed", trim = 0.1)
   wi <- rt_summary(x, method = "winsorized", trim = 0.1)
@@ -675,7 +669,7 @@ test_that("trimming and Winsorizing share a variance and differ in location", {
 })
 
 test_that("trim = 0 is the untrimmed answer", {
-  set.seed(404)
+  withr::local_seed(404)
   x <- stats::rlnorm(200, log(0.5), 0.4)
   expect_equal(
     rt_summary(x, method = "trimmed", trim = 0)[c("mean_rt", "var_rt")],
@@ -684,14 +678,14 @@ test_that("trim = 0 is the untrimmed answer", {
 })
 
 test_that("the trimmed methods report no contaminant proportion", {
-  set.seed(405)
+  withr::local_seed(405)
   x <- stats::rlnorm(200, log(0.5), 0.4)
   expect_true(is.na(rt_summary(x, method = "trimmed")$contaminant_prop))
   expect_true(is.na(rt_summary(x, method = "winsorized")$contaminant_prop))
 })
 
 test_that("weights are refused for the trimmed methods too", {
-  set.seed(406)
+  withr::local_seed(406)
   x <- stats::rlnorm(50, log(0.5), 0.4)
   expect_error(
     rt_summary(x, method = "trimmed", weights = rep(1, 50)),
@@ -702,7 +696,7 @@ test_that("weights are refused for the trimmed methods too", {
 })
 
 test_that("4par trims within each response boundary", {
-  set.seed(407)
+  withr::local_seed(407)
   x <- stats::rlnorm(300, log(0.5), 0.4)
   resp <- stats::rbinom(300, 1, 0.8)
   out <- rt_summary(x, resp, method = "trimmed", version = "4par")

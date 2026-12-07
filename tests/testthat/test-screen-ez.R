@@ -151,7 +151,7 @@ test_that("rule_ez_support() requires response", {
 
 test_that("the EZ support screen fits per group under .by", {
   d <- ez_fixture()
-  set.seed(7)
+  withr::local_seed(7)
   slow_rt <- rgamma(40, shape = 5, rate = 10) + 0.60
   slow_ok <- rbinom(40, 1, 0.9)
   rt <- c(d$rt, slow_rt)

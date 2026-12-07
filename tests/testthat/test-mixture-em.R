@@ -6,12 +6,8 @@
 # Contaminants uniform over the plausible response time range, which is the
 # model's own assumption. A tight fast block is a different regime and gets its
 # own test below, because the ex-Gaussian behaves very differently there.
-contaminated <- function(n_core = 400, n_contam = 40, seed = 7) {
-  set.seed(seed)
-  c(
-    .rexgauss(n_core, mu = 0.45, sigma = 0.05, tau = 0.15),
-    runif(n_contam, 0.10, 2.50)
-  )
+contaminated <- function() {
+  exg_contaminated(400, 40, contam = c(0.10, 2.50), seed = 7)$rt
 }
 
 # --- .resolve_bounds --------------------------------------------------------
@@ -72,7 +68,7 @@ test_that(".resolve_bounds() falls back when the bounds come out inverted", {
 })
 
 test_that("rt_screen() reports bound problems once for the whole call", {
-  set.seed(41)
+  withr::local_seed(41)
   # each group straddles the bounds below, so every group would warn twice if
   # the warning lived in .resolve_bounds()
   one <- c(0.15, .rexgauss(38, 0.45, 0.05, 0.15), 2.5)
@@ -121,7 +117,7 @@ test_that(".fit_rt_mixture() returns the documented structure", {
 })
 
 test_that(".fit_rt_mixture() finds almost no contamination in clean data", {
-  set.seed(11)
+  withr::local_seed(11)
   x <- .rexgauss(500, 0.45, 0.05, 0.15)
   fit <- .fit_rt_mixture(
     x, "exgaussian", .resolve_bounds(c("min", "max"), x)$bound,
@@ -135,7 +131,7 @@ test_that("the M-step strictly improves the weighted likelihood", {
   # A no-op M-step would satisfy any "does not decrease" assertion, so start
   # deliberately away from the optimum and require a strict increase. This is
   # the invariant the whole EM rests on.
-  set.seed(19)
+  withr::local_seed(19)
   x <- contaminated()
   w <- runif(length(x), 0.2, 1)
 
@@ -185,6 +181,7 @@ test_that("fewer than five in-bounds trials leaves the fit unconverged", {
 })
 
 test_that("only in-bounds trials are fitted", {
+  withr::local_seed(187)
   x <- c(.rexgauss(200, 0.45, 0.05, 0.15), 8, 9)
   fit <- .fit_rt_mixture(
     x, "lognormal", c(0.05, 3),
@@ -195,11 +192,9 @@ test_that("only in-bounds trials are fitted", {
 })
 
 test_that("the contaminant proportion is clipped at max_prop", {
-  set.seed(13)
+  withr::local_seed(13)
   # a fast block the lognormal core reports at about 0.19 when left alone
-  x <- c(
-    .rexgauss(400, 0.45, 0.05, 0.15), runif(40, 0.10, 0.20)
-  )
+  x <- exg_contaminated(400, 40)$rt
   bound <- .resolve_bounds(c("min", "max"), x)$bound
   fit_at <- function(max_prop) {
     .fit_rt_mixture(
@@ -235,11 +230,8 @@ test_that("the ex-Gaussian collapses on a tight block of fast contaminants", {
   # starting values -- test-equivalence.R asserts they agree -- so the failure
   # belongs to the model, not the implementation. It is a Study 1 result and a
   # reason the roster carries three core distributions rather than one.
-  set.seed(7)
-  x <- c(
-    .rexgauss(400, 0.45, 0.05, 0.15),
-    runif(40, 0.10, 0.20)
-  )
+  withr::local_seed(7)
+  x <- exg_contaminated(400, 40)$rt
   bound <- .resolve_bounds(c("min", "max"), x)$bound
   fit_one <- function(d) {
     .fit_rt_mixture(
@@ -316,7 +308,7 @@ test_that("the closed-form M-steps maximise the weighted likelihood", {
   # The weights run down to almost zero on purpose: that is what the EM hands
   # the M-step for a confident contaminant, and where the inverse Gaussian's
   # denominator comes closest to cancelling.
-  set.seed(17)
+  withr::local_seed(17)
   x <- .rinvgauss(300, 0.5, 3)
   w <- c(runif(280, 1e-8, 1), rep(1e-12, 20))
 
