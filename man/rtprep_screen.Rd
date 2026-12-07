@@ -17,7 +17,13 @@
 
 \method{[}{rtprep_screen}(x, i, j, drop = TRUE)
 
-\method{rbind}{rtprep_screen}(..., deparse.level = 1)
+\method{rbind}{rtprep_screen}(
+  ...,
+  deparse.level = 1,
+  make.row.names = TRUE,
+  stringsAsFactors = FALSE,
+  factor.exclude = TRUE
+)
 }
 \arguments{
 \item{x}{A screening result from \code{\link[=rt_screen]{rt_screen()}}.}
@@ -33,7 +39,8 @@ full whatever this is.}
 
 \item{drop}{Whether to drop to a vector when one column is selected.}
 
-\item{deparse.level}{As in \code{\link[base:rbind]{base::rbind()}}.}
+\item{deparse.level, make.row.names, stringsAsFactors, factor.exclude}{As in
+\code{\link[base:rbind]{base::rbind()}} for data frames.}
 }
 \value{
 \code{print()} returns \code{x} invisibly. \code{format()} returns the summary as a

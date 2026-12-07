@@ -497,6 +497,16 @@ test_that("rbind() of screens gives a plain data frame, says if rules differ", {
 
   # a plain data frame after a screen joins it
   expect_identical(class(rbind(by_sd, as.data.frame(by_sd))), "data.frame")
+
+  # the arguments of base rbind() for data frames still work, and are not
+  # mistaken for screens
+  plain <- rbind(by_sd, by_sd, make.row.names = FALSE)
+  expect_identical(rownames(plain), as.character(seq_len(160L)))
+  expect_equal(nrow(plain), 160L)
+  expect_identical(
+    rbind(by_sd, by_sd, stringsAsFactors = FALSE),
+    rbind(as.data.frame(by_sd), as.data.frame(by_sd))
+  )
 })
 
 test_that("dplyr::bind_rows() keeps the first screen's rule, as documented", {

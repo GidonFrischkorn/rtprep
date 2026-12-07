@@ -179,9 +179,12 @@ as.data.frame.rtprep_screen <- function(x, row.names = NULL, optional = FALSE,
 }
 
 #' @rdname rtprep_screen
-#' @param deparse.level As in [base::rbind()].
+#' @param deparse.level,make.row.names,stringsAsFactors,factor.exclude As in
+#'   [base::rbind()] for data frames.
 #' @export
-rbind.rtprep_screen <- function(..., deparse.level = 1) {
+rbind.rtprep_screen <- function(..., deparse.level = 1, make.row.names = TRUE,
+                                stringsAsFactors = FALSE,
+                                factor.exclude = TRUE) {
   parts <- list(...)
   labels <- unique(unlist(lapply(parts, function(p) {
     if (inherits(p, "rtprep_screen")) attr(p, "rule")$label
@@ -195,7 +198,13 @@ rbind.rtprep_screen <- function(..., deparse.level = 1) {
   }
   do.call(
     rbind,
-    c(lapply(parts, as.data.frame), list(deparse.level = deparse.level))
+    c(
+      lapply(parts, as.data.frame),
+      list(
+        deparse.level = deparse.level, make.row.names = make.row.names,
+        stringsAsFactors = stringsAsFactors, factor.exclude = factor.exclude
+      )
+    )
   )
 }
 
