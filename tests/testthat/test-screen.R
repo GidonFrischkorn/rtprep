@@ -416,14 +416,72 @@ test_that("fits is an empty data frame when every group key is missing", {
 
 # --- the returned object ----------------------------------------------------
 
-test_that("the return is a data.frame that dplyr verbs still handle", {
+test_that("the return is a data frame with one row per trial", {
   scr <- rt_screen(rt_example$rt, rule_mad(2.5), .by = rt_example$id)
   expect_s3_class(scr, "rtprep_screen")
   expect_s3_class(scr, "data.frame")
-  expect_true(is.data.frame(scr))
   expect_equal(nrow(scr), nrow(rt_example))
   expect_identical(class(as.data.frame(scr)), "data.frame")
   expect_null(attr(as.data.frame(scr), "fits"))
+})
+
+# The pipeline claim: inside a grouped verb the rule runs once per group, and
+# that must give the keep vector of the plain call with the same grouping.
+test_that("grouped dplyr verbs give the keep vector of the plain .by call", {
+  skip_if_not_installed("dplyr")
+  skip_if_not_installed("tibble")
+  d <- tibble::as_tibble(rt_example)
+  rule <- rule_mad(2.5)
+  plain_scr <- rt_screen(d$rt, rule, .by = list(d$id, d$condition))
+  plain <- plain_scr$.keep
+  # the grouping has to matter, or the comparison proves nothing
+  expect_false(identical(plain, rt_screen(d$rt, rule)$.keep))
+  expect_false(identical(plain, rt_screen(d$rt, rule, .by = d$id)$.keep))
+
+  by_arg <- dplyr::mutate(
+    d, kept = rt_screen(rt, rule)$.keep, .by = c(id, condition)
+  )
+  expect_identical(by_arg$kept, plain)
+
+  grouped <- dplyr::ungroup(dplyr::mutate(
+    dplyr::group_by(d, id, condition), kept = rt_screen(rt, rule)$.keep
+  ))
+  expect_identical(grouped$kept, plain)
+
+  packed <- dplyr::mutate(d, scr = rt_screen(rt, rule), .by = c(id, condition))
+  expect_identical(packed$scr$.keep, plain)
+  expect_identical(packed$scr$.prob, plain_scr$.prob)
+
+  filtered <- suppressMessages(dplyr::filter(
+    d, rt_keep(rt, rule), .by = c(id, condition)
+  ))
+  expect_equal(nrow(filtered), sum(plain))
+  expect_identical(filtered$trial, d$trial[plain])
+})
+
+test_that("reframe() returns the plain call's decisions, group by group", {
+  skip_if_not_installed("dplyr")
+  skip_if_not_installed("tibble")
+  d <- tibble::as_tibble(rt_example)
+  rule <- rule_mad(2.5)
+  plain <- rt_screen(d$rt, rule, .by = list(d$id, d$condition))$.keep
+  out <- dplyr::reframe(
+    d, trial = trial, rt_screen(rt, rule), .by = c(id, condition)
+  )
+  expect_equal(nrow(out), nrow(d))
+  # reframe() regroups the rows; match them back on their key
+  key_out <- paste(out$id, out$condition, out$trial)
+  key_in <- paste(d$id, d$condition, d$trial)
+  expect_identical(out$.keep[match(key_in, key_out)], plain)
+})
+
+test_that("data.table's := with by = gives the keep vector of the plain call", {
+  skip_if_not_installed("data.table")
+  dt <- data.table::as.data.table(rt_example)
+  rule <- rule_mad(2.5)
+  plain <- rt_screen(dt$rt, rule, .by = list(dt$id, dt$condition))$.keep
+  dt[, keep := rt_screen(rt, rule)$.keep, by = .(id, condition)]
+  expect_identical(dt$keep, plain)
 })
 
 test_that("the fits attribute survives column subsetting and not row subsetting", {
