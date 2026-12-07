@@ -320,7 +320,7 @@ test_that("rule_custom() builds the three classes the engine dispatches on", {
   )
   mine <- rule_custom("c", function(rt) rt > 0, subclass = "mine")
   expect_identical(class(mine)[1], "rtprep_rule_mine")
-  # a rule with no function keeps the two-element class it always had
+  # a rule with no function has the two-element class
   expect_identical(class(new_rule("plain", "plain")),
                    c("rtprep_rule_plain", "rtprep_rule"))
 })

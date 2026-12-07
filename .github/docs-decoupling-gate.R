@@ -73,9 +73,19 @@ hard_code <- c(
   "(?i)\\b(used to|previously|always had)\\b",
   "^\\s*#.*\\b20[0-9]{2}-[0-9]{2}-[0-9]{2}\\b"
 )
-# tests/ is added here once its comments are clean (the same patterns hit
-# several files under tests/testthat/).
 code_files <- list_under("R", "\\.[Rr]$")
+
+# Test files carry the same provenance patterns, and in addition must not point
+# at the manuscript, the studies or the simulation scripts. test-cran-policy.R
+# is a shared copy kept identical to its source, so it is not scanned.
+test_files <- list_under("tests/testthat", "\\.[Rr]$")
+test_files <- test_files[basename(test_files) != "test-cran-policy.R"]
+hard_tests <- c(
+  hard_code,
+  "\\bStudy [123]\\b",
+  "(?i)\\bmanuscript\\b",
+  "\\bscripts/"
+)
 
 soft <- c(
   "the manuscript", "the tutorial", "the simulation", "in preparation",
@@ -111,7 +121,8 @@ pages <- c(sources[startsWith(sources, "vignettes")], site)
 hard_hits <- c(
   scan(c(sources, site), hard),
   scan(pages, hard_pages_only),
-  scan(code_files, hard_code)
+  scan(code_files, hard_code),
+  scan(test_files, hard_tests)
 )
 residual_refs <- scan(
   sources[startsWith(sources, "vignettes") & grepl("\\.Rmd$", sources)],
