@@ -17,7 +17,9 @@
 #'     \item{`keep`, `prob`, `reason`}{matrices, `length(rt)` rows by one column
 #'       per rule, so downstream analysis needs nothing else.}
 #'     \item{`drops`}{one row per rule and group: `n_trials`, `n_dropped`,
-#'       `prop_dropped`, and a count column per reason.}
+#'       `prop_dropped`, and a count column per reason, named by the reason. A
+#'       reason that shares a name with one of the other columns gets a suffix,
+#'       such as `n_trials_1`.}
 #'     \item{`agreement`}{one row per rule pair: `agree`, `jaccard`, and the
 #'       counts behind them.}
 #'     \item{`fits`}{the per-group fit diagnostics, stacked, with a `.rule`
@@ -138,6 +140,11 @@ screen_compare <- function(rt, rules, response = NULL, .by = NULL,
     keyed, factor(key$id[keyed], levels = seq_along(key$labels))
   )
 
+  # a reason named like one of the columns beside it gets a suffix instead of
+  # overwriting that column
+  fixed <- c(".rule", ".group", "n_trials", "n_dropped", "prop_dropped")
+  reason_cols <- make.unique(c(fixed, reasons), sep = "_")[-seq_along(fixed)]
+
   rows <- lapply(seq_along(screens), function(i) {
     s <- screens[[i]]
     fits <- attr(s, "fits")
@@ -153,9 +160,10 @@ screen_compare <- function(rt, rules, response = NULL, .by = NULL,
       prop_dropped = fits$prop_dropped,
       stringsAsFactors = FALSE
     )
-    for (r in reasons) {
+    for (k in seq_along(reasons)) {
+      r <- reasons[k]
       flagged <- !is.na(s$.reason) & s$.reason == r
-      row[[r]] <- vapply(
+      row[[reason_cols[k]]] <- vapply(
         idx_by_group, function(idx) sum(flagged[idx]), integer(1),
         USE.NAMES = FALSE
       )

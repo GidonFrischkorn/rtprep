@@ -50,7 +50,10 @@
 #' `r1_n_flagged`, `r2_n_flagged`, ... so it is visible how much work each stage
 #' did, which is the number a staged pipeline usually wants and rarely reports.
 #'
-#' @param ... Two or more rule objects.
+#' @param ... Two or more rule objects. A rule that works across every group at
+#'   once, such as [rule_hierarchical()], cannot be a component: building the
+#'   combination stops with an error. Screen it separately and combine the
+#'   `.keep` columns.
 #' @param threshold Probability above which a trial survives a stage and is
 #'   passed to the next. Only `rule_then()` takes this: which trials the later
 #'   stages see is part of the rule, not part of the exclusion policy applied
@@ -89,6 +92,18 @@ NULL
     )
   )
   labels <- vapply(rules, function(r) r$label, character(1))
+  # a rule that pools across groups is run once with every group, which a
+  # combination, built to run each component group by group, cannot do
+  across <- vapply(rules, function(r) .is_grouped_rule(r), NA)
+  .stopif(
+    any(across),
+    paste0(
+      "rule_", verb, "() cannot combine '", labels[across][1], "': it works ",
+      "across every group at once, which a combination of rules does not. ",
+      "Screen it with its own rt_screen() call and combine the .keep ",
+      "columns of the two screens."
+    )
+  )
   new_rule(
     subclass,
     label = paste0(verb, "(", paste(labels, collapse = ", "), ")"),
@@ -96,9 +111,17 @@ NULL
     ...,
     # wrapped in closures so UseMethod() dispatches from this namespace rather
     # than from vapply()'s frame, where the internal generic has no methods
-    needs_response = any(vapply(rules, function(r) .needs_response(r), NA)),
-    grouped = any(vapply(rules, function(r) .is_grouped_rule(r), NA))
+    needs_response = any(vapply(rules, function(r) .needs_response(r), NA))
   )
+}
+
+# The components of a composite, NULL for any other rule. Decided by class,
+# because a custom rule may legitimately store a parameter called `rules`.
+.components <- function(rule) {
+  composites <- c("rtprep_rule_all", "rtprep_rule_any", "rtprep_rule_then")
+  if (inherits(rule, composites)) {
+    rule$rules
+  }
 }
 
 #' @rdname rules_compose

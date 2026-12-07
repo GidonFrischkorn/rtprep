@@ -27,7 +27,10 @@ boundary and is left out of both, but still counts towards \code{n_trials}, as
 in \code{bmm}, so \code{n_upper / n_trials} understates accuracy when responses are
 missing. Drop those trials first if that matters.}
 
-\item{method}{How the moments are computed.
+\item{method}{How the moments are computed. Whichever it is, \code{n_upper} and
+\code{n_trials} count the trials passed in, trimmed, Winsorized or contaminant
+trials included, and \code{mean_rt} is a mean over all of them rather than over
+correct trials only. With \code{"robust"} it holds the median.
 \itemize{
 \item \code{"simple"} gives the sample mean and variance. The baseline, and what
 almost everyone does.
@@ -57,7 +60,10 @@ summarises each separately.}
 \code{\link[base:mean]{base::mean()}}. \code{floor(n * trim)} trials go from each end.}
 
 \item{weights}{Optional per-trial weights, typically the \code{.prob} column of
-\code{\link[=rt_screen]{rt_screen()}}. Defined for \code{method = "simple"} only.}
+\code{\link[=rt_screen]{rt_screen()}}. Defined for \code{method = "simple"} only. Weights enter the
+moments and not the counts: a trial with weight 0 still counts in
+\code{n_upper} and \code{n_trials}. To count only the trials a screen kept, subset
+them first (see the examples).}
 
 \item{min_trials}{Below this many trials the moments are \code{NA} rather than
 noise; \code{n_trials} is still reported. With \code{weights}, the comparison uses
@@ -80,6 +86,13 @@ A one-row \code{data.frame} holding the inputs \code{\link[=ez_ddm]{ez_ddm()}} n
 
 \code{contaminant_prop} is \code{NA} for every method but \code{"mixture"}, which is the
 only one that estimates it.
+
+\code{n_trials} counts the trials passed in that have a response time and
+\code{n_upper} those of them with an upper-boundary response, whatever \code{method}
+and \code{weights}; neither is reduced by trimming, by weights of zero or by the
+mixture's contaminant trials. \code{mean_rt} is over all of these trials, not
+over correct trials only, and under \code{method = "robust"} it holds the
+median.
 }
 \description{
 Screening decides which trials survive; aggregation decides what the
@@ -152,6 +165,11 @@ rt_summary(rt, correct, method = "robust", min_trials = 5)
 # a probabilistic screen can feed aggregation without a threshold
 scr <- rt_screen(rt, rule = rule_sd(2))
 rt_summary(rt, correct, weights = scr$.prob, min_trials = 5)
+
+# weights leave the counts alone; subsetting to the kept trials changes them
+kept <- scr$.keep
+rt_summary(rt, correct, weights = as.numeric(kept), min_trials = 5)
+rt_summary(rt[kept], correct[kept], min_trials = 5)
 
 }
 \references{

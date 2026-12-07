@@ -1,5 +1,68 @@
 # rtprep (development version)
 
+* `check_guessing()` now checks `rt` as `rt_screen()` does: text, non-positive
+  and infinite response times are errors, and values that look like
+  milliseconds give the usual warning. Before, they were accepted and gave an
+  answer built on them.
+
+* In `screen_compare()`, a custom rule whose reason is called `n_trials`,
+  `n_dropped`, `prop_dropped`, `.group` or `.rule` no longer overwrites that
+  column of `drops`; the count for the reason gets a suffix, such as
+  `n_trials_1`.
+
+* After `dplyr::filter()` or `dplyr::slice()` a screen no longer carries the
+  per-group counts of the unfiltered screen, so `report_screening()` stops with
+  the message it already gave after `scr[rows, ]`, instead of reporting that
+  nothing was removed from a screen that removed trials. `dplyr::arrange()`
+  keeps them.
+
+* `?rt_summary` now says that `n_upper` and `n_trials` count the trials passed
+  in whatever the method or weights, that `mean_rt` is over all of them, and
+  that it holds the median under `method = "robust"`. No number changes.
+
+* `ez_ddm()` accepts a missing value of any type, such as a bare `NA`, and
+  returns a row of `NA` for it. A variance that is infinite or `NaN` now also
+  gives `NA` instead of numbers that mean nothing. `?ez_ddm` lists the inputs
+  that give an `NA` row.
+
+* A custom rule whose diagnostics have a column called `.group`, `n_trials`,
+  `n_dropped` or `prop_dropped` now stops with an error that says the name is
+  reserved. Before, the table from `screen_fits()` came back with two columns
+  of that name.
+
+* `rbind()` of screens returns a plain data frame, with a message when the
+  screens were made with different rules. Before, the result kept the first
+  screen's rule and diagnostics, so `report_screening()` described only the
+  first. `dplyr::bind_rows()` still does this; `?rtprep_screen` says so.
+
+* `report_screening()` names a custom rule's own reason as the rule wrote it
+  ("All the exclusions were anticipations.") instead of "NA".
+
+* `report_screening()` lists a reference, and `toBibtex()` returns it, only when
+  the paragraph cites it. Before, a paragraph shortened by `max_words`, or one
+  for a screen in which nothing could be screened, still listed references it
+  did not mention.
+
+* `report_screening()` writes "<0.1%" for a share of exclusions that rounds to
+  zero, instead of "0.0%".
+
+* `report_screening()` no longer writes "the same 5.0% from every cell per
+  cell" when every cell lost the same share of its trials.
+
+* `rule_all()`, `rule_any()` and `rule_then()` now stop when they are built
+  with a rule that works across every group at once, such as
+  `rule_hierarchical()`, and say what to do instead. Before, the combination
+  was built and failed with "not yet implemented" when it was screened.
+
+* A custom rule with a parameter called `rules` no longer fails with
+  "$ operator is invalid for atomic vectors" when it is screened or reported.
+
+* A custom rule that returns `NA` as the probability of a trial now stops with
+  an error that names the rule. Before, the `NA` reached `.keep` and the
+  dropped counts, as the screen's own documentation said it must not. The
+  error for a rule built from a function now names that rule, not a method it
+  does not have.
+
 # rtprep 0.1.1
 
 * `check_guessing()` no longer counts a trial with a missing response as an

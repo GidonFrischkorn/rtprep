@@ -168,13 +168,16 @@ returns a list of three elements:
 \describe{
 \item{\code{prob}}{numeric, \code{length(rt)}, in [0, 1]: the probability that the
 trial came from the decision process. Note the direction: this is
-P(valid), not P(contaminant). A deterministic rule returns 0 and 1.}
+P(valid), not P(contaminant). A deterministic rule returns 0 and 1.
+\code{NA} is an error, whichever route the rule takes.}
 \item{\code{reason}}{character, \code{length(rt)}, \code{NA} wherever the trial is valid.
 \code{rtprep}'s own rules use \code{"too_fast"}, \code{"too_slow"} and \code{"contaminant"};
 a new rule may use any label.}
 \item{\code{fit}}{a one-row \code{data.frame} of whatever the rule estimated for that
 group (bounds, criteria, convergence), or \code{NULL} if it estimated
-nothing. These become the extra columns of \code{\link[=screen_fits]{screen_fits()}}.}
+nothing. These become the extra columns of \code{\link[=screen_fits]{screen_fits()}}. The names
+\code{.group}, \code{n_trials}, \code{n_dropped} and \code{prop_dropped} are the screen's own
+columns and are reserved: a \code{fit} column with one of them is an error.}
 }
 
 A rule that cannot be evaluated on a group returns

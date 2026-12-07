@@ -46,7 +46,9 @@ An object of class \code{rtprep_comparison}: a list with
 \item{\code{keep}, \code{prob}, \code{reason}}{matrices, \code{length(rt)} rows by one column
 per rule, so downstream analysis needs nothing else.}
 \item{\code{drops}}{one row per rule and group: \code{n_trials}, \code{n_dropped},
-\code{prop_dropped}, and a count column per reason.}
+\code{prop_dropped}, and a count column per reason, named by the reason. A
+reason that shares a name with one of the other columns gets a suffix,
+such as \code{n_trials_1}.}
 \item{\code{agreement}}{one row per rule pair: \code{agree}, \code{jaccard}, and the
 counts behind them.}
 \item{\code{fits}}{the per-group fit diagnostics, stacked, with a \code{.rule}

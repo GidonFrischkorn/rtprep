@@ -57,9 +57,39 @@ test_that("only a cross-group rule takes the cross-group path", {
   expect_false(.is_grouped_rule(rule_sd(2.5)))
   expect_false(.is_grouped_rule(rule_mixture()))
   expect_true(.is_grouped_rule(rule_hierarchical()))
-  # a composite is cross-group exactly when one of its components is
   expect_false(.is_grouped_rule(rule_all(rule_sd(2.5), rule_mad(2.5))))
-  expect_true(.is_grouped_rule(rule_all(rule_hierarchical(), rule_sd(2.5))))
+})
+
+test_that("a combination refuses a rule that has to see every group at once", {
+  hier <- rule_hierarchical()
+  expect_error(
+    rule_all(hier, rule_mad()),
+    "rule_all\\(\\).*hierarchical.*every group"
+  )
+  expect_error(rule_any(rule_mad(), hier), "rule_any\\(\\).*hierarchical")
+  expect_error(
+    rule_then(rule_cutoff(0.2), hier),
+    "rule_then\\(\\).*hierarchical"
+  )
+  # it says what to do instead
+  expect_error(rule_all(hier, rule_mad()), "rt_screen\\(\\)")
+
+  pooled <- rule_custom("pooled", function(rt, idx_by_group) {
+    rep(TRUE, length(rt))
+  }, grouped = TRUE)
+  expect_error(rule_all(rule_sd(2.5), pooled), "'pooled'")
+  # a combination is built from per-group rules only, at any depth
+  expect_error(
+    rule_all(rule_all(rule_sd(2.5), rule_mad()), hier), "hierarchical"
+  )
+
+  d <- grouped_data()
+  both <- rule_all(rule_sd(2.5), rule_mad(2.5))
+  expect_identical(
+    rt_screen(d$rt, both, .by = d$id)$.keep,
+    rt_screen(d$rt, rule_sd(2.5), .by = d$id)$.keep &
+      rt_screen(d$rt, rule_mad(2.5), .by = d$id)$.keep
+  )
 })
 
 test_that("a group whose own spread is unusable pools completely", {
@@ -91,4 +121,14 @@ test_that("missing response times do not shift the groups a cross-group rule see
   complete <- !is.na(d$rt)
   bare <- rt_screen(d$rt[complete], rule_hierarchical(2.5), .by = d$id[complete])
   expect_equal(scr$.prob[complete], bare$.prob)
+})
+
+test_that("rule_hierarchical() checks its arguments", {
+  expect_error(rule_hierarchical(n_sd = 0), "'n_sd' must be a single number")
+  expect_error(rule_hierarchical(n_sd = "2.5"), "'n_sd'")
+  expect_error(rule_hierarchical(n0 = -1), "'n0' must be a single number")
+  expect_error(rule_hierarchical(n0 = NA_real_), "'n0'")
+  expect_error(rule_hierarchical(center = "mode"), "should be one of")
+  expect_error(rule_hierarchical(scale = "iqr"), "should be one of")
+  expect_no_error(rule_hierarchical(n0 = Inf))
 })

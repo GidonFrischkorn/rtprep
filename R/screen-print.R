@@ -16,13 +16,23 @@
 #' and is dropped by row subsetting: after `scr[scr$.keep, ]` its `n_dropped`
 #' and `prop_dropped` count rows that are no longer there, and carrying it along
 #' would attach a table that quietly disagrees with the object. The class
-#' survives for as long as the four columns do.
+#' survives for as long as the four columns do. The dplyr verbs that choose
+#' rows (`filter()`, `slice()`) do the same, and [report_screening()] then asks
+#' for the screen to be reported before it is filtered; `arrange()` keeps the
+#' table, because every row is still there.
 #'
 #' The `rule` and `group_names` attributes, which [report_screening()] reads,
 #' name the screen rather than count it, so they survive row subsetting too.
 #'
 #' `as.data.frame()` strips the class and the attributes, for when a plain frame
 #' is wanted.
+#'
+#' `rbind()` of screens returns a plain data frame, because a screen describes
+#' one rule and the stacked rows come from several. It says so, once, when the
+#' screens were made with different rules. `dplyr::bind_rows()` has no such
+#' method here: it keeps the class and attributes of the first screen, so the
+#' result reports that screen's rule for all its rows. Use `rbind()` or
+#' `as.data.frame()` first.
 #'
 #' @param x A screening result from [rt_screen()].
 #' @param n Number of trials to show. `print()` shows the screen summary in
@@ -31,7 +41,8 @@
 #' @param ... Ignored.
 #'
 #' @return `print()` returns `x` invisibly. `format()` returns the summary as a
-#'   character vector. `as.data.frame()` returns a plain `data.frame`.
+#'   character vector. `as.data.frame()` and `rbind()` return a plain
+#'   `data.frame`.
 #'
 #' @examples
 #' scr <- rt_screen(rt_example$rt, rule_mad(2.5), .by = rt_example$id)
@@ -163,6 +174,49 @@ as.data.frame.rtprep_screen <- function(x, row.names = NULL, optional = FALSE,
     class(out) <- c("rtprep_screen", "data.frame")
   } else {
     class(out) <- "data.frame"
+  }
+  out
+}
+
+#' @rdname rtprep_screen
+#' @param deparse.level,make.row.names,stringsAsFactors,factor.exclude As in
+#'   [base::rbind()] for data frames.
+#' @export
+rbind.rtprep_screen <- function(..., deparse.level = 1, make.row.names = TRUE,
+                                stringsAsFactors = FALSE,
+                                factor.exclude = TRUE) {
+  parts <- list(...)
+  labels <- unique(unlist(lapply(parts, function(p) {
+    if (inherits(p, "rtprep_screen")) attr(p, "rule")$label
+  })))
+  if (length(labels) > 1L) {
+    message(
+      "rbind() of screens made with different rules (",
+      paste(labels, collapse = ", "), ") returns a plain data frame: the rule ",
+      "and the per-group diagnostics of a screen describe that screen alone."
+    )
+  }
+  do.call(
+    rbind,
+    c(
+      lapply(parts, as.data.frame),
+      list(
+        deparse.level = deparse.level, make.row.names = make.row.names,
+        stringsAsFactors = stringsAsFactors, factor.exclude = factor.exclude
+      )
+    )
+  )
+}
+
+# dplyr's row verbs rebuild the frame from a template, attributes included, so
+# without this a filtered screen would carry the table of the unfiltered one.
+# Rows that are only reordered still have their counts, so those keep it.
+#' @exportS3Method dplyr::dplyr_row_slice
+#' @noRd
+dplyr_row_slice.rtprep_screen <- function(data, i, ...) {
+  out <- NextMethod()
+  if (length(i) != nrow(data) || anyDuplicated(i) > 0L) {
+    attr(out, "fits") <- NULL
   }
   out
 }

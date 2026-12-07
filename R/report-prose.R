@@ -240,7 +240,7 @@
 # then(a, b) is 1, all(then(a, b), c) is 2. The phrase methods above fall back
 # to the label at depth 3, which is exactly when this reaches 3.
 .rule_depth <- function(rule) {
-  if (is.null(rule$rules)) {
+  if (is.null(.components(rule))) {
     return(0L)
   }
   1L + max(vapply(rule$rules, .rule_depth, integer(1)))
@@ -248,7 +248,7 @@
 
 # How many rules the screen actually applies, for singular/plural agreement.
 .rule_leaves <- function(rule) {
-  if (is.null(rule$rules)) {
+  if (is.null(.components(rule))) {
     return(1L)
   }
   sum(vapply(rule$rules, .rule_leaves, integer(1)))
@@ -257,7 +257,7 @@
 # TRUE when every rule in the tree has a phrase method of its own, so that
 # report_screening() can say when part of a screen is named only by its label.
 .known_rule <- function(rule) {
-  if (!is.null(rule$rules)) {
+  if (!is.null(.components(rule))) {
     return(all(vapply(rule$rules, .known_rule, logical(1))))
   }
   !is.null(utils::getS3method(

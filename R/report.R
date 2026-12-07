@@ -250,9 +250,15 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   clauses <- .report_clauses(
     rule, num, groups, prob, policy, threshold, fits, keys, staged
   )
-  text <- .report_assemble(
+  clauses <- .report_assemble(
     clauses, c("cells_empty", "stages", "citations"), max_words
   )
+  text <- paste(unlist(clauses), collapse = " ")
+  # the lists and the BibTeX name what the paragraph cites, so they follow the
+  # clause when it is dropped or never written
+  if (is.null(clauses$citations)) {
+    keys <- character()
+  }
 
   structure(
     list(
@@ -423,6 +429,11 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     return(paste0(head, "."))
   }
   span <- .fmt_pct_range(cells$min, cells$max)
+  if (is.null(span)) {
+    return(paste0(
+      head, ", the same ", .fmt_pct(cells$min), " from every cell."
+    ))
+  }
   where <- if (has_grouping) {
     " per cell"
   } else {
@@ -436,7 +447,9 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     too_fast = "fast trials", too_slow = "slow trials",
     contaminant = "trials flagged as contaminants", missing = "missing"
   )
-  named <- function(nm) unname(label[nm] %||% nm)
+  # indexing by an unknown name gives NA, not NULL, so a reason without a
+  # wording of its own has to be looked up first
+  named <- function(nm) unname(ifelse(nm %in% names(label), label[nm], nm))
 
   # One reason accounting for every exclusion is the common case, and the
   # partitive form reads as though something else was going on.
@@ -539,7 +552,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 # cutoff, a pass-through and an oracle estimate nothing, so saying they were
 # "computed separately within each participant" would be false.
 .estimates_per_group <- function(rule) {
-  if (!is.null(rule$rules)) {
+  if (!is.null(.components(rule))) {
     return(any(vapply(rule$rules, .estimates_per_group, logical(1))))
   }
   !inherits(
@@ -554,13 +567,11 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 # journal would take. Clauses are dropped whole; no sentence is ever truncated.
 .report_assemble <- function(clauses, optional, max_words) {
   clauses <- clauses[!vapply(clauses, is.null, logical(1))]
-  text <- paste(unlist(clauses), collapse = " ")
   for (nm in optional) {
-    if (.word_count(text) <= max_words) break
+    if (.word_count(paste(unlist(clauses), collapse = " ")) <= max_words) break
     clauses[[nm]] <- NULL
-    text <- paste(unlist(clauses), collapse = " ")
   }
-  text
+  clauses
 }
 
 .word_count <- function(text) {
@@ -574,11 +585,15 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   if (is.na(p)) {
     return("not defined")
   }
+  # a positive share must not read as none at all
+  if (p > 0 && round(100 * p, 1) == 0) {
+    return("<0.1%")
+  }
   paste0(format(round(100 * p, 1), trim = TRUE, nsmall = 1), "%")
 }
 
 # Widen the precision until the two endpoints read differently, so that a range
-# never prints as "between 4% and 4%".
+# never prints as "between 4% and 4%". NULL when no precision separates them.
 .fmt_pct_range <- function(lo, hi) {
   for (digits in 0:2) {
     a <- format(round(100 * lo, digits), trim = TRUE, nsmall = digits)
@@ -587,7 +602,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
       return(paste0("between ", a, "% and ", b, "%"))
     }
   }
-  paste0("the same ", .fmt_pct(lo), " from every cell")
+  NULL
 }
 
 .ordinal_word <- function(n) {

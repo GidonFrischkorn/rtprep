@@ -438,6 +438,90 @@ test_that("the fits attribute survives column subsetting and not row subsetting"
   expect_s3_class(utils::head(scr), "rtprep_screen")
 })
 
+test_that("dplyr::filter() drops the diagnostics like `[`, no wrong report", {
+  skip_if_not_installed("dplyr")
+  scr <- rt_screen(rt_example$rt, rule_mad(2.5), .by = rt_example$id)
+  kept <- dplyr::filter(scr, .keep)
+
+  expect_equal(nrow(kept), sum(scr$.keep))
+  expect_null(attr(kept, "fits"))
+  expect_identical(attr(kept, "rule"), attr(scr, "rule"))
+  expect_error(report_screening(kept), "lost its per-group diagnostics")
+  expect_match(
+    paste(utils::capture.output(print(kept)), collapse = " "),
+    "dropped by subsetting"
+  )
+  expect_null(attr(dplyr::slice_head(scr, n = 10), "fits"))
+  expect_null(attr(dplyr::slice(scr, c(1, 1)), "fits"))
+  # as many rows as before, but not the same rows: the counts no longer fit
+  expect_null(attr(dplyr::slice(scr, rep(1L, nrow(scr))), "fits"))
+
+  # rows that are all still there keep their table: a reorder
+  sorted <- dplyr::arrange(scr, .prob)
+  expect_identical(attr(sorted, "fits"), attr(scr, "fits"))
+  expect_identical(
+    report_screening(sorted, groups = "participant")$text,
+    report_screening(scr, groups = "participant")$text
+  )
+})
+
+test_that("rbind() of screens gives a plain data frame, says if rules differ", {
+  d <- rt_example[1:80, ]
+  by_sd <- rt_screen(d$rt, rule_sd(2.5))
+  by_mad <- rt_screen(d$rt, rule_mad(2.5))
+
+  expect_message(both <- rbind(by_sd, by_mad), "different rules")
+  expect_message(
+    rbind(by_sd, by_mad), "sd\\(2\\.5, mean, sd\\), sd\\(2\\.5, median, mad\\)"
+  )
+  expect_identical(class(both), "data.frame")
+  expect_equal(nrow(both), 160L)
+  expect_identical(names(both), names(as.data.frame(by_sd)))
+  expect_null(attr(both, "rule"))
+  expect_null(attr(both, "fits"))
+  expect_identical(both$.keep, c(by_sd$.keep, by_mad$.keep))
+
+  # one message per call, however many screens
+  msgs <- character()
+  withCallingHandlers(
+    rbind(by_sd, by_mad, by_sd),
+    message = function(m) {
+      msgs <<- c(msgs, conditionMessage(m))
+      invokeRestart("muffleMessage")
+    }
+  )
+  expect_length(msgs, 1L)
+
+  # the same rule twice has nothing to warn about, and is still a plain frame
+  expect_no_message(same <- rbind(by_sd, by_sd))
+  expect_identical(class(same), "data.frame")
+  expect_equal(nrow(same), 160L)
+
+  # a plain data frame after a screen joins it
+  expect_identical(class(rbind(by_sd, as.data.frame(by_sd))), "data.frame")
+
+  # the arguments of base rbind() for data frames still work, and are not
+  # mistaken for screens
+  plain <- rbind(by_sd, by_sd, make.row.names = FALSE)
+  expect_identical(rownames(plain), as.character(seq_len(160L)))
+  expect_equal(nrow(plain), 160L)
+  expect_identical(
+    rbind(by_sd, by_sd, stringsAsFactors = FALSE),
+    rbind(as.data.frame(by_sd), as.data.frame(by_sd))
+  )
+})
+
+test_that("dplyr::bind_rows() keeps the first screen's rule, as documented", {
+  skip_if_not_installed("dplyr")
+  skip_on_cran()
+  d <- rt_example[1:80, ]
+  by_sd <- rt_screen(d$rt, rule_sd(2.5))
+  by_mad <- rt_screen(d$rt, rule_mad(2.5))
+  bound <- dplyr::bind_rows(by_sd, by_mad)
+  expect_equal(nrow(bound), 160L)
+  expect_identical(attr(bound, "rule"), attr(by_sd, "rule"))
+})
+
 test_that("the screen carries the rule and the grouping it was run with", {
   rule <- rule_mad(2.5)
   scr <- rt_screen(rt_example$rt, rule, .by = list(id = rt_example$id))

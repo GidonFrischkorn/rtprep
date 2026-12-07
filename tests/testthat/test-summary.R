@@ -565,6 +565,46 @@ test_that("ez_ddm() cannot correct an edge with a single trial", {
   expect_equal(out$edge_corrected, c(TRUE, TRUE, TRUE))
 
   expect_false(is.na(ez_ddm(0.7, 0.1, 1, n_trials = 2)$drift))
+
+  # NA exactly, not NaN from the equations breaking down at accuracy 0.5.
+  # This pins the documented result; it holds for the earlier sequential
+  # correction too, so it is not a regression test for that refactor.
+  for (acc in c(1, 0, 0.5)) {
+    out <- ez_ddm(0.7, 0.1, acc, n_trials = 1)
+    expect_identical(out$drift, NA_real_)
+    expect_identical(out$bound, NA_real_)
+    expect_identical(out$ndt, NA_real_)
+  }
+})
+
+test_that("ez_ddm() takes a missing input of any type as missing", {
+  expect_equal(nrow(ez_ddm(NA, 0.1, 0.8, 100)), 1L)
+  for (na in list(NA, NA_integer_, NA_character_, NA_real_)) {
+    for (position in 1:4) {
+      args <- list(0.7, 0.1, 0.8, 100)
+      args[[position]] <- na
+      out <- do.call(ez_ddm, args)
+      expect_identical(out$drift, NA_real_)
+      expect_identical(out$bound, NA_real_)
+      expect_identical(out$ndt, NA_real_)
+    }
+  }
+  # beside rows that can be computed, the missing one stays a row
+  out <- ez_ddm(c(0.7, NA), 0.1, 0.8, 100)
+  expect_equal(nrow(out), 2L)
+  expect_false(is.na(out$drift[1]))
+  expect_true(is.na(out$drift[2]))
+  # text that is not missing is still not a number
+  expect_error(ez_ddm(0.7, 0.1, 0.8, "100"), "must be numeric")
+  expect_error(ez_ddm(TRUE, 0.1, 0.8, 100), "must be numeric")
+})
+
+test_that("ez_ddm() returns NA for a variance that is not finite", {
+  out <- ez_ddm(0.7, c(Inf, NaN, 0.1), 0.8, 100)
+  expect_identical(out$drift[1:2], rep(NA_real_, 2))
+  expect_identical(out$bound[1:2], rep(NA_real_, 2))
+  expect_identical(out$ndt[1:2], rep(NA_real_, 2))
+  expect_false(is.na(out$drift[3]))
 })
 
 test_that("ez_ddm() validates its inputs", {

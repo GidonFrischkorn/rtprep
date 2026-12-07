@@ -347,3 +347,97 @@ test_that("the policy clause appears only when it changes the answer", {
   ))
   expect_match(drawn$text, "single draw")
 })
+
+test_that("equal drop rates in every cell read as one rate, not twice", {
+  # each cell drops its slowest trial: 1 of 20 in every one of the three cells
+  rt <- rep(seq(0.3, 1.2, length.out = 20), 3)
+  scr <- rt_screen(
+    rt, rule_custom("slowest", function(rt) rt < max(rt)),
+    .by = rep(c("a", "b", "c"), each = 20)
+  )
+  text <- report_screening(scr, groups = "participant")$text
+
+  expect_match(text, "\\(5\\.0%\\), the same 5\\.0% from every cell\\.")
+  expect_no_match(text, "every cell per cell", fixed = TRUE)
+  expect_no_match(text, "every cell across", fixed = TRUE)
+})
+
+test_that("a share that rounds to zero is printed as below 0.1%, not as 0.0%", {
+  rt <- seq(0.3, 1.5, length.out = 5001)
+  scr <- rt_screen(rt, rule_custom("slowest", function(rt) rt < max(rt)))
+  text <- report_screening(scr)$text
+
+  expect_match(text, "removed 1 of the 5001 trials it screened \\(<0.1%\\)")
+  expect_no_match(text, "(0.0%)", fixed = TRUE)
+
+  # an exclusion that rounds to 0.1% or more keeps its figure
+  rt <- seq(0.3, 1.5, length.out = 1000)
+  scr <- rt_screen(rt, rule_custom("slowest", function(rt) rt < max(rt)))
+  expect_match(report_screening(scr)$text, "\\(0\\.1%\\)")
+
+  # the missing-data sentence uses the same rule
+  rt <- seq(0.3, 1.5, length.out = 5001)
+  rt[1] <- NA
+  scr <- rt_screen(rt, rule_sd(2.5))
+  expect_match(report_screening(scr)$text, "\\(<0\\.1%\\) had a missing")
+})
+
+test_that("references are listed only when the paragraph cites them", {
+  scr <- screened(rule_mad(2.5))
+  full <- report_screening(scr, groups = "participant")
+  expect_match(full$text, "described by")
+  expect_gt(length(full$references), 0L)
+  expect_identical(length(full$bibliography), length(full$references))
+
+  # a cap that drops the citation clause takes the references with it
+  short <- report_screening(scr, groups = "participant", max_words = 40)
+  expect_no_match(short$text, "described by")
+  expect_identical(short$references, character())
+  expect_length(short$bibliography, 0L)
+  expect_length(utils::toBibtex(short), 0L)
+  expect_match(
+    paste(utils::capture.output(print(short)), collapse = "\n"),
+    "0 references"
+  )
+
+  # nothing screened: no criterion ran, so none is cited
+  empty <- report_screening(rt_screen(rep(NA_real_, 5), rule_sd()))
+  expect_no_match(empty$text, "described by")
+  expect_identical(empty$references, character())
+  expect_length(empty$bibliography, 0L)
+})
+
+test_that("a reason the package does not word appears as the rule wrote it", {
+  rt <- seq(0.1, 1.2, length.out = 200)
+  one <- rule_custom("fast", function(rt) rt >= 0.35, reason = "anticipations")
+  text <- report_screening(rt_screen(rt, one))$text
+  expect_match(text, "All the exclusions were anticipations\\.")
+  expect_no_match(text, "NA", fixed = TRUE)
+
+  # two reasons, one the package words and one it does not
+  both <- rule_custom("both", function(rt) {
+    list(
+      prob = as.numeric(rt >= 0.35 & rt <= 1),
+      reason = ifelse(rt < 0.35, "anticipations",
+                      ifelse(rt > 1, "too_slow", NA)),
+      fit = NULL
+    )
+  })
+  text <- report_screening(rt_screen(rt, both))$text
+  expect_match(text, "were anticipations and .* were slow trials")
+  expect_no_match(text, "NA", fixed = TRUE)
+})
+
+test_that("format() wraps the paragraph, never narrower than 40 characters", {
+  rpt <- report_screening(screened(rule_mad(2.5)), groups = "participant")
+
+  wrapped <- format(rpt, width = 60)
+  expect_gt(length(wrapped), 1L)
+  expect_lte(max(nchar(wrapped)), 60L)
+  expect_identical(paste(wrapped, collapse = " "), rpt$text)
+
+  narrow <- format(rpt, width = 5)
+  expect_lte(max(nchar(narrow)), 40L)
+  expect_identical(format(rpt, width = 5), format(rpt, width = 40))
+  expect_identical(paste(narrow, collapse = " "), as.character(rpt))
+})

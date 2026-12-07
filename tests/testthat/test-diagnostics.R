@@ -290,3 +290,24 @@ test_that(".categorise_bf() names every band of the Jeffreys scale", {
   expect_equal(.categorise_bf(1 / 3), "moderate_against_guessing")
   expect_equal(.categorise_bf(1 / 10), "strong_against_guessing")
 })
+
+test_that("check_guessing() validates rt like the other entry points", {
+  keep <- c(FALSE, FALSE, TRUE, TRUE)
+  response <- c(1, 0, 1, 1)
+  rt <- c(0.2, 0.25, 0.5, 0.6)
+  expect_s3_class(check_guessing(keep, rt, response), "data.frame")
+
+  expect_error(
+    check_guessing(keep, as.character(rt), response), "'rt' must be a numeric"
+  )
+  expect_error(check_guessing(keep, c(-0.2, rt[-1]), response), "Non-positive")
+  expect_error(check_guessing(keep, c(Inf, rt[-1]), response), "Infinite")
+  expect_warning(
+    check_guessing(keep, rt * 1000, response, threshold_type = "absolute"),
+    "milliseconds"
+  )
+  # a missing response time stays a missing trial
+  expect_s3_class(
+    check_guessing(keep, c(NA, rt[-1]), response), "data.frame"
+  )
+})

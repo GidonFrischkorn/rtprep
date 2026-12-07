@@ -157,3 +157,20 @@ test_that("print() lists the components", {
   expect_match(paste(out, collapse = " "), "1\\. cutoff")
   expect_match(paste(out, collapse = " "), "2\\. sd")
 })
+
+test_that("rule_then() checks its threshold and its stages", {
+  expect_error(
+    rule_then(rule_cutoff(0.2), rule_sd(2.5), threshold = 2),
+    "'threshold' must be a single number in \\[0, 1\\]"
+  )
+  expect_error(
+    rule_then(rule_cutoff(0.2), rule_sd(2.5), threshold = "half"),
+    "'threshold'"
+  )
+  expect_error(
+    rule_then(rule_cutoff(0.2), rule_sd(2.5), threshold = NA_real_),
+    "'threshold'"
+  )
+  expect_error(rule_then(rule_sd(2.5)), "at least two rules")
+  expect_error(rule_then(rule_sd(2.5), "mad"), "must be a rule object")
+})
