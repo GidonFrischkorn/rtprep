@@ -47,7 +47,14 @@ test_that("the EM recovers ex-Gaussian parameters and the mixing weight", {
   expect_true(fit$converged)
   expect_weight_band(fit$contaminant_prop, pi_c, -0.035)
   expect_equal(as.numeric(fit$par["mu"]), 0.45, tolerance = 0.15)
-  expect_equal(as.numeric(fit$par["tau"]), 0.15, tolerance = 0.4)
+  # tolerance = 0.4 on a tau of 0.15 was an absolute bound (-0.25 to 0.55).
+  # 20 seeds at n = 2e4: fitted - true tau is +0.012 +- 0.0024 (range 0.008 to
+  # 0.016). The window is signed: (0, 0.03) holds that with room, fails a tau
+  # that is too large by 20% (+0.03) and one that is not biased upward at all.
+  tau_err <- as.numeric(fit$par["tau"]) - par[["tau"]]
+  lab <- sprintf("tau error %.4f", tau_err)
+  expect_gt(tau_err, 0, label = lab)
+  expect_lt(tau_err, 0.03, label = lab)
 })
 
 test_that("the EM recovers lognormal parameters and the mixing weight", {

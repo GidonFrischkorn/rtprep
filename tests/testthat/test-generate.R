@@ -57,12 +57,18 @@ test_that("the diffusion sampler reproduces the closed-form EZ observables", {
   # (20 seeds at n = 1e5: sd 0.0016, largest 0.0090); a 5% error in the
   # diffusion scale moves accuracy by -2.1%, so 0.012 sits between the two.
   # The mean RT (bias about +2%) and the variance (bias about +7%) are
-  # dominated by the step bias; their tolerances are plausibility bounds, and
-  # the variance one (0.15 against a value of 0.049) is an absolute bound
-  # that accepts a large error.
+  # dominated by the step bias; their tolerances are plausibility bounds. The
+  # variance is asserted on its relative error: tolerance = 0.15 against a
+  # value of 0.049 was an absolute bound. 20 seeds at n = 5e4: relative error
+  # +6.7% +- 1.1% (range +5.0% to +9.0%); 0.13 holds that and fails a 15%
+  # error in the diffusion scale (about +32% in the variance). The bias is
+  # one-sided, so the window is signed: a sampler without the step bias fails.
   expect_equal(got[["accuracy"]], fwd[["accuracy"]], tolerance = 0.012)
   expect_equal(got[["mean_rt"]], fwd[["mean_rt"]], tolerance = 0.03)
-  expect_equal(got[["var_rt"]], fwd[["var_rt"]], tolerance = 0.15)
+  rel_var <- got[["var_rt"]] / fwd[["var_rt"]] - 1
+  lab <- sprintf("relative variance error %.3f", rel_var)
+  expect_gt(rel_var, 0, label = lab)
+  expect_lt(rel_var, 0.13, label = lab)
 })
 
 test_that("the diffusion sampler agrees with rtdists", {
@@ -151,7 +157,13 @@ test_that("matching hits the target observables for the ddm", {
   got <- obs_of(d)
   expect_equal(got[["mean_rt"]], anchor$mean_rt, tolerance = 0.02)
   expect_equal(got[["accuracy"]], anchor$accuracy, tolerance = 0.02)
-  expect_equal(got[["var_rt"]], anchor$var_rt, tolerance = 0.15)
+  # variance as a relative error (tolerance = 0.15 on 0.1225 was absolute);
+  # 20 seeds at n = 2e4: +5.3% +- 1.5% (range +3.0% to +8.4%), the Euler step
+  # bias again
+  rel_var <- got[["var_rt"]] / anchor$var_rt - 1
+  lab <- sprintf("relative variance error %.3f", rel_var)
+  expect_gt(rel_var, 0, label = lab)
+  expect_lt(rel_var, 0.13, label = lab)
 })
 
 test_that("matching hits the target observables for the rdm", {
@@ -170,7 +182,11 @@ test_that("matching hits the target observables for the rdm", {
   got <- obs_of(d)
   expect_equal(got[["mean_rt"]], anchor$mean_rt, tolerance = 0.02)
   expect_equal(got[["accuracy"]], anchor$accuracy, tolerance = 0.02)
-  expect_equal(got[["var_rt"]], anchor$var_rt, tolerance = 0.10)
+  # variance as a relative error (tolerance = 0.10 on 0.1225 was absolute);
+  # 20 seeds at n = 3e4: +0.2% +- 1.9% (range -3.0% to +3.7%)
+  rel_var <- got[["var_rt"]] / anchor$var_rt - 1
+  lab <- sprintf("relative variance error %.3f", rel_var)
+  expect_lt(abs(rel_var), 0.08, label = lab)
 })
 
 test_that("an unattainable target is refused, not silently approximated", {
@@ -208,7 +224,13 @@ test_that("matched generators agree on the EZ statistics, differ at the edge", {
   # agreement on what EZ sees
   expect_equal(od[["mean_rt"]], or[["mean_rt"]], tolerance = 0.03)
   expect_equal(od[["accuracy"]], or[["accuracy"]], tolerance = 0.02)
-  expect_equal(od[["var_rt"]], or[["var_rt"]], tolerance = 0.15)
+  # variance as a signed relative difference (tolerance = 0.15 on about 0.12
+  # was absolute); 20 seeds at n = 3e4: ddm over rdm - 1 is +6.1% +- 3.3%
+  # (range +1.1% to +12.5%), the Euler step bias again
+  rel_var <- od[["var_rt"]] / or[["var_rt"]] - 1
+  lab <- sprintf("relative variance error %.3f", rel_var)
+  expect_gt(rel_var, -0.03, label = lab)
+  expect_lt(rel_var, 0.19, label = lab)
   # disagreement where the shape lives: the leading edge (cf. the handoff's
   # Q15 table -- q05/q10 carry the generator difference at 5-9x the MCSE)
   q_d <- stats::quantile(dd$rt[dd$response == 1L], c(.05, .10))
