@@ -154,8 +154,9 @@ truth.
 
 * `screen_compare()` applies several rules at once and reports drop rates,
   pairwise agreement, and the Jaccard overlap of the excluded sets. `summary()`
-  returns those tables, and `plot()` draws with ggplot2 when it is installed
-  and base graphics when it is not.
+  returns those tables; `print()` and `plot()` return their input invisibly,
+  and `plot()` draws with ggplot2 when it is installed and base graphics when
+  it is not.
 
 * `r_contaminated()` generates response times from a diffusion or racing
   diffusion core with leading-edge anticipations, delayed start-ups, or
@@ -166,7 +167,8 @@ truth.
   removed and why, rather than as one row per trial.
 
 * `new_rule(fun = )` takes the screening function itself, so adding a rule needs
-  no S3 method. The function names what it needs as arguments and may return a
+  no S3 method. The function names what it needs as arguments, and an argument
+  the engine cannot supply is an error when the rule is built. It may return a
   logical keep vector, probabilities, or `list(prob, reason, fit)`;
   `description =` and `reason =` label it.
 

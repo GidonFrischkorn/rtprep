@@ -17,8 +17,6 @@ version](https://gidonfrischkorn.r-universe.dev/rtprep/badges/version)](https://
 Screening, trimming, and aggregating response time data before fitting
 an evidence accumulation model.
 
-A tutorial article on response time preprocessing is in preparation.
-
 ## The problem
 
 Every response time analysis makes an exclusion decision, and most

@@ -26,8 +26,6 @@ knitr::opts_chunk$set(
 Screening, trimming, and aggregating response time data before fitting an evidence
 accumulation model.
 
-A tutorial article on response time preprocessing is in preparation.
-
 ## The problem
 
 Every response time analysis makes an exclusion decision, and most inherit it by convention:

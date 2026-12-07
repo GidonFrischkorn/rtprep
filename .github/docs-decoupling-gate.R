@@ -70,11 +70,11 @@ hard_code <- c(
   "(?i)\\bsimulation scripts?\\b",
   "(?i)\\bpackage's own tests?\\b",
   "\\bdata-raw\\b",
+  "(?i)\\b(used to|previously|always had)\\b",
   "^\\s*#.*\\b20[0-9]{2}-[0-9]{2}-[0-9]{2}\\b"
 )
 # tests/ is added here once its comments are clean (the same patterns hit
-# tests/testthat/test-accuracy-mixture.R, test-generate.R and
-# test-screen-mixture.R).
+# several files under tests/testthat/).
 code_files <- list_under("R", "\\.[Rr]$")
 
 soft <- c(

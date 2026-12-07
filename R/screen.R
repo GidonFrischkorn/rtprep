@@ -7,7 +7,8 @@
 #' rule changes one word and nothing around it.
 #'
 #' @param rt Numeric vector of response times **in seconds**. `NA` is allowed;
-#'   non-positive values are an error.
+#'   non-positive and infinite values are an error, and values above 10 warn
+#'   that the times may be in milliseconds.
 #' @param rule A rule object; see [rules].
 #' @param response Optional response coding of the same length as `rt`, given as
 #'   numeric 0/1, logical, or a character or factor using labels such as

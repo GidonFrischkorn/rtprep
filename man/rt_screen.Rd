@@ -15,7 +15,8 @@ rt_screen(
 }
 \arguments{
 \item{rt}{Numeric vector of response times \strong{in seconds}. \code{NA} is allowed;
-non-positive values are an error.}
+non-positive and infinite values are an error, and values above 10 warn
+that the times may be in milliseconds.}
 
 \item{rule}{A rule object; see \link{rules}.}
 

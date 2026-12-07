@@ -6,7 +6,8 @@
 # down to the order of operations, so the two agree fit for fit: convergence is
 # checked before the M-step, and the parameter fit is warm-started from the
 # previous iteration. Only the M-steps differ: closed-form maximisers of the
-# same weighted likelihood where bmm optimises numerically.
+# same weighted likelihood (same maximiser, cheaper) where bmm optimises
+# numerically.
 
 # Resolve the uniform component's support.
 #
