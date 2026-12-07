@@ -37,7 +37,7 @@ Suggests:
     rtdists,
     SimDesign,
     data.table,
-    dplyr,
+    dplyr (>= 1.1.0),
     tibble,
     ggplot2,
     knitr,
