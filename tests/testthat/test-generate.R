@@ -3,9 +3,8 @@
 # these tests draw data -- so each stochastic test fixes its seed (test code
 # is not package code; the no-set.seed rule binds R/, not tests/).
 #
-# The anchor cell used throughout is the jointly attainable moderate cell from
-# the Milestone-0 verification (attainable_observable_region.R):
-# MRT 1.0 s, Pc .80, sd(RT) 35% of MRT.
+# The anchor cell used throughout is a moderate cell both generators can
+# reach: MRT 1.0 s, Pc .80, sd(RT) 35% of MRT.
 
 anchor <- list(mean_rt = 1.0, var_rt = 0.35^2, accuracy = 0.80)
 
@@ -45,7 +44,7 @@ test_that("the race decision-time moments integrate to what .r_rdm draws", {
 
 # ---- samplers ---------------------------------------------------------------
 
-test_that(".r_ddm reproduces the closed-form EZ observables", {
+test_that("the diffusion sampler reproduces the closed-form EZ observables", {
   skip_on_cran() # n = 5e4 at dt = 5e-4 takes a few seconds
   withr::local_seed(102)
   d <- .r_ddm(
@@ -65,7 +64,7 @@ test_that(".r_ddm reproduces the closed-form EZ observables", {
   expect_equal(got[["var_rt"]], fwd[["var_rt"]], tolerance = 0.15)
 })
 
-test_that(".r_ddm agrees with rtdists", {
+test_that("the diffusion sampler agrees with rtdists", {
   # tolerance-based distributional comparison, slow-ish; CI runs it
   skip_on_cran()
   skip_if_not_installed("rtdists")
@@ -174,8 +173,8 @@ test_that("matching hits the target observables for the rdm", {
 })
 
 test_that("an unattainable target is refused, not silently approximated", {
-  # sd(RT) at 50% of a 1 s MRT with Pc .95: the Milestone-0 map shows the race
-  # cannot reach this with a plausible non-decision time
+  # sd(RT) at 50% of a 1 s MRT with Pc .95: the race cannot reach this
+  # with a plausible non-decision time
   expect_error(
     .match_observables(1.0, 0.5^2, 0.95, generator = "rdm"),
     "attainable"
@@ -370,7 +369,7 @@ test_that("the mixed process draws all three with the stated weights", {
   )
 })
 
-test_that(".r_ddm closes out stragglers at the step cap, dropping none", {
+test_that("the diffusion sampler closes out stragglers at the step cap, dropping none", {
   withr::local_seed(109)
   # zero drift and a wide boundary: nothing crosses in three steps
   d <- .r_ddm(

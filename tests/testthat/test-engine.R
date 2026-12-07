@@ -177,11 +177,10 @@ test_that("the comparison tables are empty when every group key is missing", {
   expect_false(any(cmp$keep))
 })
 
-# The engine used to rescan the full trial vector once per group, which is
-# O(n x groups) and put an applied user with a few thousand participants at
-# minutes per call. This is a regression guard on that, not a benchmark: the
-# budget is loose enough to survive a slow machine and tight enough that the
-# quadratic version (188 s at 10,000 groups, 8.8 s at 2,000) cannot pass.
+# Rescanning the full trial vector once per group is O(n x groups) and takes
+# minutes for a few thousand participants. The budget is loose enough to
+# survive a slow machine and tight enough that the quadratic version (188 s at
+# 10,000 groups, 8.8 s at 2,000) cannot pass; it is not a benchmark.
 test_that("screening stays linear in the number of groups", {
   skip_on_cran()
   skip_on_ci()

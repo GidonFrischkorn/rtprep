@@ -569,8 +569,7 @@ test_that("ez_ddm() cannot correct an edge with a single trial", {
   expect_false(is.na(ez_ddm(0.7, 0.1, 1, n_trials = 2)$drift))
 
   # NA exactly, not NaN from the equations breaking down at accuracy 0.5.
-  # This pins the documented result; it holds for the earlier sequential
-  # correction too, so it is not a regression test for that refactor.
+  # This pins the documented result.
   for (acc in c(1, 0, 0.5)) {
     out <- ez_ddm(0.7, 0.1, acc, n_trials = 1)
     expect_identical(out$drift, NA_real_)

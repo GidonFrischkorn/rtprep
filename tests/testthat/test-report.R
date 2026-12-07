@@ -3,11 +3,6 @@
 # The paragraph is prose, so most of what matters here is that the numbers in it
 # are the numbers in the fits table and that no branch produces a sentence with
 # an "NA" or a dangling range in it.
-#
-# Mutation-checked, by breaking the implementation and confirming the test goes
-# red: the roster completeness check, the missing-data decomposition, the
-# NA-free claim, the composite prose shapes, the staged counts, the agreement
-# between the two methods, the accuracy clause, and the author-year derivation.
 
 screened <- function(rule, data = .engine_data(), grouped = TRUE,
                      needs_response = FALSE, ...) {

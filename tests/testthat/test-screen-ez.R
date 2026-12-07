@@ -5,7 +5,7 @@
 # The main fixture is a gamma core with high accuracy plus a block of fast
 # chance-accuracy guesses. On it, the pass-1 fit lands between the guesses and
 # the core, and the refit ratchets upward into the core's edge — both
-# directions the spec pins behaviorally on this fixture, not as theorems.
+# directions pinned behaviourally on this fixture, not proved.
 
 ez_fixture <- function() {
   set.seed(42)

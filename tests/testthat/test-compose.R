@@ -1,6 +1,5 @@
 # Composition. The claim tests here are the algebra (idempotence, identity) and
-# the equivalence with trimr's published two-stage idiom; both were checked by
-# mutation, breaking the implementation and confirming they go red.
+# the equivalence with trimr's published two-stage idiom.
 
 roster <- function() {
   list(

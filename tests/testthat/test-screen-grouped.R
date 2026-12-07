@@ -1,7 +1,6 @@
 # The hierarchical screen and the cross-group engine path it uses.
 #
-# The two limit tests are the rule's characterising properties, promoted here
-# from scripts/04_conformance_checks.R.
+# The two limit tests are the rule's characterising properties.
 
 grouped_data <- function(seed = 21) {
   set.seed(seed)

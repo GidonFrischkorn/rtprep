@@ -12,7 +12,7 @@ contaminated <- function() {
 
 # --- .resolve_bounds --------------------------------------------------------
 
-test_that(".resolve_bounds() buffers data-driven bounds outward", {
+test_that("data-driven mixture bounds are buffered outward", {
   x <- c(1.0, 1.4, 1.6, 2.2)
   r <- .resolve_bounds(c("min", "max"), x)
 
@@ -27,25 +27,25 @@ test_that(".resolve_bounds() buffers data-driven bounds outward", {
   expect_false(r$excludes_slow)
 })
 
-test_that(".resolve_bounds() floors the lower bound above zero", {
+test_that("the lower mixture bound is floored above zero", {
   x <- c(0.05, 0.06, 3.0)
   expect_equal(.resolve_bounds(c("min", "max"), x)$bound[1], 0.001)
 })
 
-test_that(".resolve_bounds() passes user numbers through unbuffered", {
+test_that("user-given mixture bounds pass through unbuffered", {
   x <- c(0.2, 0.4, 0.6)
   expect_equal(.resolve_bounds(c(0.1, 2), x)$bound, c(0.1, 2))
   expect_equal(.resolve_bounds(c("0.1", "2"), x)$bound, c(0.1, 2))
 })
 
-test_that(".resolve_bounds() mixes a number with a keyword", {
+test_that("a mixture bound can mix a number with a keyword", {
   x <- c(0.2, 0.4, 0.6)
   r <- .resolve_bounds(c(0.1, "max"), x)
   expect_equal(r$bound[1], 0.1)
   expect_gt(r$bound[2], max(x))
 })
 
-test_that(".resolve_bounds() flags bounds that exclude observed trials", {
+test_that("mixture bounds that exclude observed trials are flagged", {
   # flagged rather than warned: bounds are resolved once per group, so warning
   # here would emit one per subject
   x <- c(0.2, 0.4, 0.6)
@@ -58,7 +58,7 @@ test_that(".resolve_bounds() flags bounds that exclude observed trials", {
   expect_true(narrow_hi$excludes_slow)
 })
 
-test_that(".resolve_bounds() falls back when the bounds come out inverted", {
+test_that("inverted mixture bounds fall back to the data-driven ones", {
   x <- c(0.2, 0.4, 0.6)
   expect_silent(r <- .resolve_bounds(c("max", "min"), x))
   expect_true(r$inverted)
@@ -91,7 +91,7 @@ test_that("rt_screen() reports bound problems once for the whole call", {
 
 # --- the EM loop ------------------------------------------------------------
 
-test_that(".fit_rt_mixture() returns the documented structure", {
+test_that("the mixture fit returns the documented structure", {
   x <- contaminated()
   fit <- .fit_rt_mixture(
     x, "exgaussian", .resolve_bounds(c("min", "max"), x)$bound,
@@ -116,7 +116,7 @@ test_that(".fit_rt_mixture() returns the documented structure", {
   expect_true(all(is.finite(fit$par)))
 })
 
-test_that(".fit_rt_mixture() finds almost no contamination in clean data", {
+test_that("the mixture fit finds almost no contamination in clean data", {
   withr::local_seed(11)
   x <- .rexgauss(500, 0.45, 0.05, 0.15)
   fit <- .fit_rt_mixture(
@@ -228,8 +228,8 @@ test_that("the ex-Gaussian collapses on a tight block of fast contaminants", {
   # by widening its Gaussian part and sending tau to zero, which reports no
   # contamination at all. bmm's EM does exactly the same thing from the same
   # starting values -- test-equivalence.R asserts they agree -- so the failure
-  # belongs to the model, not the implementation. It is a Study 1 result and a
-  # reason the roster carries three core distributions rather than one.
+  # belongs to the model, not the implementation, and is a reason the roster
+  # carries three core distributions rather than one.
   withr::local_seed(7)
   x <- exg_contaminated(400, 40)$rt
   bound <- .resolve_bounds(c("min", "max"), x)$bound

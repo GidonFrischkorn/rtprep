@@ -1,7 +1,6 @@
 # The accuracy-informed mixture: accuracy inside the likelihood rather than
-# checked after the fact. Experimental, and staged deliberately -- these tests
-# are what Study 1's evidence will be weighed against, so they assert the
-# claims the method makes rather than just that it runs.
+# checked after the fact. Experimental: these tests assert the claims the
+# method makes rather than just that it runs.
 
 fit_joint <- function(rt, y, chance = 0.5, distribution = "lognormal",
                       maxit = 500) {
@@ -90,7 +89,7 @@ test_that("the accuracy factors are attached to the right components", {
   expect_lt(mean(swapped$gamma_rt[correct]), mean(swapped$gamma_rt[!correct]))
 })
 
-test_that(".bernoulli_factor() is p^y (1 - p)^(1 - y)", {
+test_that("the Bernoulli accuracy factor is p^y (1 - p)^(1 - y)", {
   y <- c(1, 0, 1, 1, 0)
   for (p in c(0.25, 0.5, 0.9)) {
     expect_equal(.bernoulli_factor(y, p), p^y * (1 - p)^(1 - y))
@@ -131,7 +130,7 @@ test_that("the p_c M-step is the responsibility-weighted mean of accuracy", {
 })
 
 test_that("the RT-only path is untouched by the joint machinery", {
-  # milestone 2's bmm equivalence rests on this
+  # the equivalence with bmm's RT-only EM rests on this
   d <- guessing_data()
   bound <- .resolve_bounds(c("min", "max"), d$rt)$bound
   explicit_null <- .fit_rt_mixture(

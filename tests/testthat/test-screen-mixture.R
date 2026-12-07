@@ -29,7 +29,7 @@ test_that("the ex-Gaussian core misses a tight block of fast guesses", {
   # nothing on the archetypal fast-guess case. bmm's EM does the same thing from
   # the same starting values (see test-equivalence.R), so this is a property of
   # the model rather than of the implementation -- but it means the default is
-  # not the right choice for fast guesses, and Study 1 has to say so.
+  # not the right choice for fast guesses.
   d <- mixture_data()
   exg <- rt_screen(d$rt, rule = rule_mixture("exgaussian"))
   lno <- rt_screen(d$rt, rule = rule_mixture("lognormal"))
@@ -144,7 +144,7 @@ test_that("non-convergence warns once, not once per group", {
 })
 
 test_that("the accuracy-informed mixture runs, and is a different fit", {
-  # implemented in milestone 4; see test-accuracy-mixture.R for what it claims
+  # see test-accuracy-mixture.R for what it claims
   d <- mixture_data()
   y <- rep(c(1, 0), length.out = nrow(d))
 

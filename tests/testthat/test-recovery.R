@@ -1,7 +1,7 @@
 # Parameter recovery as a unit test, not as a simulation study: one replication
 # per cell, generous tolerances, and the question is only "does the EM find
 # roughly what generated the data" rather than "how well does it do so". The
-# real recovery study lives in scripts/.
+# real recovery study is a simulation, not a unit test.
 #
 # This is the test that would catch an M-step that is wrong but self-consistent
 # -- the failure mode the bmm equivalence test cannot see, because a shared
@@ -21,8 +21,8 @@ fit_known <- function(rt, distribution, bound = c("min", "max")) {
 # The fit carries a stable negative bias (contaminants that fall inside the
 # core are absorbed by it). 20 seeds at n = 2e4, bias +- sd of fitted - true:
 # ex-Gaussian -0.026 +- 0.002, lognormal -0.020 +- 0.002, inverse Gaussian
-# -0.030 +- 0.002. Each band holds that range with room and excludes the
-# +0.06 shift of the mixing-weight update that the earlier bounds let through.
+# -0.030 +- 0.002. Each band holds that range with room and excludes a +0.06
+# shift of the mixing-weight update.
 expect_weight_band <- function(fitted, true, lower, upper = 0.01) {
   expect_gt(fitted - true, lower)
   expect_lt(fitted - true, upper)

@@ -4,7 +4,7 @@
 
 # --- .as_upper --------------------------------------------------------------
 
-test_that(".as_upper() accepts the documented codings", {
+test_that("response codings the documentation lists are accepted", {
   expect_equal(.as_upper(c(1, 0, 1)), c(TRUE, FALSE, TRUE))
   expect_equal(.as_upper(c(TRUE, FALSE)), c(TRUE, FALSE))
   expect_equal(
@@ -21,12 +21,12 @@ test_that(".as_upper() accepts the documented codings", {
   )
 })
 
-test_that(".as_upper() keeps missing responses missing", {
+test_that("a missing response stays missing", {
   expect_equal(.as_upper(c(1, NA, 0)), c(TRUE, NA, FALSE))
   expect_equal(.as_upper(c("correct", NA)), c(TRUE, NA))
 })
 
-test_that(".as_upper() refuses codings it would silently misread", {
+test_that("response codings that could be misread are refused", {
   # 1 = error / 2 = correct is a common export, and as.logical() would read the
   # whole column as correct
   expect_error(.as_upper(c(1, 2, 2, 1)), "coded 0/1")
@@ -39,7 +39,7 @@ test_that(".as_upper() refuses codings it would silently misread", {
 
 # --- .check_rt --------------------------------------------------------------
 
-test_that(".check_rt() rejects what no rule could handle", {
+test_that("response times no rule could handle are rejected", {
   expect_error(.check_rt("a"), "must be a numeric vector")
   expect_error(.check_rt(matrix(c(0.3, 0.4), 1, 2)), "numeric vector")
   expect_error(.check_rt(numeric(0)), "has length 0")
@@ -60,13 +60,13 @@ test_that("an infinite RT is an error rather than a disabled rule", {
 
 # --- .group_key -------------------------------------------------------------
 
-test_that(".group_key() labels a single group when .by is NULL", {
+test_that("a missing .by gives a single group", {
   key <- .group_key(NULL, 3)
   expect_equal(key$id, c(1L, 1L, 1L))
   expect_equal(key$labels, "all")
 })
 
-test_that(".group_key() keeps cells apart when labels contain the separator", {
+test_that("group cells stay apart when labels contain the separator", {
   # pasting with "." would make both rows the key "a.b.c"
   key <- .group_key(list(c("a.b", "a"), c("c", "b.c")), 2)
   expect_length(unique(key$id), 2L)
@@ -74,26 +74,26 @@ test_that(".group_key() keeps cells apart when labels contain the separator", {
   expect_setequal(key$labels, c("a.b.c", "a.b.c"))
 })
 
-test_that(".group_key() orders numeric group keys numerically", {
+test_that("numeric group keys are ordered numerically", {
   key <- .group_key(c(2, 10, 1, 20), 4)
   expect_equal(key$labels, c("1", "2", "10", "20"))
   expect_equal(key$id, c(2L, 3L, 1L, 4L))
 })
 
-test_that(".group_key() respects existing factor levels", {
+test_that("group keys respect existing factor levels", {
   g <- factor(rep(c("low", "med", "high"), each = 2),
     levels = c("low", "med", "high")
   )
   expect_equal(.group_key(g, 6)$labels, c("low", "med", "high"))
 })
 
-test_that(".group_key() propagates missing components", {
+test_that("a missing component makes the whole group key missing", {
   key <- .group_key(list(c("a", NA, "a"), c("x", "x", "x")), 3)
   expect_true(is.na(key$id[2]))
   expect_false(any(is.na(key$id[-2])))
 })
 
-test_that(".group_key() rejects a malformed grouping", {
+test_that("a malformed grouping is rejected", {
   expect_error(.group_key(1:3, 10), "same length as")
   expect_error(.group_key(list(), 3), "at least one")
   expect_error(

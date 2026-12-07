@@ -229,8 +229,8 @@ test_that("rule_ewma() cuts where accuracy departs from chance", {
 test_that("rule_ewma() overshoots the elbow, and by less as lambda grows", {
   # the average needs several above-chance trials to clear the limit, so the
   # cutoff lands past the point where accuracy actually rose. This is inherent
-  # to the control chart, is documented in ?rule_ewma, and is the specificity
-  # cost Study 1 measures -- pin it down rather than let it drift.
+  # to the control chart, is documented in ?rule_ewma, and is a cost in
+  # specificity -- pin it down rather than let it drift.
   d <- ewma_fixture()
   flagged <- vapply(c(0.01, 0.05, 0.10, 0.20), function(lam) {
     sum(!rt_screen(
