@@ -7,21 +7,17 @@
 #   .rule_sentence() a sentence without its terminal stop, so the assembler can
 #                    append the grouping clause
 #
-# This does not reuse .describe_rule() (R/rules.R). That one writes for the
+# This does not reuse .describe_rule() (R/rules.R), which writes for the
 # console: it capitalises, ends in a stop, and renders a composite as an
-# indented numbered list with embedded newlines. None of that goes in a
-# paragraph, and its default, "No description available.", is acceptable at a
-# prompt and not in a manuscript.
+# indented list. None of that goes in a paragraph.
 #
-# Method names run past the object-length limit for the same reason every other
-# S3 method in the package does: the class name is the suffix.
+# Method names run past the object-length limit because the class name is the
+# suffix.
 # nolint start: object_length_linter.
 
 .rule_phrase <- function(x, depth = 1L) UseMethod(".rule_phrase")
 
 .rule_sentence <- function(x, depth = 1L) UseMethod(".rule_sentence")
-
-# --- sentences ---------------------------------------------------------------
 
 .rule_sentence.default <- function(x, depth = 1L) {
   paste0("Response times were screened with ", .rule_phrase(x, depth + 1L))
@@ -64,8 +60,6 @@
   # than from vapply()'s frame, where the internal generic has no methods
   vapply(x$rules, function(r) .rule_phrase(r, depth + 1L), character(1))
 }
-
-# --- phrases -----------------------------------------------------------------
 
 # An extension rule, or any class without a method. The label is the string in
 # the .rule column, so a reader can at least match the paragraph to the code.
@@ -194,8 +188,6 @@
   )
 }
 
-# --- composite phrases -------------------------------------------------------
-#
 # A composite nested inside another composite. Past two levels of nesting the
 # coordinate embedding stops being parseable English ("trials flagged by either
 # the combination of the combination of ..."), so the phrase falls back to the
@@ -233,8 +225,6 @@
 }
 
 # nolint end
-
-# --- rule introspection ------------------------------------------------------
 
 # Composite nesting only, so a flat rule is 0 whatever it is wrapped in:
 # then(a, b) is 1, all(then(a, b), c) is 2. The phrase methods above fall back

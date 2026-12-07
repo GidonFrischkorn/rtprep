@@ -3,8 +3,6 @@
 # Every method is called once per group, with rt already stripped of missing
 # values and guaranteed non-empty, and returns list(prob, reason, fit).
 
-# --- absolute cutoffs -------------------------------------------------------
-
 #' @exportS3Method
 apply_rule.rtprep_rule_cutoff <- function(rule, rt, response = NULL) {
   list(
@@ -13,8 +11,6 @@ apply_rule.rtprep_rule_cutoff <- function(rule, rt, response = NULL) {
     fit = data.frame(lower = rule$min, upper = rule$max)
   )
 }
-
-# --- location / spread criteria --------------------------------------------
 
 #' @exportS3Method
 apply_rule.rtprep_rule_sd <- function(rule, rt, response = NULL) {
@@ -46,8 +42,6 @@ apply_rule.rtprep_rule_sd <- function(rule, rt, response = NULL) {
   )
 }
 
-# --- perfect exclusion ------------------------------------------------------
-
 # rule$contaminant has already been cut down to this group by the engine, which
 # is what per_trial = "contaminant" on the rule object buys.
 #' @exportS3Method
@@ -61,8 +55,6 @@ apply_rule.rtprep_rule_oracle <- function(rule, rt, response = NULL) {
     fit = data.frame(n_contaminant = sum(is_contaminant))
   )
 }
-
-# --- Tukey's quartile fences ------------------------------------------------
 
 #' @exportS3Method
 apply_rule.rtprep_rule_iqr <- function(rule, rt, response = NULL) {
@@ -95,8 +87,6 @@ apply_rule.rtprep_rule_iqr <- function(rule, rt, response = NULL) {
     )
   )
 }
-
-# --- van Selst & Jolicoeur (1994) recursive criteria ------------------------
 
 # The criterion multipliers for sample sizes 4 to 100, one column per
 # procedure. Van Selst & Jolicoeur (1994) tabulate them (their Table 4) at
@@ -293,8 +283,6 @@ apply_rule.rtprep_rule_recursive <- function(rule, rt, response = NULL) {
   )
 }
 
-# --- adaptive leading-edge trim ---------------------------------------------
-
 #' @exportS3Method
 apply_rule.rtprep_rule_adaptive_trim <- function(rule, rt, response = NULL) {
   n <- length(rt)
@@ -341,8 +329,6 @@ apply_rule.rtprep_rule_adaptive_trim <- function(rule, rt, response = NULL) {
   )
 }
 
-# --- EWMA accuracy control chart -------------------------------------------
-
 #' @exportS3Method
 apply_rule.rtprep_rule_ewma <- function(rule, rt, response = NULL) {
   n <- length(rt)
@@ -386,8 +372,6 @@ apply_rule.rtprep_rule_ewma <- function(rule, rt, response = NULL) {
     )
   )
 }
-
-# --- pass-through -----------------------------------------------------------
 
 #' @exportS3Method
 apply_rule.rtprep_rule_none <- function(rule, rt, response = NULL) {

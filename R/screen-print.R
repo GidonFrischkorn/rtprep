@@ -1,8 +1,8 @@
 # Methods for the rt_screen() return.
 #
-# The object is a data.frame with one row per trial, so at the console it used
-# to print every trial and say nothing about the screen. These report the screen
-# first and then the rows, and keep the `fits` attribute honest when subset.
+# The object is a data.frame with one row per trial, which would print every
+# trial and say nothing about the screen. These report the screen first and then
+# the rows, and keep the `fits` attribute honest when subset.
 
 #' Methods for a screening result
 #'

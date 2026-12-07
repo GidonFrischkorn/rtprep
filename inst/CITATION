@@ -18,7 +18,6 @@ bibentry(
 )
 
 citFooter(
-  "A tutorial article describing the package and the simulation studies",
-  "behind it is in preparation; this entry will be replaced by the article",
-  "on acceptance."
+  "A tutorial article describing the package is in preparation; this entry",
+  "will be replaced by the article on acceptance."
 )

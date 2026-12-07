@@ -6,8 +6,7 @@
 # tests/testthat/test-distributions.R is the check.
 #
 # None of these validate, and NA in `x` is the caller's problem. They are called
-# from the EM inner loop with parameters the optimiser has already bounded, and
-# at the scale the simulation scripts need (10^4 subjects x 10^2 trials) a
+# from the EM inner loop with parameters the optimiser has already bounded, so a
 # per-call check would cost more than it catches.
 
 # Ex-Gaussian: the convolution of N(mu, sigma^2) with Exp(rate = 1 / tau).

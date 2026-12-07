@@ -52,6 +52,13 @@ or a fit that did not converge keeps every trial in the group and records why
 in \code{\link[=screen_fits]{screen_fits()}}. \link{extending} states the contract that follows from.
 }
 
+\section{Randomness}{
+
+No function in \code{rtprep} sets a random seed, so a result that involves a draw
+(\code{\link[=r_contaminated]{r_contaminated()}}, \code{policy = "probabilistic"}, \code{\link[=adjust_accuracy]{adjust_accuracy()}}) is
+reproduced by calling \code{set.seed()} before it.
+}
+
 \section{Terms}{
 
 See \link{rtprep-glossary} for \emph{contaminant}, \emph{drift}, \emph{bound}, \emph{ndt},

@@ -53,8 +53,7 @@ lapses on the same continuum.
 \item{par}{Generator parameters as a list. For \code{"ddm"}: \code{drift}, \code{bound},
 \code{ndt}, \code{zr} (defaults \verb{1.5, 1.2, 0.30, 0.5}). For \code{"rdm"}: \code{drift} as
 \code{c(correct, error)}, \code{bound}, \code{ndt} (defaults \verb{c(3, 1.5), 1.5, 0.30}).
-The defaults are illustrative, not calibrated; simulation designs should
-set parameters from an observable target instead.}
+The defaults are illustrative, not calibrated.}
 
 \item{st0}{Range of across-trial variability in non-decision time, in
 seconds. The per-trial non-decision time is uniform on \verb{ndt ± st0 / 2},
@@ -84,8 +83,8 @@ internally.}
 Smaller steps are slower and more faithful: a discretised first-passage
 sampler misses boundary crossings that happen inside a step, which
 shifts the response times slightly late. The default of one millisecond
-was validated against \code{rtdists::rdiffusion()} in the package's tests,
-where the two agree in accuracy and in the response time quantiles.}
+was checked against \code{rtdists::rdiffusion()} for one parameter set, where
+the two agree in accuracy and in the response time quantiles.}
 }
 \value{
 A \code{data.frame} with \code{n} rows:
@@ -105,17 +104,16 @@ the data. That is what a real data set cannot give you, and what scoring a
 screen requires: sensitivity and specificity need labels.
 }
 \section{Reproducibility}{
-There is no \code{set.seed()} anywhere in \code{rtprep}; reproducibility belongs to
-the caller.
+The function draws random numbers; see "Randomness" in \link{rtprep-package}.
 }
 
 \section{The three processes are clusters, not point definitions}{
 Each named process is one implementation of a psychological cluster, whether
 premature responding, late starts or disengagement, and the arguments
 (\code{anticipation_anchor}, \code{anticipation_depth}, \code{delay_min}/\code{delay_max},
-\code{lapse_prop}) sweep within the cluster. Which implementations a simulation
-uses, and how many per cluster, is a design decision for that simulation to
-record and defend, not a package default.
+\code{lapse_prop}) sweep within the cluster. Which implementations to use, and
+how many per cluster, is a design decision to record and defend, not a
+package default.
 }
 
 \examples{

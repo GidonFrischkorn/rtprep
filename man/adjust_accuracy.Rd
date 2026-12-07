@@ -35,8 +35,8 @@ assumption that contaminants respond correctly at \code{guess_rate}. A port of
 \strong{Stochastic by design.} How many trials were contaminants, and how many of
 those happened to be correct, are both binomial draws, so repeated calls
 differ. That is faithful to the uncertainty in a mixture estimate, which a
-point estimate would understate, and it matches \code{bmm}. There is no
-\code{set.seed()} anywhere in \code{rtprep}; reproducibility is the caller's.
+point estimate would understate, and it matches \code{bmm}. See "Randomness" in
+\link{rtprep-package}.
 
 Each row draws independently. For a single row the two draws are made in
 the same order as \code{bmm::adjust_ezdm_accuracy()}, so the two functions give

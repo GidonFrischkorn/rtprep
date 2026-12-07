@@ -12,8 +12,7 @@
 #'   [rt_screen()]. Note this is the *keep* flag, not a contaminant flag, which
 #'   is `rtprep`'s convention throughout, so a screen's output drops straight
 #'   in.
-#' @param rt Numeric vector of response times, in seconds: positive and finite
-#'   where observed, `NA` where missing, as for [rt_screen()].
+#' @inheritParams rt_screen
 #' @param response Response coding of the same length, in any form
 #'   [rt_screen()] accepts.
 #' @param threshold_type Whether `rt_threshold` is a quantile of the response
@@ -51,9 +50,9 @@
 #' neither a correct response nor an error.
 #'
 #' This is the diagnostic counterpart of `rule_mixture(use_accuracy = TRUE)`:
-#' one checks accuracy after flagging, the other uses it during. The package's
-#' own tests found that the latter collapses on overlapping contamination and
-#' actively hurts when contaminants keep their accuracy, which makes this
+#' one checks accuracy after flagging, the other uses it during. In the
+#' generated cases we tried, the latter collapses on overlapping contamination
+#' and actively hurts when contaminants keep their accuracy, which makes this
 #' currently the safer of the two instruments.
 #'
 #' When no trial with a response is both excluded and fast, the row comes back

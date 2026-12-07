@@ -7,7 +7,8 @@
 #' rule changes one word and nothing around it.
 #'
 #' @param rt Numeric vector of response times **in seconds**. `NA` is allowed;
-#'   non-positive values are an error.
+#'   non-positive and infinite values are an error, and values above 10 warn
+#'   that the times may be in milliseconds.
 #' @param rule A rule object; see [rules].
 #' @param response Optional response coding of the same length as `rt`, given as
 #'   numeric 0/1, logical, or a character or factor using labels such as
@@ -53,8 +54,8 @@
 #' component, are excluded from every rule's computation and returned with
 #' `.keep = FALSE`, `.prob = NA`, and `.reason = "missing"`.
 #'
-#' Under `policy = "probabilistic"` the decision is stochastic by design. There
-#' is no `set.seed()` anywhere in `rtprep`; reproducibility is the caller's.
+#' Under `policy = "probabilistic"` the decision is stochastic by design; see
+#' "Randomness" in [rtprep-package].
 #'
 #' # Inside a data-frame pipeline
 #'
@@ -169,11 +170,8 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
   groups <- key$labels
   fits <- vector("list", length(groups))
 
-  # Each group's rows are found in one pass rather than by rescanning the whole
-  # trial vector per group. The scan version was O(n x groups) -- quadratic in
-  # participants at fixed trials each -- which is minutes per call at the scale
-  # an online study reaches, and invisible at the 200 subjects the simulations
-  # screen.
+  # Split once rather than rescanning the whole trial vector per group, which
+  # is quadratic in participants at fixed trials each.
   obs <- which(observed)
   idx_by_group <- split(obs, factor(key$id[obs], levels = seq_along(groups)))
 
@@ -337,10 +335,9 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
   attr(scr, "fits")
 }
 
-# Report failed fits once for the whole call rather than once per group.
-# Warning inside the group loop -- which is what bmm does -- would emit one
-# warning per subject, and a SimDesign replication has thousands of them. The
-# per-group detail stays in attr(x, "fits").
+# Report failed fits once for the whole call rather than once per group, where
+# warning inside the group loop would emit one per subject. The per-group detail
+# stays in attr(x, "fits").
 # A composite prefixes each component's diagnostics with its position, so these
 # match by suffix: `converged` and `r1_converged` are the same column reported
 # by a rule that is on its own and by one inside a combination. Matching the
@@ -492,8 +489,6 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
   out
 }
 
-# --- the rule engine --------------------------------------------------------
-#
 # The apply_rule() generic and its contract live in R/extend.R, because both are
 # public: an outside package adds a family with one new_rule() call and one
 # method.

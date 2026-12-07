@@ -217,8 +217,6 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   if (is.null(stored) || anyNA(stored)) NULL else stored
 }
 
-# --- the paragraph -----------------------------------------------------------
-
 .report_core <- function(rule, keep, reason, fits, prob, groups,
                          policy, threshold, max_words, staged) {
   .check_count(max_words, "max_words")
@@ -612,8 +610,6 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   )
   if (n >= 1L && n <= length(words)) words[n] else paste0(n, "th")
 }
-
-# --- methods on the report ---------------------------------------------------
 
 #' Methods for a screening report
 #'

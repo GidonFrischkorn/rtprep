@@ -2,34 +2,22 @@
 #
 #   f(rt)  =  (1 - pi_c) f_RT(rt | theta)  +  pi_c U(rt | a, b)
 #
-# Ratcliff & Tuerlinckx (2002). The loop below is deliberately a copy of
-# bmm:::.fit_rt_mixture(). # cran-policy: allow triple-colon names the ported source; not a call
-# The copy goes down to the order of operations, so that the two
-# implementations agree fit for fit (tests/testthat/test-equivalence.R checks
-# it). Two things follow from that and are load-bearing:
-#
-#   * convergence is checked BEFORE the M-step, so the reported parameters are
-#     the ones that produced the converged log-likelihood rather than a further
-#     update of it;
-#   * the parameter fit is warm-started from the previous iteration.
-#
-# The M-steps are where rtprep departs: bmm optimises numerically for all three
-# distributions, while the closed forms below are the exact maximisers of the
-# same weighted likelihood. They agree to optimiser tolerance and are much
-# cheaper in the inner loop.
+# Ratcliff & Tuerlinckx (2002). The loop below copies bmm:::.fit_rt_mixture() # cran-policy: allow triple-colon names the ported source; not a call
+# down to the order of operations, so the two agree fit for fit: convergence is
+# checked before the M-step, and the parameter fit is warm-started from the
+# previous iteration. Only the M-steps differ: closed-form maximisers of the
+# same weighted likelihood (same maximiser, cheaper) where bmm optimises
+# numerically.
 
 # Resolve the uniform component's support.
 #
 # Port of bmm:::.resolve_contaminant_bounds(). # cran-policy: allow triple-colon names the ported source; not a call
-# The buffer is the part that matters: an unbuffered uniform over exactly the
-# observed range puts its edges on data points, which leaves the mixture barely
-# identifiable.
+# The buffer matters: a uniform over exactly the observed range puts its edges
+# on data points, which leaves the mixture barely identifiable.
 #
-# Returns the bounds together with flags for the two conditions worth telling
-# the user about, rather than warning here. Bound resolution happens once per
-# group, so warning inside would emit one per subject -- the same failure
-# .warn_unconverged() exists to avoid. rt_screen() reports them once for the
-# whole call.
+# Returns flags for the two conditions worth telling the user about instead of
+# warning here, which would emit one warning per group; rt_screen() reports
+# them once for the whole call.
 .resolve_bounds <- function(bound, x, buffer = 0.5) {
   data_min <- min(x)
   data_max <- max(x)
@@ -69,8 +57,8 @@
 #
 # Closed form for the lognormal and the inverse Gaussian; numeric for the
 # ex-Gaussian, where the pnorm() term means there is none -- conditioning on tau
-# leaves mu and sigma without closed forms either, so the reduction to a
-# one-dimensional problem the architecture hoped for does not exist.
+# leaves mu and sigma without closed forms either, so the problem does not
+# reduce to one dimension.
 #
 # The two branches fail differently on purpose. A closed form that comes out
 # non-finite or out of bounds means the weights were degenerate, so the update

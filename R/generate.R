@@ -1,6 +1,6 @@
-# Layer 5: generation with ground truth. Only r_contaminated() is exported;
-# the samplers, the observable-space matching solver, and the contaminant
-# machinery are internal (the simulation scripts reach them via rtprep:::).
+# Generation with ground truth. Only r_contaminated() is exported; the
+# samplers, the observable-space matching solver, and the contaminant machinery
+# are internal.
 #
 # Two generators produce data -- a diffusion decision model and a two-
 # accumulator Wald race -- and both are matched on the observables (mean RT,
@@ -9,8 +9,6 @@
 # sufficient statistics, so on clean data the two matched generators yield
 # identical EZ parameters by construction, and any downstream difference is
 # attributable to preprocessing interacting with distributional shape.
-
-# ---- samplers ---------------------------------------------------------------
 
 # First-principles diffusion sampler: Euler-Maruyama with a small step.
 # Distributional equivalence against rtdists is pinned in the test suite.
@@ -84,8 +82,6 @@
   )
 }
 
-# ---- deterministic observables ----------------------------------------------
-
 # The closed-form EZ observables of an unbiased diffusion (Wagenmakers et al.,
 # 2007, with s = 1): the exact inverse of ez_ddm(), which the test suite pins.
 .ez_forward <- function(drift, bound, ndt, s = 1) {
@@ -126,8 +122,6 @@
     sd_dt = sqrt(max(m2 - m1^2, 0))
   )
 }
-
-# ---- observable-space matching ----------------------------------------------
 
 # Return generator parameters that hit a target (mean_rt, var_rt, accuracy),
 # subject to the plausibility constraint that the non-decision time falls in
@@ -238,8 +232,6 @@
   )
 }
 
-# ---- the evidence-quality lapse parameterization ----------------------------
-
 # Degrade the quality of the evidence while holding the speed of processing
 # fixed; prop = 1 is the clean process, prop = 0 a complete lapse at chance
 # accuracy with finishing times still inside the core's range.
@@ -263,8 +255,6 @@
   }
   par
 }
-
-# ---- generator parameter validation ----------------------------------------
 
 .check_generator_par <- function(par, generator) {
   .stopif(
@@ -303,8 +293,6 @@
   par
 }
 
-# ---- r_contaminated() -------------------------------------------------------
-
 #' Generate response time data with contaminants of known type
 #'
 #' @description
@@ -341,8 +329,7 @@
 #' @param par Generator parameters as a list. For `"ddm"`: `drift`, `bound`,
 #'   `ndt`, `zr` (defaults `1.5, 1.2, 0.30, 0.5`). For `"rdm"`: `drift` as
 #'   `c(correct, error)`, `bound`, `ndt` (defaults `c(3, 1.5), 1.5, 0.30`).
-#'   The defaults are illustrative, not calibrated; simulation designs should
-#'   set parameters from an observable target instead.
+#'   The defaults are illustrative, not calibrated.
 #' @param st0 Range of across-trial variability in non-decision time, in
 #'   seconds. The per-trial non-decision time is uniform on `ndt ± st0 / 2`,
 #'   the centred parameterization, so the mean response time is invariant and
@@ -365,8 +352,8 @@
 #'   Smaller steps are slower and more faithful: a discretised first-passage
 #'   sampler misses boundary crossings that happen inside a step, which
 #'   shifts the response times slightly late. The default of one millisecond
-#'   was validated against `rtdists::rdiffusion()` in the package's tests,
-#'   where the two agree in accuracy and in the response time quantiles.
+#'   was checked against `rtdists::rdiffusion()` for one parameter set, where
+#'   the two agree in accuracy and in the response time quantiles.
 #'
 #' @return A `data.frame` with `n` rows:
 #'
@@ -379,17 +366,16 @@
 #' @details
 #' # Reproducibility
 #'
-#' There is no `set.seed()` anywhere in `rtprep`; reproducibility belongs to
-#' the caller.
+#' The function draws random numbers; see "Randomness" in [rtprep-package].
 #'
 #' # The three processes are clusters, not point definitions
 #'
 #' Each named process is one implementation of a psychological cluster, whether
 #' premature responding, late starts or disengagement, and the arguments
 #' (`anticipation_anchor`, `anticipation_depth`, `delay_min`/`delay_max`,
-#' `lapse_prop`) sweep within the cluster. Which implementations a simulation
-#' uses, and how many per cluster, is a design decision for that simulation to
-#' record and defend, not a package default.
+#' `lapse_prop`) sweep within the cluster. Which implementations to use, and
+#' how many per cluster, is a design decision to record and defend, not a
+#' package default.
 #'
 #' @references
 #' Ratcliff, R. (1993). Methods for dealing with reaction time outliers.

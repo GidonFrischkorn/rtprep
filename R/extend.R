@@ -236,8 +236,8 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
     )
   )
   # needs_response is settled below, on either route, but it is named here so
-  # that the attributes keep the order every rule has always had: replacing one
-  # leaves it in place, while adding it later would append it after the rest.
+  # that the attributes keep a fixed order: replacing one leaves it in place,
+  # while adding it later would append it after the rest.
   out <- structure(
     c(pars, list(label = label)),
     class = c(paste0("rtprep_rule_", subclass), "rtprep_rule"),
@@ -283,8 +283,6 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
 
 # Retained so the package's own constructors read as they always did.
 .new_rule <- function(subclass, label, ...) new_rule(subclass, label, ...)
-
-# --- the function route, checked at construction ----------------------------
 
 # Formals of any function, primitives included, where formals() is NULL.
 .fun_formals <- function(fun) {
@@ -443,8 +441,6 @@ apply_rule_grouped.default <- function(rule, rt, response = NULL,
     call. = FALSE
   )
 }
-
-# --- the contract, enforced -------------------------------------------------
 
 # Names where a result came from, so a rule built from a function is not
 # blamed on a method it does not have. Two callers: the result and the fit
