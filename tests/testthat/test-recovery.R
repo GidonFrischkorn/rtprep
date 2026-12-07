@@ -14,10 +14,24 @@ fit_known <- function(rt, distribution, bound = c("min", "max")) {
   )
 }
 
+# The mixing weight is asserted as a signed band on (fitted - true), not with
+# expect_equal(tolerance =): waldo applies `tolerance` as a relative difference
+# only when the expected value exceeds the tolerance, so a tolerance of 0.4 on a
+# true weight of 0.10 was an absolute bound of 0.4 and accepted any fit.
+# The fit carries a stable negative bias (contaminants that fall inside the
+# core are absorbed by it). 20 seeds at n = 2e4, bias +- sd of fitted - true:
+# ex-Gaussian -0.026 +- 0.002, lognormal -0.020 +- 0.002, inverse Gaussian
+# -0.030 +- 0.002. Each band holds that range with room and excludes the
+# +0.06 shift of the mixing-weight update that the earlier bounds let through.
+expect_weight_band <- function(fitted, true, lower, upper = 0.01) {
+  expect_gt(fitted - true, lower)
+  expect_lt(fitted - true, upper)
+}
+
 test_that("the EM recovers ex-Gaussian parameters and the mixing weight", {
   skip_on_cran() # tolerance-based recovery; CI and local runs cover it
   set.seed(101)
-  n <- 4000
+  n <- 20000
   pi_c <- 0.10
   par <- c(mu = 0.45, sigma = 0.05, tau = 0.15)
 
@@ -30,7 +44,7 @@ test_that("the EM recovers ex-Gaussian parameters and the mixing weight", {
 
   fit <- fit_known(rt, "exgaussian")
   expect_true(fit$converged)
-  expect_equal(fit$contaminant_prop, pi_c, tolerance = 0.4)
+  expect_weight_band(fit$contaminant_prop, pi_c, -0.035)
   expect_equal(as.numeric(fit$par["mu"]), 0.45, tolerance = 0.15)
   expect_equal(as.numeric(fit$par["tau"]), 0.15, tolerance = 0.4)
 })
@@ -38,7 +52,7 @@ test_that("the EM recovers ex-Gaussian parameters and the mixing weight", {
 test_that("the EM recovers lognormal parameters and the mixing weight", {
   skip_on_cran() # tolerance-based recovery; CI and local runs cover it
   set.seed(102)
-  n <- 4000
+  n <- 20000
   pi_c <- 0.15
   par <- c(mu = -0.9, sigma = 0.3)
 
@@ -51,7 +65,7 @@ test_that("the EM recovers lognormal parameters and the mixing weight", {
 
   fit <- fit_known(rt, "lognormal")
   expect_true(fit$converged)
-  expect_equal(fit$contaminant_prop, pi_c, tolerance = 0.4)
+  expect_weight_band(fit$contaminant_prop, pi_c, -0.03)
   expect_equal(as.numeric(fit$par["mu"]), -0.9, tolerance = 0.1)
   expect_equal(as.numeric(fit$par["sigma"]), 0.3, tolerance = 0.2)
 })
@@ -59,7 +73,7 @@ test_that("the EM recovers lognormal parameters and the mixing weight", {
 test_that("the EM recovers inverse Gaussian parameters and the mixing weight", {
   skip_on_cran() # tolerance-based recovery; CI and local runs cover it
   set.seed(103)
-  n <- 4000
+  n <- 20000
   pi_c <- 0.12
   par <- c(mu = 0.5, lambda = 3)
 
@@ -72,12 +86,12 @@ test_that("the EM recovers inverse Gaussian parameters and the mixing weight", {
 
   fit <- fit_known(rt, "invgaussian")
   expect_true(fit$converged)
-  expect_equal(fit$contaminant_prop, pi_c, tolerance = 0.5)
+  expect_weight_band(fit$contaminant_prop, pi_c, -0.04)
   expect_equal(as.numeric(fit$par["mu"]), 0.5, tolerance = 0.2)
   expect_equal(as.numeric(fit$par["lambda"]), 3, tolerance = 0.5)
 })
 
-test_that("the recovered mixing weight tracks the true one", {
+test_that("the recovered mixing weight is ordered like the true one, within 0.1", {
   skip_on_cran() # tolerance-based recovery; CI and local runs cover it
   # a single point estimate can be lucky; the ordering across rates cannot
   set.seed(104)
