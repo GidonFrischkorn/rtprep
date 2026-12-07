@@ -429,15 +429,15 @@ test_that("a reason the package does not word appears as the rule wrote it", {
 })
 
 test_that("format() wraps the paragraph, never narrower than 40 characters", {
-  rep <- report_screening(screened(rule_mad(2.5)), groups = "participant")
+  rpt <- report_screening(screened(rule_mad(2.5)), groups = "participant")
 
-  wrapped <- format(rep, width = 60)
+  wrapped <- format(rpt, width = 60)
   expect_gt(length(wrapped), 1L)
   expect_lte(max(nchar(wrapped)), 60L)
-  expect_identical(paste(wrapped, collapse = " "), rep$text)
+  expect_identical(paste(wrapped, collapse = " "), rpt$text)
 
-  narrow <- format(rep, width = 5)
+  narrow <- format(rpt, width = 5)
   expect_lte(max(nchar(narrow)), 40L)
-  expect_identical(format(rep, width = 5), format(rep, width = 40))
-  expect_identical(paste(narrow, collapse = " "), as.character(rep))
+  expect_identical(format(rpt, width = 5), format(rpt, width = 40))
+  expect_identical(paste(narrow, collapse = " "), as.character(rpt))
 })
