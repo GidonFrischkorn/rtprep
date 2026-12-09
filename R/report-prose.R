@@ -56,7 +56,15 @@
       if (length(parts) == 2L) "both" else "all", " of them flagged it"
     ),
     then = paste0(
-      "Response times were screened in ", .number_word(length(parts)),
+      "Response times were screened in ",
+      if (length(parts) <= 12L) {
+        c(
+          "one", "two", "three", "four", "five", "six",
+          "seven", "eight", "nine", "ten", "eleven", "twelve"
+        )[length(parts)]
+      } else {
+        length(parts)
+      },
       " stages: ", parts[1L], ", then ",
       paste(parts[-1L], collapse = ", then "),
       ", each stage estimated on the trials the previous stages left"
@@ -76,12 +84,4 @@
     return(0L)
   }
   1L + max(vapply(rule$rules, .rule_depth, integer(1)))
-}
-
-.number_word <- function(n) {
-  words <- c(
-    "one", "two", "three", "four", "five", "six",
-    "seven", "eight", "nine", "ten", "eleven", "twelve"
-  )
-  if (n >= 1L && n <= length(words)) words[n] else as.character(n)
 }
