@@ -368,8 +368,8 @@ test_that("each cell anchors its anticipations on its own clean trials", {
   cells <- split(sim, list(sim$id, sim$condition))
   inside <- vapply(cells, function(cell) {
     anchor <- min(cell$rt[!cell$contaminant])
-    all(cell$rt[cell$contaminant] >= 0.7 * anchor &
-      cell$rt[cell$contaminant] <= 1.3 * anchor)
+    rt_contam <- cell$rt[cell$contaminant]
+    all(rt_contam >= 0.7 * anchor & rt_contam <= 1.3 * anchor)
   }, logical(1))
   # the band is uniform on anchor * (1 +/- 0.3) around the cell's own minimum
   # clean response time; an anchor taken over a participant's conditions would
