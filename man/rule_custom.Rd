@@ -30,9 +30,34 @@ screening function receives" in \link{extending}; what it may return, under
 
 \item{...}{Named parameters stored on the rule and passed to \code{fun} by name.}
 
-\item{description, phrase, references, estimates, reason, needs_response, per_trial, grouped}{As in \code{\link[=new_rule]{new_rule()}}. \code{phrase}, \code{references} and \code{estimates} say how the rule
-reads in \code{\link[=report_screening]{report_screening()}} and what it cites; see "Describing a rule for
-the report" in \link{extending}.}
+\item{description}{A sentence saying what the rule does, shown by \code{print()}.}
+
+\item{phrase}{How the rule reads in a Methods paragraph, after "Response
+times were screened with": a noun phrase with no capital, no full stop and
+no tense, carrying the settings that change the answer ("a lower cutoff at
+0.35 seconds"). \code{\link[=report_screening]{report_screening()}} uses it as given, also inside
+\code{\link[=rule_all]{rule_all()}}, \code{\link[=rule_any]{rule_any()}} and \code{\link[=rule_then]{rule_then()}}. Without one, the report names
+the rule by its \code{label} and says so in \code{notes}. See "Describing a rule for
+the report".}
+
+\item{references}{What the criterion cites: a \code{bibentry} (one or several
+entries; one without a key gets one from the first author's family name
+and the year), or a character vector of keys of references \code{rtprep} holds,
+listed in "Describing a rule for the report". \code{NULL} means nothing to cite.}
+
+\item{estimates}{Whether the rule computes its criterion from the trials it
+is given, within each group. \code{FALSE} for a criterion fixed in advance, such
+as an absolute cutoff; the report then leaves out the sentence that says
+where the criterion was computed.}
+
+\item{reason}{A string naming what a dropped trial was dropped for, used for
+the \code{.reason} column when \code{fun} returns a bare vector. \code{rtprep}'s own rules
+use \code{"too_fast"}, \code{"too_slow"} and \code{"contaminant"}; the report words those
+three ("fast trials", "slow trials", "trials flagged as contaminants") and
+writes any other reason as given, so a plural noun reads best
+(\code{"anticipations"}).}
+
+\item{needs_response, per_trial, grouped}{See "Declaring what a rule needs".}
 
 \item{subclass}{The rule family, for the rare case of wanting a class to hang
 a method on later. The default is shared by every \code{rule_custom()} rule,

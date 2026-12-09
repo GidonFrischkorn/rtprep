@@ -150,6 +150,7 @@
       attr(entries[[i]], "key") <- tolower(gsub(
         "[^A-Za-z0-9]", "", paste0(family, references[[i]]$year)
       ))
+      attr(entries[[i]], "generated") <- TRUE
     }
   }
   class(entries) <- "bibentry"
@@ -174,7 +175,27 @@
     lapply(rule$rules, .rule_entries)
   }
   found <- c(do.call(c, parts), list())
-  found[!duplicated(names(found))]
+  out <- list()
+  for (i in seq_along(found)) {
+    key <- names(found)[i]
+    entry <- found[[i]]
+    if (key %in% names(out)) {
+      # the same entry again is cited once; a different one that only shares a
+      # generated key (same first author and year) is kept under a letter, while
+      # an explicit key keeps its first entry
+      same <- identical(format(out[[key]]), format(entry))
+      if (same || !isTRUE(attr(unclass(entry)[[1L]], "generated"))) {
+        next
+      }
+      taken <- sub(paste0("^", key), "", names(out))
+      key <- paste0(key, setdiff(letters, taken)[1L])
+      entry <- unclass(entry)
+      attr(entry[[1L]], "key") <- key
+      class(entry) <- "bibentry"
+    }
+    out[[key]] <- entry
+  }
+  out
 }
 
 # Author-year for running prose, derived from the entry so that the citation and

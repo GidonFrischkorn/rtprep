@@ -188,7 +188,10 @@
 #'   where the criterion was computed.
 #' @param reason A string naming what a dropped trial was dropped for, used for
 #'   the `.reason` column when `fun` returns a bare vector. `rtprep`'s own rules
-#'   use `"too_fast"`, `"too_slow"` and `"contaminant"`.
+#'   use `"too_fast"`, `"too_slow"` and `"contaminant"`; the report words those
+#'   three ("fast trials", "slow trials", "trials flagged as contaminants") and
+#'   writes any other reason as given, so a plural noun reads best
+#'   (`"anticipations"`).
 #' @param needs_response,per_trial,grouped See "Declaring what a rule needs".
 #' @param rule A rule object, as built by `new_rule()`.
 #' @param rt Numeric vector of response times for one group, in seconds, with
@@ -358,9 +361,6 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
   )
   out
 }
-
-# Retained so the package's own constructors read as they always did.
-.new_rule <- function(subclass, label, ...) new_rule(subclass, label, ...)
 
 # Formals of any function, primitives included, where formals() is NULL.
 .fun_formals <- function(fun) {

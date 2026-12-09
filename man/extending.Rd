@@ -64,7 +64,10 @@ where the criterion was computed.}
 
 \item{reason}{A string naming what a dropped trial was dropped for, used for
 the \code{.reason} column when \code{fun} returns a bare vector. \code{rtprep}'s own rules
-use \code{"too_fast"}, \code{"too_slow"} and \code{"contaminant"}.}
+use \code{"too_fast"}, \code{"too_slow"} and \code{"contaminant"}; the report words those
+three ("fast trials", "slow trials", "trials flagged as contaminants") and
+writes any other reason as given, so a plural noun reads best
+(\code{"anticipations"}).}
 
 \item{needs_response, per_trial, grouped}{See "Declaring what a rule needs".}
 
@@ -216,11 +219,11 @@ frames, one per group.
 arguments that are set when the rule is built, so a rule from outside the
 package is reported in its own words, not by its label.
 
-\code{phrase} completes the sentence "Response times were screened with ...". Write
-a noun phrase, with the settings that change the answer in it, and no tense:
-the same string is embedded in the sentence for a combination of rules, where
-it is joined to the phrases of the other rules. A phrase is used as given;
-nothing checks its capitals or its full stop.
+\code{phrase} completes the sentence "Response times were screened with ...".
+Write a noun phrase, with the settings that change the answer in it, and no
+tense: the same string is embedded in the sentence for a combination of
+rules, where it is joined to the phrases of the other rules. A phrase is used
+as given; nothing checks its capitals or its full stop.
 
 \code{references} is a \code{bibentry}, or keys of the references \code{rtprep} holds:
 \code{ratcliff1993}, \code{ratcliff2002}, \code{ratcliffkang2021}, \code{cousineau2010},

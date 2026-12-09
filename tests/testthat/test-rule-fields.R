@@ -117,6 +117,43 @@ test_that("a bibentry without a key gets one from author and year", {
   expect_match(rep$text, "Author (n.d.)", fixed = TRUE)
 })
 
+test_that("different entries with the same author and year keep both", {
+  entry <- function(title) {
+    utils::bibentry(
+      "Misc", author = utils::person("A.", "Author"), year = "2026",
+      title = title
+    )
+  }
+  rule <- rule_all(
+    fast_rule(phrase = "a cutoff", references = entry("One")),
+    rule_custom(
+      "slow", function(rt) rt <= 3, phrase = "an upper cutoff",
+      references = entry("Two")
+    ),
+    rule_custom(
+      "again", function(rt) rt > 0, phrase = "a floor",
+      references = entry("One")
+    )
+  )
+  rep <- report_screening(scr(rule))
+  expect_identical(rep$references, c("author2026", "author2026a"))
+  bibtex <- as.character(utils::toBibtex(rep))
+  expect_match(bibtex, "title = {One}", fixed = TRUE, all = FALSE)
+  expect_match(bibtex, "title = {Two}", fixed = TRUE, all = FALSE)
+})
+
+test_that("an explicit key keeps its first entry", {
+  other <- utils::bibentry(
+    "Misc", key = "miller1991", author = utils::person("A.", "Author"),
+    year = "2026", title = "Not Miller"
+  )
+  rep <- report_screening(scr(rule_all(
+    rule_sd(2.5), fast_rule(phrase = "a cutoff", references = other)
+  )))
+  expect_identical(sum(rep$references == "miller1991"), 1L)
+  expect_match(rep$text, "Miller (1991)", fixed = TRUE)
+})
+
 test_that("an empty references argument means nothing to cite", {
   for (empty in list(character(), utils::bibentry())) {
     rep <- report_screening(scr(
@@ -232,8 +269,16 @@ test_that("every exported rule constructor describes and cites itself", {
   # the two rules kept out of the exports are described the same way
   rules$adaptive_trim <- rule_adaptive_trim()
   rules$ez_support <- rule_ez_support()
+  cites <- list(
+    rule_cutoff = c("ratcliff1993", "ulrich1994"),
+    rule_sd = "miller1991", rule_mad = c("leys2013", "miller1991"),
+    rule_iqr = "tukey1977", rule_recursive = c("vanselst1994", "cousineau2010"),
+    rule_ewma = c("vandekerckhove2007", "ratcliffkang2021"),
+    rule_mixture = "ratcliff2002"
+  )
   for (nm in names(rules)) {
     rule <- rules[[nm]]
+    expect_identical(attr(rule, "references"), cites[[nm]], info = nm)
     shown <- utils::capture.output(print(rule))
     expect_gt(length(shown), 1L)
     expect_no_match(shown, "No description available", info = nm)
@@ -244,6 +289,36 @@ test_that("every exported rule constructor describes and cites itself", {
     expect_no_error(utils::toBibtex(rep))
     expect_length(rep$bibliography, length(rep$references))
   }
+})
+
+test_that("the settings that change a rule's answer are in its wording", {
+  said <- function(rule, response = NULL) {
+    report_screening(scr(rule, response))$text
+  }
+  expect_match(
+    said(rule_mixture("exgaussian")),
+    "and an ex-Gaussian response time distribution, fitted by expectation",
+    fixed = TRUE
+  )
+  expect_match(
+    said(rule_mixture("invgaussian")),
+    "and an inverse Gaussian response time distribution",
+    fixed = TRUE
+  )
+  expect_match(
+    said(rule_mixture("lognormal")), "and a lognormal response time",
+    fixed = TRUE
+  )
+  expect_match(
+    said(rule_ez_support(0.8), rt_example$response),
+    "exclusion of trials below 0.8 times the closed-form EZ non-decision time",
+    fixed = TRUE
+  )
+  expect_match(
+    said(rule_ez_support(1, refit = FALSE), rt_example$response),
+    "below the closed-form EZ non-decision time (experimental)",
+    fixed = TRUE
+  )
 })
 
 # --- rules built by 0.1.0 ---------------------------------------------------
@@ -280,6 +355,8 @@ test_that("screens saved by 0.1.0 report as they did", {
 })
 
 test_that("a rule built by 0.1.0 screens the way it did", {
+  # the roster includes mixtures, which are fitted: their decisions are
+  # compared here, but a fit is not run under CRAN's time limit
   skip_on_cran()
   o <- old()
   by <- list(participant = rt_example$id)
@@ -338,4 +415,7 @@ test_that("the DOIs on the rule help pages are those of the references", {
   stored <- tolower(unlist(lapply(seq_along(bib), function(i) bib[[i]]$doi)))
   expect_gt(length(stored), 5L)
   expect_setequal(found, stored)
+  # and no stored entry is left out of what the rules cite
+  in_data <- tolower(unlist(lapply(.ref_data, function(d) d$doi)))
+  expect_setequal(found, in_data)
 })
