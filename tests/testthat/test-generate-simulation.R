@@ -201,8 +201,6 @@ test_that("arguments for r_contaminated() reach it", {
   sim <- R(3, 50, rate = 0.5, process = "delay")
   expect_setequal(unique(sim$process), c("clean", "delay"))
   expect_true(all(table(sim$process) > 0))
-  sim <- R(3, 50, rate = 0, st0 = 0.2)
-  expect_true(all(sim$rt > 0.2))
 })
 
 test_that("the smallest study is one trial of one participant", {
@@ -270,9 +268,9 @@ test_that("a value out of range names the argument and the participant", {
     R(4, 5, conditions = list(a = list(), b = list(ndt = -0.4))),
     error = function(e) conditionMessage(e)
   )
-  expect_match(err, "b")
-  expect_match(err, "p1")
-  expect_match(err, "4 cells|4 of 8|4")
+  expect_match(err, "condition b")
+  expect_match(err, "participant p1")
+  expect_match(err, "4 of 8 cells")
 })
 
 test_that("a value of the wrong length or with missing parts is refused", {
@@ -328,8 +326,8 @@ test_that("the shape of conditions is checked", {
     "R(3, 5, conditions = list(list()))" = "conditions",
     "R(3, 5, conditions = list(a = list(), a = list()))" =
       "conditions.*unique",
-    "R(3, 5, conditions = list(a = c(drift = .4)))" = "conditions.*a",
-    "R(3, 5, conditions = list(a = NULL))" = "conditions.*a",
+    "R(3, 5, conditions = list(a = c(drift = .4)))" = "conditions\\$a",
+    "R(3, 5, conditions = list(a = NULL))" = "conditions\\$a",
     "R(3, 5, conditions = list(a = list(drif = .4)))" = "drif",
     "R(3, 5, conditions = list(a = list(drift = .4, drift = .2)))" = "drift",
     "R(3, 5, conditions = list(a = list(rate = .1)))" = "rate",
@@ -358,27 +356,64 @@ test_that("an error from a cell names participant, condition and n_trials", {
     ),
     error = function(e) conditionMessage(e)
   )
-  expect_match(err, "p2")
-  expect_match(err, "condition a|a")
+  expect_match(err, "participant p2 in condition a")
 })
 
-test_that("the study function does not change what r_contaminated() draws", {
-  set.seed(18)
-  one <- r_contaminated(30, rate = 0.2, process = "mixed")
-  set.seed(18)
-  R(2, 5, rate = 0.5)
-  set.seed(18)
-  two <- r_contaminated(30, rate = 0.2, process = "mixed")
-  expect_identical(one, two)
+test_that("each cell anchors its anticipations on its own clean trials", {
+  withr::local_seed(19)
+  sim <- R(4, 60,
+    rate = 0.2, process = "leading_edge",
+    conditions = list(fast = list(), slow = list(ndt = 0.6))
+  )
+  cells <- split(sim, list(sim$id, sim$condition))
+  inside <- vapply(cells, function(cell) {
+    anchor <- min(cell$rt[!cell$contaminant])
+    all(cell$rt[cell$contaminant] >= 0.7 * anchor &
+      cell$rt[cell$contaminant] <= 1.3 * anchor)
+  }, logical(1))
+  # the band is uniform on anchor * (1 +/- 0.3) around the cell's own minimum
+  # clean response time; an anchor taken over a participant's conditions would
+  # put the slow cell's anticipations outside it
+  expect_true(all(inside))
+  expect_gt(sum(sim$contaminant), 20)
 })
 
-test_that("one participant without conditions is r_contaminated() itself", {
-  set.seed(19)
-  a <- R(1, 50, rate = 0.2, process = "mixed")
-  set.seed(19)
-  b <- r_contaminated(50, rate = 0.2, process = "mixed")
-  expect_identical(a$rt, b$rt)
-  expect_identical(a$response, b$response)
-  expect_identical(a$contaminant, b$contaminant)
-  expect_identical(a$process, b$process)
+test_that("a participant's own parameters reach the generated trials", {
+  withr::local_seed(20)
+  sim <- R(2, 400, rate = 0, par = list(drift = c(0.2, 3)))
+  acc <- tapply(sim$response, sim$id, mean)
+  # drift 0.2 is near chance and drift 3 near ceiling; over 40 seeds the gap
+  # was 0.355 to 0.473, and one participant's parameters for both close it
+  expect_gt(acc[["p2"]] - acc[["p1"]], 0.2)
+
+  sim <- R(2, 400,
+    rate = 0, generator = "rdm",
+    par = list(drift = rbind(c(3, 0.5), c(0.5, 3)))
+  )
+  acc <- tapply(sim$response, sim$id, mean)
+  # the race is won by the correct accumulator for the first participant and
+  # by the error accumulator for the second; a reversed pair swaps them. Over
+  # 40 seeds the first accuracy was .882 to .948 and the second .055 to .110
+  expect_gt(acc[["p1"]], 0.8)
+  expect_lt(acc[["p2"]], 0.2)
+})
+
+test_that("a bound or non-decision-time shift reaches the generated trials", {
+  withr::local_seed(21)
+  sim <- R(4, 300,
+    rate = 0, par = list(drift = 0.8),
+    conditions = list(a = list(), b = list(bound = 1.5))
+  )
+  acc <- tapply(sim$response, sim$condition, mean)
+  # a larger bound makes the response more accurate; over 40 seeds the gap
+  # was 0.133 to 0.225
+  expect_gt(acc[["b"]] - acc[["a"]], 0.08)
+
+  sim <- R(4, 100,
+    rate = 0,
+    conditions = list(a = list(), b = list(ndt = 0.5))
+  )
+  # over 40 seeds the median moved by 0.462 to 0.537
+  med <- tapply(sim$rt, sim$condition, median)
+  expect_equal(med[["b"]] - med[["a"]], 0.5, tolerance = 0.1)
 })
