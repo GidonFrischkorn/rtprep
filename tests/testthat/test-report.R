@@ -15,9 +15,9 @@ screened <- function(rule, data = .engine_data(), grouped = TRUE,
 }
 
 test_that("every rule in the roster gets a real phrase and resolvable refs", {
-  # The point of the completeness check: a rule with no method would fall back
-  # to its label, which is legible but is not a description, and the paragraph
-  # would say nothing about what the rule does.
+  # The point of the completeness check: a rule built without a phrase would
+  # fall back to its label, which is legible but is not a description, and the
+  # paragraph would say nothing about what the rule does.
   for (nm in names(.engine_roster())) {
     spec <- .engine_roster()[[nm]]
     rep <- report_screening(screened(

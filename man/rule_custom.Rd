@@ -9,6 +9,9 @@ rule_custom(
   fun,
   ...,
   description = NULL,
+  phrase = NULL,
+  references = NULL,
+  estimates = TRUE,
   reason = "contaminant",
   needs_response = NULL,
   per_trial = character(),
@@ -27,8 +30,34 @@ screening function receives" in \link{extending}; what it may return, under
 
 \item{...}{Named parameters stored on the rule and passed to \code{fun} by name.}
 
-\item{description, reason, needs_response, per_trial, grouped}{As in
-\code{\link[=new_rule]{new_rule()}}.}
+\item{description}{A sentence saying what the rule does, shown by \code{print()}.}
+
+\item{phrase}{How the rule reads in a Methods paragraph, after "Response
+times were screened with": a noun phrase with no capital, no full stop and
+no tense, carrying the settings that change the answer ("a lower cutoff at
+0.35 seconds"). \code{\link[=report_screening]{report_screening()}} uses it as given, also inside
+\code{\link[=rule_all]{rule_all()}}, \code{\link[=rule_any]{rule_any()}} and \code{\link[=rule_then]{rule_then()}}. Without one, the report names
+the rule by its \code{label} and says so in \code{notes}. See "Describing a rule for
+the report".}
+
+\item{references}{What the criterion cites: a \code{bibentry} (one or several
+entries; one without a key gets one from the first author's family name
+and the year), or a character vector of keys of references \code{rtprep} holds,
+listed in "Describing a rule for the report". \code{NULL} means nothing to cite.}
+
+\item{estimates}{Whether the rule computes its criterion from the trials it
+is given, within each group. \code{FALSE} for a criterion fixed in advance, such
+as an absolute cutoff; the report then leaves out the sentence that says
+where the criterion was computed.}
+
+\item{reason}{A string naming what a dropped trial was dropped for, used for
+the \code{.reason} column when \code{fun} returns a bare vector. \code{rtprep}'s own rules
+use \code{"too_fast"}, \code{"too_slow"} and \code{"contaminant"}; the report words those
+three ("fast trials", "slow trials", "trials flagged as contaminants") and
+writes any other reason as given, so a plural noun reads best
+(\code{"anticipations"}).}
+
+\item{needs_response, per_trial, grouped}{See "Declaring what a rule needs".}
 
 \item{subclass}{The rule family, for the rare case of wanting a class to hang
 a method on later. The default is shared by every \code{rule_custom()} rule,
@@ -52,10 +81,14 @@ fast <- rule_custom(
   function(rt, cut) rt >= cut,
   cut = 0.35,
   description = "Exclude trials faster than 350 ms.",
+  phrase = "a lower cutoff at 0.35 seconds",
+  references = "ratcliff1993",
+  estimates = FALSE,
   reason = "too_fast"
 )
 fast
-rt_screen(rt_example$rt, fast, .by = rt_example$id)
+scr <- rt_screen(rt_example$rt, fast, .by = rt_example$id)
+report_screening(scr)$text
 
 # against one of the rules rtprep ships
 screen_compare(
