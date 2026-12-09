@@ -556,6 +556,12 @@ adjust_accuracy <- function(n_upper, n_trials, contaminant_prop,
 #'   `[0, 1]`.
 #' @param n_trials Number of trials the statistics came from. Required: it sets
 #'   the size of the edge correction.
+#' @param n_upper Alternative to `accuracy`: the number of upper-boundary
+#'   (correct) responses, whole numbers of at least 0 and at most `n_trials`,
+#'   `NA` allowed. It is the `n_upper` column of [rt_summary()], so that its
+#'   output goes in without a division; the function computes
+#'   `n_upper / n_trials` and proceeds as for `accuracy`, edge correction
+#'   included. Give exactly one of `accuracy` and `n_upper`.
 #' @param s Scaling constant. `1` here; Wagenmakers et al. use `0.1`. This is a
 #'   units convention, not a modelling one: `drift` and `bound` scale linearly
 #'   with `s` and `ndt` does not, so a drift of 0.1 at `s = 0.1` and a drift of
@@ -602,9 +608,24 @@ adjust_accuracy <- function(n_upper, n_trials, contaminant_prop,
 #'   n_trials = 100, s = 0.1
 #' )
 #'
+#' # the same, from the count of correct responses that rt_summary() returns
+#' ez_ddm(
+#'   mean_rt = 0.723, var_rt = 0.112, n_trials = 1000, n_upper = 802,
+#'   s = 0.1
+#' )
+#'
 #' @export
-ez_ddm <- function(mean_rt, var_rt, accuracy, n_trials, s = 1) {
+ez_ddm <- function(mean_rt, var_rt, accuracy = NULL, n_trials, s = 1,
+                   n_upper = NULL) {
   .check_scalar(s, "s", lower = 0, incl_lower = FALSE)
+  .stopif(
+    !is.null(accuracy) && !is.null(n_upper),
+    "Give either 'accuracy' or 'n_upper', not both."
+  )
+  .stopif(
+    is.null(accuracy) && is.null(n_upper),
+    "One of 'accuracy' and 'n_upper' is required."
+  )
   # a bare NA is logical, and a column that is missing everywhere may be of any
   # type; neither is a reason to refuse the call
   as_number <- function(x, name) {
@@ -619,18 +640,23 @@ ez_ddm <- function(mean_rt, var_rt, accuracy, n_trials, s = 1) {
   }
   mean_rt <- as_number(mean_rt, "mean_rt")
   var_rt <- as_number(var_rt, "var_rt")
-  accuracy <- as_number(accuracy, "accuracy")
   n_trials <- as_number(n_trials, "n_trials")
-  .stopif(
-    any(accuracy < 0 | accuracy > 1, na.rm = TRUE),
-    "'accuracy' must be between 0 and 1."
-  )
+  if (is.null(n_upper)) {
+    accuracy <- as_number(accuracy, "accuracy")
+    .stopif(
+      any(accuracy < 0 | accuracy > 1, na.rm = TRUE),
+      "'accuracy' must be between 0 and 1."
+    )
+  } else {
+    n_upper <- as_number(n_upper, "n_upper")
+    .check_wholes(n_upper, "n_upper")
+  }
   .stopif(
     any(n_trials < 1, na.rm = TRUE),
     "'n_trials' must be at least 1."
   )
 
-  sizes <- lengths(list(mean_rt, var_rt, accuracy, n_trials))
+  sizes <- lengths(list(mean_rt, var_rt, accuracy %||% n_upper, n_trials))
   if (any(sizes == 0L)) {
     return(data.frame(
       drift = numeric(0), bound = numeric(0), ndt = numeric(0),
@@ -644,8 +670,17 @@ ez_ddm <- function(mean_rt, var_rt, accuracy, n_trials, s = 1) {
   )
   mean_rt <- rep_len(mean_rt, n)
   var_rt <- rep_len(var_rt, n)
-  accuracy <- rep_len(accuracy, n)
   n_trials <- rep_len(n_trials, n)
+  if (is.null(n_upper)) {
+    accuracy <- rep_len(accuracy, n)
+  } else {
+    n_upper <- rep_len(n_upper, n)
+    .stopif(
+      any(n_upper > n_trials, na.rm = TRUE),
+      "'n_upper' cannot exceed 'n_trials'."
+    )
+    accuracy <- n_upper / n_trials
+  }
 
   # Wagenmakers et al.'s edge correction: the equations divide by logit(Pc), so
   # 0, 0.5 and 1 all have to be nudged by half a trial

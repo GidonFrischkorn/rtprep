@@ -1,5 +1,9 @@
 # rtprep (development version)
 
+* `ez_ddm()` takes `n_upper`, the count of correct responses, as an
+  alternative to `accuracy`, so the output of `rt_summary()` goes in without a
+  division. Give one of the two; positional calls are unchanged.
+
 * A `.by` built with `c()` or `cbind()` from several columns now gets an error
   that says so and gives the two fixes (`list(id, condition)`, or the grouping
   of the surrounding `mutate()`), instead of only "must have the same length".
