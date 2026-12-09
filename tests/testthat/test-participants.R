@@ -628,3 +628,23 @@ test_that("print() shows n rows and says how many it left out", {
   expect_false(any(grepl("^3 p3", out)))
   expect_true(any(grepl("with 4 more participants", out)))
 })
+
+test_that("a custom rule is worded by its own phrase, or named by its label", {
+  d <- participant_cases()
+  worded <- rule_custom(
+    "slowmeans", function(rt, cut) rt < cut,
+    cut = 1, phrase = "a ceiling of 1 s"
+  )
+  tab <- screen_cases(d, participant_rt(worded, "mean", "kept"))
+  expect_equal(excluded(tab), "p6")
+  rep <- report_screening(tab)
+  expect_match(rep$text, "were screened with a ceiling of 1 s", fixed = TRUE)
+  expect_false(any(grepl("named by its label", rep$notes)))
+
+  bare <- rule_custom("slowmeans", function(rt, cut) rt < cut, cut = 1)
+  rep <- report_screening(
+    screen_cases(d, participant_rt(bare, "mean", "kept"))
+  )
+  expect_match(rep$text, "the rule \"slowmeans\"", fixed = TRUE)
+  expect_true(any(grepl("named by its label", rep$notes)))
+})

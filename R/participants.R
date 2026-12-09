@@ -307,23 +307,24 @@ participant_trials <- function(min, per = c("participant", "cell")) {
   )
 }
 
-# The one place that reads what a rule is, so that moving these facts into
-# fields set by the constructor changes one function.
+# The one place that reads what a rule is. A leaf rule carries its wording,
+# references and flags as attributes; a combination is named by its label
+# because its own wording speaks of trials.
 .participant_rule_traits <- function(rule) {
+  rule <- .refresh_rule(rule)
   composite <- !is.null(.components(rule))
-  known <- .known_rule(rule)
   list(
-    needs_response = isTRUE(.needs_response(rule)),
+    needs_response = isTRUE(attr(rule, "needs_response")),
     per_trial = length(.per_trial_lengths(rule)) > 0L,
-    grouped = isTRUE(.is_grouped_rule(rule)),
+    grouped = isTRUE(attr(rule, "grouped")),
     composite = composite,
-    named_by_label = composite || !known,
-    phrase = if (composite || !known) {
+    named_by_label = composite || is.null(attr(rule, "phrase")),
+    phrase = if (composite) {
       paste0("the rule \"", rule$label, "\"")
     } else {
       .rule_phrase(rule)
     },
-    references = .rule_reference(rule)
+    references = names(.rule_entries(rule))
   )
 }
 
