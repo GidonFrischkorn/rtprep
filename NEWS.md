@@ -6,6 +6,14 @@
   With `.by` it returns one row per cell; without, one row, so it works inside
   `dplyr::reframe()`. `rt_summary()` still returns the EZ-diffusion inputs.
 
+* `r_contaminated_simulation()` generates a whole study with ground truth:
+  participants, conditions and trials in one long data frame, with the
+  contaminant label, its process, the generating parameters and the
+  participant's contamination rate on every row. The rate and the parameters
+  can differ between participants (one number, one per participant, or a
+  function that draws them), and conditions are given as shifts of the
+  parameters.
+
 * `check_guessing()` now checks `rt` as `rt_screen()` does: text, non-positive
   and infinite response times are errors, and values that look like
   milliseconds give the usual warning. Before, they were accepted and gave an

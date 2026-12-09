@@ -140,7 +140,8 @@ parameter variability. \emph{Psychonomic Bulletin & Review}, \emph{9}(3), 438–
 \doi{10.3758/bf03196302}
 }
 \seealso{
-\code{\link[=rt_screen]{rt_screen()}} for what the flags make of these trials,
+\code{\link[=r_contaminated_simulation]{r_contaminated_simulation()}} for a whole study of participants
+and conditions, \code{\link[=rt_screen]{rt_screen()}} for what the flags make of these trials,
 \code{\link[=rt_summary]{rt_summary()}} and \code{\link[=ez_ddm]{ez_ddm()}} for what the contamination does to the
 parameters.
 }

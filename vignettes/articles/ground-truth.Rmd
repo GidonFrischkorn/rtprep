@@ -104,6 +104,9 @@ much they contaminate, and how able they are.
 ```{r gt-design}
 ```
 
+`r_contaminated_simulation()` draws every participant's trials from the rates and
+drifts just set, and returns them as one data frame with the truth on each row.
+
 ```{r gt-generate}
 ```
 

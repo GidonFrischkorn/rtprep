@@ -63,6 +63,7 @@ reference:
       so a screen can be scored and read against perfect exclusion.
     contents:
       - r_contaminated
+      - r_contaminated_simulation
       - rule_oracle
   - title: Extending rtprep
     desc: Adding a screening rule of your own, from a function or from a method.

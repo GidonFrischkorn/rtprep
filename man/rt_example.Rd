@@ -47,6 +47,8 @@ table(rt_example$id, rt_example$process)
 
 }
 \seealso{
-\code{\link[=r_contaminated]{r_contaminated()}} to generate data shaped like your own task.
+\code{\link[=r_contaminated]{r_contaminated()}} to generate data shaped like your own task, and
+\code{\link[=r_contaminated_simulation]{r_contaminated_simulation()}} for a data set of this shape with any number
+of participants, conditions and trials.
 }
 \keyword{datasets}
