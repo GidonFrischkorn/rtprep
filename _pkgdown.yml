@@ -34,6 +34,13 @@ reference:
     contents:
       - rules_compose
       - rule_hierarchical
+  - title: Participant-level exclusion
+    desc: >
+      Which participants to exclude, decided from the same vectors and
+      reported with counts.
+    contents:
+      - screen_participants
+      - participant_criteria
   - title: Reporting
     desc: >
       The Methods paragraph a screen owes a reader, written from the screen

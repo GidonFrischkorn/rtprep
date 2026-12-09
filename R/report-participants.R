@@ -1,0 +1,242 @@
+# report_screening() for the table of screen_participants().
+#
+# Every sentence is built from the criterion objects and the columns, so the
+# paragraph cannot disagree with the table. Participants and trials are counted
+# in digits, and no criterion cites a source: the rule inside participant_rt()
+# has references that describe it as a criterion for trials, and the paragraph
+# says so in a note instead of citing them.
+
+#' @rdname report_screening
+#' @export
+report_screening.rtprep_participants <- function(x, max_words = 300L, ...) {
+  .check_count(max_words, "max_words")
+  input <- attr(x, "input")
+  criteria <- attr(x, "criteria")
+  fits <- attr(x, "fits")
+  keep_cols <- paste0(".keep_", names(criteria))
+  .stopif(
+    is.null(input) || is.null(criteria) || is.null(fits) ||
+      nrow(x) != input$n_participants ||
+      !all(c(".keep", keep_cols) %in% names(x)),
+    paste0(
+      "This table was subset or rebuilt after screen_participants() made it, ",
+      "so its counts would describe participants that are no longer here. ",
+      "Report first, subset afterwards."
+    )
+  )
+
+  n_part <- nrow(x)
+  n_excl <- sum(!x$.keep)
+  failed_by <- vapply(keep_cols, function(col) !x[[col]], logical(nrow(x)))
+  failed_by <- matrix(failed_by, nrow = nrow(x))
+  n_failed <- colSums(failed_by)
+  n_failed_only <- colSums(failed_by & rowSums(failed_by) == 1L)
+  n_overlap <- sum(rowSums(failed_by) > 1L)
+  n_trials <- sum(x$n_trials)
+  n_trials_excluded <- sum(x$n_trials[!x$.keep])
+
+  summary_table <- data.frame(
+    criterion = names(criteria),
+    label = vapply(criteria, function(cr) cr$label, character(1)),
+    n_evaluated = fits$n_evaluated,
+    n_failed = unname(n_failed),
+    n_failed_only = unname(n_failed_only),
+    stringsAsFactors = FALSE, row.names = NULL
+  )
+
+  notes <- character()
+  clauses <- list()
+  for (i in seq_along(criteria)) {
+    if (n_failed[[i]] == 0L) next
+    built <- .participant_clause(
+      criteria[[i]], n_failed[[i]], fits[i, , drop = FALSE], input$keep
+    )
+    clauses[[length(clauses) + 1L]] <- built$text
+    notes <- c(notes, built$notes)
+  }
+
+  none <- names(criteria)[n_failed == 0L]
+  if (length(none) > 0L) {
+    notes <- c(notes, paste0(
+      "The ", .plural(length(none), "criterion", "criteria"), " ",
+      paste(none, collapse = ", "), " ",
+      .plural(length(none), "was", "were"), " set and excluded nobody."
+    ))
+  }
+  rt_keys <- unique(unlist(lapply(criteria, function(cr) {
+    if (cr$type == "rt") .participant_rule_traits(cr$rule)$references
+  })))
+  if (length(rt_keys) > 0L) {
+    notes <- c(notes, paste0(
+      "The rule inside participant_rt() has references (",
+      paste(rt_keys, collapse = ", "),
+      ") that describe it as a criterion for trials; they are not cited for ",
+      "participants. report_screening() on a trial screen with that rule ",
+      "lists them."
+    ))
+  }
+
+  sentences <- list()
+  sentences$total <- paste0(
+    "Participant-level criteria were applied to ", n_part, " ",
+    .plural(n_part, "participant"), "; ",
+    if (n_excl == 0L) {
+      "none was excluded"
+    } else {
+      paste0(
+        n_excl, " (", .fmt_pct(n_excl / n_part), ") ",
+        .plural(n_excl, "was", "were"), " excluded"
+      )
+    },
+    if (length(clauses) > 0L) {
+      paste0(": ", paste(unlist(clauses), collapse = "; "))
+    },
+    "."
+  )
+  if (!isTRUE(input$keep)) {
+    sentences$passed <- paste0(
+      "No trial-level screen was passed in, so the criteria were computed on ",
+      "the trials as given."
+    )
+  }
+  if (n_overlap > 0L) {
+    sentences$overlap <- paste0(
+      n_overlap, " ", .plural(n_overlap, "participant"), " met more than one ",
+      "criterion, so these counts add to more than the total."
+    )
+  }
+  unevaluated <- fits$n_evaluated < n_part
+  if (any(unevaluated)) {
+    gone <- n_part - fits$n_evaluated[unevaluated]
+    sentences$not_evaluated <- paste(paste0(
+      "The ", names(criteria)[unevaluated], " criterion could not be ",
+      "evaluated for ", gone, " ", .plural(gone, "participant"), ", ",
+      .plural(gone, "who was", "who were"), " kept."
+    ), collapse = " ")
+  }
+  sentences$left <- if (n_part - n_excl == 0L) {
+    "No participant remained."
+  } else {
+    paste0(
+      "The remaining ", n_part - n_excl, " ",
+      .plural(n_part - n_excl, "participant"), " contributed ",
+      n_trials - n_trials_excluded, " of the ", n_trials, " trials."
+    )
+  }
+  if (input$n_missing_id > 0L) {
+    m <- input$n_missing_id
+    sentences$missing_id <- paste0(
+      m, " ", .plural(m, "trial"), " carried no participant identifier and ",
+      .plural(m, "is", "are"), " in none of these counts."
+    )
+  }
+  sentences <- .report_assemble(
+    sentences, c("not_evaluated", "overlap"), max_words
+  )
+  text <- paste(unlist(sentences), collapse = " ")
+
+  structure(
+    list(
+      text = text,
+      n_participants = n_part,
+      n_participants_excluded = n_excl,
+      prop_participants_excluded = n_excl / n_part,
+      n_participants_kept = n_part - n_excl,
+      criteria = summary_table,
+      n_overlap = n_overlap,
+      n_trials = n_trials,
+      n_trials_excluded = n_trials_excluded,
+      n_missing_id = input$n_missing_id,
+      fits = fits,
+      references = character(),
+      bibliography = utils::bibentry(),
+      words = .word_count(text),
+      notes = notes
+    ),
+    class = "rtprep_report"
+  )
+}
+
+.fmt_seconds <- function(x) {
+  r <- round(x, 2)
+  .fmt(if (r == 0) signif(x, 2) else r)
+}
+
+.participant_clause <- function(cr, n, fit, has_keep) {
+  where <- if (isTRUE(has_keep) && !is.null(cr$trials)) {
+    paste0(", computed over ", if (cr$trials == "kept") {
+      "the trials the trial-level screen kept"
+    } else {
+      "all trials"
+    })
+  } else {
+    ""
+  }
+  notes <- character()
+  text <- switch(cr$type,
+    accuracy = paste0(n, " for accuracy below ", .fmt(cr$min), where),
+    chance = paste0(
+      n, " for accuracy not above the chance rate of ", .fmt(cr$chance),
+      " (one-sided exact binomial test, alpha = ", .fmt(cr$alpha), ")", where
+    ),
+    guessing = paste0(
+      n, " for accuracy consistent with guessing at a chance rate of ",
+      .fmt(cr$chance), " (Bayes factor for chance above ", .fmt(cr$bf),
+      ", Beta(", .fmt(cr$prior_alpha), ", ", .fmt(cr$prior_beta), ") prior)",
+      where
+    ),
+    lost = paste0(
+      n, " because more than ", .fmt(100 * cr$max),
+      "% of their trials were not kept by the trial-level screen"
+    ),
+    trials = paste0(
+      n, " for fewer than ", .fmt(cr$min), " ",
+      .plural(cr$min, "trial"),
+      if (isTRUE(has_keep)) " left",
+      if (cr$per == "cell") " in at least one cell"
+    ),
+    rt = {
+      traits <- .participant_rule_traits(cr$rule)
+      if (traits$named_by_label) {
+        notes <- paste0(
+          "The rule \"", cr$rule$label, "\" inside participant_rt() is named ",
+          "by its label, because ",
+          if (traits$composite) {
+            "a combined rule's description speaks of trials."
+          } else {
+            "it is not from rtprep's own roster."
+          }
+        )
+      }
+      paste0(
+        n, " when the participants' ", cr$stat, " response times",
+        if (cr$correct_only) " on correct trials",
+        " were screened with ", traits$phrase,
+        .participant_bounds(fit, traits$composite), where
+      )
+    }
+  )
+  list(text = text, notes = notes)
+}
+
+# Bounds are printed only where they say something: a lower bound that is not
+# positive or an upper bound that is infinite is no bound, and a composite
+# reports its bounds per component, which a clause cannot hold.
+.participant_bounds <- function(fit, composite) {
+  if (composite || !all(c("lower", "upper") %in% names(fit))) {
+    return("")
+  }
+  lower <- suppressWarnings(as.numeric(fit$lower))
+  upper <- suppressWarnings(as.numeric(fit$upper))
+  has_lower <- length(lower) == 1L && is.finite(lower) && lower > 0
+  has_upper <- length(upper) == 1L && is.finite(upper)
+  if (has_lower && has_upper) {
+    paste0(" (bounds ", .fmt_seconds(lower), " to ", .fmt_seconds(upper), " s)")
+  } else if (has_upper) {
+    paste0(" (no lower bound; upper bound ", .fmt_seconds(upper), " s)")
+  } else if (has_lower) {
+    paste0(" (lower bound ", .fmt_seconds(lower), " s; no upper bound)")
+  } else {
+    ""
+  }
+}
