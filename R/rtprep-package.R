@@ -22,7 +22,10 @@
 #'   \item{Aggregation}{[rt_summary()] turns surviving trials into the mean,
 #'     variance and accuracy the EZ-diffusion equations take, by sample moments,
 #'     robust moments, trimming, or a fitted mixture. [ez_ddm()] inverts them
-#'     into parameters; [adjust_accuracy()] corrects the counts.}
+#'     into parameters; [adjust_accuracy()] corrects the counts.
+#'     [rt_describe()] gives the descriptive table a classical analysis needs
+#'     instead: counts, accuracy, and the mean, median and standard deviation
+#'     of correct and error response times per cell.}
 #'   \item{Comparison}{[screen_compare()] applies several rules at once and
 #'     reports how much each removed and how far they disagree.
 #'     [check_guessing()] asks whether the fast trials a rule removed were

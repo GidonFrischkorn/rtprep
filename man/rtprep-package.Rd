@@ -28,7 +28,10 @@ companions combine them.}
 \item{Aggregation}{\code{\link[=rt_summary]{rt_summary()}} turns surviving trials into the mean,
 variance and accuracy the EZ-diffusion equations take, by sample moments,
 robust moments, trimming, or a fitted mixture. \code{\link[=ez_ddm]{ez_ddm()}} inverts them
-into parameters; \code{\link[=adjust_accuracy]{adjust_accuracy()}} corrects the counts.}
+into parameters; \code{\link[=adjust_accuracy]{adjust_accuracy()}} corrects the counts.
+\code{\link[=rt_describe]{rt_describe()}} gives the descriptive table a classical analysis needs
+instead: counts, accuracy, and the mean, median and standard deviation
+of correct and error response times per cell.}
 \item{Comparison}{\code{\link[=screen_compare]{screen_compare()}} applies several rules at once and
 reports how much each removed and how far they disagree.
 \code{\link[=check_guessing]{check_guessing()}} asks whether the fast trials a rule removed were

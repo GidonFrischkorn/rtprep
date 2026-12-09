@@ -351,6 +351,40 @@ between them. [The ground-truth article](ground-truth.html) carries the
 same chain through on data matched to a task of your own, with a
 perfect-exclusion oracle as the ceiling.
 
+## Descriptive statistics for a classical analysis
+
+`rt_summary()` returns what the EZ-diffusion equations need, which is not
+what a *t*-test or a plot of condition means needs: its `mean_rt` is over all
+trials, and under `method = "robust"` it holds a median. `rt_describe()` returns
+the descriptive table instead, one row per cell: counts, accuracy, and the
+mean, median and standard deviation of the correct and of the error response
+times. The columns say which trials they hold, and the key columns are the
+grouping variables themselves, so the table goes into `aov()` as it is:
+
+```{r describe}
+cells <- rt_describe(
+  rt_example$rt, rt_example$response,
+  .by = rt_example[c("id", "condition")]
+)
+cells |>
+  select(id, condition, n_trials, accuracy, mean_rt_correct, sd_rt_correct) |>
+  head(4)
+```
+
+Inside `reframe()` it works without `.by`, like `rt_summary()`:
+
+```{r describe-reframe}
+rt_example |>
+  reframe(rt_describe(rt, response, stats = "mean"), .by = c(id, condition)) |>
+  head(2)
+```
+
+Quantiles are added with `probs`, and a screen's `.prob` can be passed as
+`weights` for the mean, the standard deviation and the accuracy. The counts
+do not use the weights, as in `rt_summary()`. The median and the quantiles
+have no weighted form, so combining them with weights is an error; drop the
+flagged trials first instead.
+
 ## Differences from `bmm`
 
 `bmm::ezdm_summary_stats()` returns the same columns under the same names,
