@@ -293,6 +293,16 @@
   par
 }
 
+# The per-trial non-decision time is uniform on ndt +/- st0 / 2, so a wider
+# range can draw negative non-decision times and with them negative RTs.
+.check_st0 <- function(st0, ndt) {
+  .stopif(st0 > 2 * ndt, paste0(
+    "'st0' (", st0, ") must not exceed twice the non-decision time ",
+    "'par$ndt' (", ndt, "): the per-trial non-decision time is uniform ",
+    "on ndt +/- st0 / 2 and would be negative on some trials."
+  ))
+}
+
 #' Generate response time data with contaminants of known type
 #'
 #' @description
@@ -387,7 +397,8 @@
 #' parameter variability. *Psychonomic Bulletin & Review*, *9*(3), 438–481.
 #' \doi{10.3758/bf03196302}
 #'
-#' @seealso [rt_screen()] for what the flags make of these trials,
+#' @seealso [r_contaminated_simulation()] for a whole study of participants
+#'   and conditions, [rt_screen()] for what the flags make of these trials,
 #'   [rt_summary()] and [ez_ddm()] for what the contamination does to the
 #'   parameters.
 #'
@@ -441,13 +452,7 @@ r_contaminated <- function(n, generator = c("ddm", "rdm"),
     )
   )
   par <- .check_generator_par(par, generator)
-  # the per-trial non-decision time is uniform on ndt +/- st0 / 2, so a wider
-  # range can draw negative non-decision times and with them negative RTs
-  .stopif(st0 > 2 * par$ndt, paste0(
-    "'st0' (", st0, ") must not exceed twice the non-decision time ",
-    "'par$ndt' (", par$ndt, "): the per-trial non-decision time is uniform ",
-    "on ndt +/- st0 / 2 and would be negative on some trials."
-  ))
+  .check_st0(st0, par$ndt)
 
   core <- .r_core(n, generator, par, st0, dt)
   rt <- core$rt

@@ -33,7 +33,9 @@
 #' participant's estimate can be set against their own rate, as the
 #' get-started vignette does.
 #'
-#' @seealso [r_contaminated()] to generate data shaped like your own task.
+#' @seealso [r_contaminated()] to generate data shaped like your own task, and
+#'   [r_contaminated_simulation()] for a data set of this shape with any number
+#'   of participants, conditions and trials.
 #'
 #' @examples
 #' head(rt_example)
