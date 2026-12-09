@@ -3,7 +3,7 @@
 
 excluded <- function(tab) tab$id[!tab$.keep]
 
-test_that("the main call flags each participant for the one criterion it fails", {
+test_that("the main call flags each participant for its one failed criterion", {
   tab <- screen_cases(participant_cases())
   expect_s3_class(tab, "rtprep_participants")
   expect_equal(tab$id, paste0("p", 1:6))
@@ -50,7 +50,8 @@ test_that("accuracy reads all or kept trials as the criterion says", {
   all_tab <- screen_cases(d, participant_accuracy(0.6, "all"))
   expect_equal(excluded(all_tab), c("p2", "p4"))
   expect_equal(all_tab$accuracy, c(0.9, 0.5, 0.7, 0.55, 1, 0.9))
-  expect_equal(excluded(screen_cases(d, participant_accuracy(0.6, "kept"))), "p2")
+  kept_tab <- screen_cases(d, participant_accuracy(0.6, "kept"))
+  expect_equal(excluded(kept_tab), "p2")
   # exactly the threshold is kept
   expect_equal(
     excluded(screen_cases(d, participant_accuracy(0.5, "kept"))),
@@ -126,7 +127,9 @@ test_that("trials left are counted per participant and per smallest cell", {
 
 test_that("response time location uses the stated statistic and trial set", {
   d <- participant_cases()
-  rt_ex <- function(...) excluded(screen_cases(d, participant_rt(rule_mad(3), ...)))
+  rt_ex <- function(...) {
+    excluded(screen_cases(d, participant_rt(rule_mad(3), ...)))
+  }
   kept <- screen_cases(d, participant_rt(rule_mad(3), "mean", "kept"))
   expect_equal(excluded(kept), "p6")
   fits <- attr(kept, "fits")
@@ -136,7 +139,9 @@ test_that("response time location uses the stated statistic and trial set", {
   expect_equal(rt_ex("median", "kept"), "p6")
   expect_equal(rt_ex("median", "all"), "p6")
   # correct trials only changes the column name and the statistic
-  corr <- screen_cases(d, participant_rt(rule_mad(3), "mean", "kept", correct_only = TRUE))
+  corr <- screen_cases(
+    d, participant_rt(rule_mad(3), "mean", "kept", correct_only = TRUE)
+  )
   expect_true("mean_rt_correct_kept" %in% names(corr))
 })
 
@@ -193,7 +198,10 @@ test_that("each criterion names the input it lacks", {
     "'cell_trials' needs 'condition'"
   )
   expect_error(
-    screen_participants(id, participant_accuracy(0.6, "kept"), response = d$correct),
+    screen_participants(
+      id, participant_accuracy(0.6, "kept"),
+      response = d$correct
+    ),
     "reads the kept trials, which needs 'keep'"
   )
   expect_error(
@@ -223,7 +231,7 @@ test_that("each criterion names the input it lacks", {
   )
 })
 
-test_that("a participant with no trial left, with missing responses, with one trial", {
+test_that("no trial left, missing responses and one trial are handled", {
   d <- participant_cases()
   p7 <- data.frame(
     id = "p7", cell = "A", rt = 0.6, correct = TRUE, keep = FALSE
@@ -297,10 +305,13 @@ test_that("trials without an id belong to no participant", {
   expect_error(screen_participants(list(1), cr), "one value per trial")
 })
 
-test_that("keep_participants() agrees with the table and says what it removed", {
+test_that("keep_participants() agrees with the table and says what it did", {
   d <- participant_cases()
   cr <- participant_cases_criteria()
-  args <- list(d$id, cr, rt = d$rt, response = d$correct, keep = d$keep, condition = d$cell)
+  args <- list(
+    d$id, cr,
+    rt = d$rt, response = d$correct, keep = d$keep, condition = d$cell
+  )
   tab <- do.call(screen_participants, args)
   expect_message(out <- do.call(keep_participants, args), "5 of 6")
   expect_message(do.call(keep_participants, args), "90 of 110")
@@ -336,7 +347,10 @@ test_that("participant_rt() refuses a single participant", {
   d <- participant_cases()
   p1 <- d[d$id == "p1", ]
   cr <- participant_rt(rule_mad(3), "mean")
-  expect_error(screen_participants(p1$id, cr, rt = p1$rt), "has one participant")
+  expect_error(
+    screen_participants(p1$id, cr, rt = p1$rt),
+    "has one participant"
+  )
   skip_if_not_installed("dplyr")
   expect_error(
     dplyr::filter(
@@ -362,25 +376,38 @@ test_that("the report states the table's counts and its rule", {
   expect_match(rep$text, "5 (83.3%)", fixed = TRUE)
   expect_match(
     rep$text,
-    "were screened with a criterion of 3 median absolute deviations around the median",
+    paste0(
+      "were screened with a criterion of 3 median absolute deviations ",
+      "around the median"
+    ),
     fixed = TRUE
   )
   expect_length(rep$references, 0L)
-  expect_true(any(grepl("leys2013", rep$notes) & grepl("miller1991", rep$notes)))
+  expect_true(
+    any(grepl("leys2013", rep$notes) & grepl("miller1991", rep$notes))
+  )
 
   cr <- participant_cases_criteria()
   cr[[2]] <- participant_lost(0.25)
   expect_equal(report_screening(screen_cases(d, cr))$n_overlap, 1L)
-  expect_match(report_screening(screen_cases(d, cr))$text, "1 participant met more than one")
+  expect_match(
+    report_screening(screen_cases(d, cr))$text,
+    "1 participant met more than one"
+  )
 
   expect_error(report_screening(tab[!tab$.keep, ]), "subset or rebuilt")
   skip_if_not_installed("dplyr")
-  expect_error(report_screening(dplyr::filter(tab, !.keep)), "subset or rebuilt")
+  expect_error(
+    report_screening(dplyr::filter(tab, !.keep)),
+    "subset or rebuilt"
+  )
 })
 
 test_that("a bound is printed only when it is finite and positive", {
   d <- participant_cases()
-  open <- screen_cases(d, participant_rt(rule_cutoff(0.59, Inf), "mean", "kept"))
+  open <- screen_cases(
+    d, participant_rt(rule_cutoff(0.59, Inf), "mean", "kept")
+  )
   expect_equal(excluded(open), "p3")
   txt <- report_screening(open)$text
   expect_match(txt, "lower bound 0.59 s; no upper bound", fixed = TRUE)
@@ -413,7 +440,10 @@ test_that("print() summarises the columns it is given", {
 
 test_that("rules that cannot run on participant statistics are refused", {
   expect_error(participant_rt(rule_ewma(), "mean"), "needs 'response'")
-  expect_error(participant_rt(rule_hierarchical(), "mean"), "pools across groups")
+  expect_error(
+    participant_rt(rule_hierarchical(), "mean"),
+    "pools across groups"
+  )
   expect_error(
     participant_rt(rule_oracle(c(TRUE, FALSE)), "mean"),
     "carries one value per trial"
@@ -455,4 +485,146 @@ test_that("row order does not change the table", {
     as.data.frame(screen_cases(shuffled)),
     as.data.frame(screen_cases(d))
   )
+})
+
+test_that("correct_only restricts the statistic to correct trials", {
+  d <- participant_cases()
+  tab <- screen_cases(
+    d, participant_rt(rule_mad(3), "mean", "all", correct_only = TRUE)
+  )
+  # p3: 12 kept trials at 0.58 and 2 correct dropped trials at 2.0
+  expect_equal(
+    tab$mean_rt_correct,
+    c(0.60, 0.62, (12 * 0.58 + 2 * 2.0) / 14, 0.61, 0.59, 1.20),
+    tolerance = 1e-12
+  )
+  expect_equal(tab$n_rt_correct, c(18L, 10L, 14L, 11L, 10L, 18L))
+  all_trials <- screen_cases(d, participant_rt(rule_mad(3), "mean", "all"))
+  expect_equal(all_trials$mean_rt[3], 1.148, tolerance = 1e-12)
+})
+
+test_that("the report says when nobody, or everybody, was excluded", {
+  d <- participant_cases()
+  none <- report_screening(screen_cases(d, list(
+    participant_accuracy(0.4, "kept"), participant_lost(0.5)
+  )))
+  expect_match(
+    none$text,
+    "applied to 6 participants; none was excluded.",
+    fixed = TRUE
+  )
+  expect_match(
+    none$text,
+    "The remaining 6 participants contributed 110 of the 110 trials.",
+    fixed = TRUE
+  )
+  expect_true(
+    any(grepl("accuracy, lost were set and excluded nobody", none$notes))
+  )
+
+  everyone <- report_screening(screen_cases(d, participant_trials(1000)))
+  expect_match(everyone$text, "6 (100.0%) were excluded", fixed = TRUE)
+  expect_match(everyone$text, "No participant remained.", fixed = TRUE)
+  expect_no_match(everyone$text, "The remaining")
+})
+
+test_that("the report says which trials were read and what was not evaluated", {
+  d <- participant_cases()
+  no_screen <- screen_participants(
+    d$id, participant_accuracy(0.6),
+    response = d$correct
+  )
+  expect_match(
+    report_screening(no_screen)$text,
+    "No trial-level screen was passed in",
+    fixed = TRUE
+  )
+  expect_no_match(
+    report_screening(screen_cases(d))$text, "No trial-level screen"
+  )
+
+  p7 <- d[rep(1, 4), ]
+  p7$id <- "p7"
+  p7$keep <- FALSE
+  dd <- rbind(d, p7)
+  cr <- list(participant_accuracy(0.6, "kept"), participant_lost(0.25))
+  tab <- suppressWarnings(screen_cases(dd, cr))
+  txt <- report_screening(tab)$text
+  expect_match(
+    txt,
+    paste0(
+      "The accuracy criterion could not be evaluated for 1 participant, ",
+      "who was kept."
+    ),
+    fixed = TRUE
+  )
+  expect_match(txt, "computed over the trials the trial-level screen kept")
+})
+
+test_that("max_words drops the not-evaluated sentence, then the overlap", {
+  d <- participant_cases()
+  p7 <- d[rep(1, 4), ]
+  p7$id <- "p7"
+  p7$keep <- FALSE
+  dd <- rbind(d, p7)
+  cr <- list(
+    participant_accuracy(0.6, "kept"), participant_lost(0.25),
+    participant_trials(5, per = "cell")
+  )
+  tab <- suppressWarnings(screen_cases(dd, cr))
+  full <- report_screening(tab)
+  expect_match(full$text, "could not be evaluated")
+  expect_match(full$text, "more than one criterion")
+
+  trimmed <- report_screening(tab, max_words = full$words - 1L)
+  expect_no_match(trimmed$text, "could not be evaluated")
+  expect_match(trimmed$text, "more than one criterion")
+
+  bare <- report_screening(tab, max_words = 1L)
+  expect_no_match(bare$text, "more than one criterion")
+  expect_no_match(bare$text, "could not be evaluated")
+  expect_match(bare$text, "were excluded")
+  expect_match(bare$text, "The remaining")
+})
+
+test_that("a trial count of one is singular", {
+  d <- participant_cases()
+  txt <- report_screening(screen_cases(d, participant_trials(30)))$text
+  expect_match(txt, "fewer than 30 trials left", fixed = TRUE)
+  one <- report_screening(screen_participants(
+    c("a", "b", "b"), participant_trials(2),
+    keep = c(TRUE, TRUE, TRUE)
+  ))$text
+  expect_match(one, "fewer than 2 trials left", fixed = TRUE)
+  single <- report_screening(screen_participants(
+    c("a", "b", "b"), participant_trials(1),
+    keep = c(FALSE, TRUE, TRUE)
+  ))$text
+  expect_match(single, "fewer than 1 trial left", fixed = TRUE)
+})
+
+test_that("the bounds of the chance and guessing criteria are exact", {
+  d <- participant_cases()
+  p <- screen_cases(d, participant_chance(0.5, 0.05, "kept"))$p_chance_kept[4]
+  # a participant whose p value equals alpha is not above chance and fails
+  expect_equal(
+    excluded(screen_cases(d, participant_chance(0.5, p, "kept"))),
+    c("p2", "p4")
+  )
+  bf <- screen_cases(
+    d, participant_guessing(0.5, 3, trials = "kept")
+  )$bf_01_kept[2]
+  # a Bayes factor equal to the threshold is not above it
+  expect_equal(
+    excluded(screen_cases(d, participant_guessing(0.5, bf, trials = "kept"))),
+    character()
+  )
+})
+
+test_that("print() shows n rows and says how many it left out", {
+  tab <- screen_cases(participant_cases())
+  out <- capture.output(print(tab, n = 2))
+  expect_true(any(grepl("^2 p2", out)))
+  expect_false(any(grepl("^3 p3", out)))
+  expect_true(any(grepl("with 4 more participants", out)))
 })

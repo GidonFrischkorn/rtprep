@@ -21,10 +21,17 @@
   )
 }
 
+.check_open_unit <- function(x, name) {
+  .check_scalar(
+    x, name,
+    lower = 0, upper = 1, incl_lower = FALSE, incl_upper = FALSE
+  )
+}
+
 .check_trials_arg <- function(trials) {
-  ok <- is.null(trials) ||
-    (is.character(trials) && length(trials) == 1L && !is.na(trials) &&
-      trials %in% c("all", "kept"))
+  valid <- is.character(trials) && length(trials) == 1L && !is.na(trials) &&
+    trials %in% c("all", "kept")
+  ok <- is.null(trials) || valid
   .stopif(!ok, "'trials' must be \"all\" or \"kept\".")
 }
 
@@ -69,8 +76,9 @@
 #'   for the chance rate, with a Beta prior on the proportion correct, is above
 #'   `bf`. It is the quantity [check_guessing()] returns for the same counts
 #'   and prior, and it is two-sided: a participant far below chance is not
-#'   flagged. With little data the Bayes factor stays near 1 and the
-#'   participant is kept, the mirror image of `participant_chance()`.
+#'   flagged; use `participant_chance()` or `participant_accuracy()` for that
+#'   case. With little data the Bayes factor stays near 1 and the participant
+#'   is kept, the mirror image of `participant_chance()`.
 #'
 #' Accuracy is counted over the trials with a response, whether or not they
 #' have a response time: `n_correct` out of `n_responses`. `response` has to be
@@ -80,9 +88,9 @@
 #' than `max` of their trials were not kept by the trial-level screen; exactly
 #' `max` is kept. The share is a ratio of counts, so the bound is exact. Every
 #' trial with `keep = FALSE` counts, including those the screen returned as
-#' `"missing"`, so passing all the trials gives the share of trials lost
-#' however, and passing only the trials the rule saw gives the rule's share
-#' alone. It needs `keep`.
+#' `"missing"`. Pass every trial to get the share of trials lost for any reason;
+#' passing only the trials the rule saw gives the rule's share alone. It needs
+#' `keep`.
 #'
 #' **Trials left.** `participant_trials()` excludes a participant with fewer
 #' than `min` trials left: the trials kept when `keep` is passed, all of them
@@ -110,12 +118,14 @@
 #' reads only the kept ones. The statistic's column name carries the choice
 #' (`accuracy` against `accuracy_kept`).
 #'
-#' | The analysis does | The call |
-#' |---|---|
-#' | participants first, on all trials | no `keep`; screen trials afterwards among the kept participants |
-#' | trials first, participant statistics on what survived | all trials with `keep = .keep` and `trials = "kept"` |
-#' | trials first, but accuracy on everything | the same call with `participant_accuracy(..., trials = "all")` |
-#' | already filtered data | no `keep`; the function sees only what is left, and a participant who lost every trial is no longer in the data |
+#' * Participants first, on all trials: pass no `keep`, and screen trials
+#'   afterwards among the kept participants.
+#' * Trials first, participant statistics on what survived: pass all trials
+#'   with `keep = .keep` and `trials = "kept"`.
+#' * Trials first, but accuracy on everything: the same call with
+#'   `participant_accuracy(..., trials = "all")`.
+#' * Already filtered data: pass no `keep`. The function sees only what is
+#'   left, and a participant who lost every trial is no longer in the data.
 #'
 #' @param min For `participant_accuracy()`, the lowest accuracy that is kept,
 #'   in `[0, 1]`. For `participant_trials()`, the smallest number of trials
@@ -202,8 +212,8 @@ participant_chance <- function(chance, alpha, trials = NULL) {
     missing(alpha),
     "participant_chance() has no default threshold: set 'alpha'."
   )
-  .check_scalar(chance, "chance", lower = 0, upper = 1, incl_lower = FALSE, incl_upper = FALSE)
-  .check_scalar(alpha, "alpha", lower = 0, upper = 1, incl_lower = FALSE, incl_upper = FALSE)
+  .check_open_unit(chance, "chance")
+  .check_open_unit(alpha, "alpha")
   .check_trials_arg(trials)
   .new_participant_criterion(
     "chance", "chance",
@@ -232,7 +242,7 @@ participant_guessing <- function(chance, bf, prior_alpha = 1, prior_beta = 1,
     missing(bf),
     "participant_guessing() has no default threshold: set 'bf'."
   )
-  .check_scalar(chance, "chance", lower = 0, upper = 1, incl_lower = FALSE, incl_upper = FALSE)
+  .check_open_unit(chance, "chance")
   .check_scalar(bf, "bf", lower = 0, incl_lower = FALSE)
   .check_scalar(prior_alpha, "prior_alpha", lower = 0, incl_lower = FALSE)
   .check_scalar(prior_beta, "prior_beta", lower = 0, incl_lower = FALSE)
@@ -249,8 +259,9 @@ participant_guessing <- function(chance, bf, prior_alpha = 1, prior_beta = 1,
       .trials_label(trials), ")"
     ),
     paste0(
-      "Excludes a participant for whom the Bayes factor for the chance rate of ",
-      .fmt(chance), " is above ", .fmt(bf), ", over ", .trials_words(trials),
+      "Excludes a participant for whom the Bayes factor for the chance rate ",
+      "of ", .fmt(chance), " is above ", .fmt(bf), ", over ",
+      .trials_words(trials),
       "."
     ),
     chance = chance, bf = bf, prior_alpha = prior_alpha,
@@ -325,7 +336,10 @@ participant_rt <- function(rule, stat, trials = NULL, correct_only = FALSE) {
   )
   .stopif(
     missing(stat),
-    "participant_rt() has no default statistic: set 'stat' to \"mean\" or \"median\"."
+    paste0(
+      "participant_rt() has no default statistic: set 'stat' to \"mean\" ",
+      "or \"median\"."
+    )
   )
   .stopif(
     !is.character(stat) || length(stat) != 1L || !stat %in% c("mean", "median"),
@@ -384,9 +398,10 @@ print.rtprep_participant_criterion <- function(x, ...) {
 }
 
 .check_criteria <- function(criteria) {
-  if (is.null(criteria) || (is.list(criteria) &&
+  empty <- is.list(criteria) &&
     !inherits(criteria, "rtprep_participant_criterion") &&
-    length(criteria) == 0L)) {
+    length(criteria) == 0L
+  if (is.null(criteria) || empty) {
     stop(
       "No criterion was given, and none is on by default. Set at least one ",
       "of participant_accuracy(), participant_chance(), ",
@@ -395,8 +410,9 @@ print.rtprep_participant_criterion <- function(x, ...) {
       call. = FALSE
     )
   }
-  if (inherits(criteria, "rtprep_participant_criterion") ||
-    inherits(criteria, "rtprep_rule") || !is.list(criteria)) {
+  single <- inherits(criteria, "rtprep_participant_criterion") ||
+    inherits(criteria, "rtprep_rule") || !is.list(criteria)
+  if (single) {
     criteria <- list(criteria)
   }
   bad <- !vapply(criteria, inherits, logical(1), "rtprep_participant_criterion")
@@ -411,7 +427,11 @@ print.rtprep_participant_criterion <- function(x, ...) {
   }
   keys <- vapply(criteria, function(cr) cr$key, character(1))
   given <- names(criteria)
-  nm <- if (is.null(given)) keys else ifelse(is.na(given) | !nzchar(given), keys, given)
+  nm <- keys
+  if (!is.null(given)) {
+    named <- !is.na(given) & nzchar(given)
+    nm[named] <- given[named]
+  }
   invalid <- unique(nm[!grepl("^[A-Za-z][A-Za-z0-9_]*$", nm)])
   .stopif(
     length(invalid) > 0L,
@@ -517,8 +537,8 @@ print.rtprep_participant_criterion <- function(x, ...) {
   for (nm in names(criteria)) {
     cr <- criteria[[nm]]
     .stopif(
-      passed[["keep"]] && cr$type %in% c("accuracy", "chance", "guessing", "rt") &&
-        is.null(cr$trials),
+      passed[["keep"]] && !is.null(cr$type) && is.null(cr$trials) &&
+        cr$type %in% c("accuracy", "chance", "guessing", "rt"),
       paste0(
         "'keep' was passed, so the criterion '", nm, "' has to say which ",
         "trials it reads: trials = \"all\" or trials = \"kept\"."
@@ -573,8 +593,9 @@ print.rtprep_participant_criterion <- function(x, ...) {
       guessing = {
         k <- cnt$n_correct
         m <- cnt$n_responses
-        bf01 <- stats::dbeta(cr$chance, cr$prior_alpha + k, cr$prior_beta + m - k) /
-          stats::dbeta(cr$chance, cr$prior_alpha, cr$prior_beta)
+        bf01 <- stats::dbeta(
+          cr$chance, cr$prior_alpha + k, cr$prior_beta + m - k
+        ) / stats::dbeta(cr$chance, cr$prior_alpha, cr$prior_beta)
         bf01[!ok] <- NA_real_
         cols[[paste0("bf_01", set$suffix)]] <- bf01
         bf01 > cr$bf
@@ -609,7 +630,7 @@ print.rtprep_participant_criterion <- function(x, ...) {
     ))
   }
 
-  # participant_rt()
+  # the participant_rt() branch
   set <- .participant_trial_set(ctx, cr)
   use <- set$mask & !is.na(ctx$rt)
   if (cr$correct_only) use <- use & ctx$resp %in% TRUE
@@ -629,7 +650,8 @@ print.rtprep_participant_criterion <- function(x, ...) {
     scr <- rt_screen(stat[ok], cr$rule)
     fail[ok] <- !scr$.keep
     fit <- attr(scr, "fits")
-    fit <- fit[, setdiff(names(fit), c(".group", "n_trials", "n_dropped", "prop_dropped")), drop = FALSE]
+    bookkeeping <- c(".group", "n_trials", "n_dropped", "prop_dropped")
+    fit <- fit[, setdiff(names(fit), bookkeeping), drop = FALSE]
   }
   list(cols = cols, fail = fail, fit = fit)
 }
@@ -650,7 +672,8 @@ print.rtprep_participant_criterion <- function(x, ...) {
 #'
 #' @details
 #' No criterion is on by default. `criteria` takes one criterion or a list; the
-#' names of the list become the names of the criteria, and an unnamed element takes
+#' names of the list become the names of the criteria, and an unnamed element
+#' takes
 #' the criterion's own (`accuracy`, `chance`, `guessing`, `lost`, `trials`,
 #' `cell_trials`, `rt`). Names are unique and begin with a letter, because they
 #' become column names and the tokens of `.reason`. See [participant_criteria]
@@ -669,6 +692,8 @@ print.rtprep_participant_criterion <- function(x, ...) {
 #' `mutate(.by = )` every call sees one participant, `participant_rt()` has
 #' nothing to compare them with and stops. `keep_participants()` inside a
 #' grouped `filter()` also reports once per group; call it ungrouped.
+#' The message of `keep_participants()` counts all trials of the participants
+#' it dropped, not only those the trial screen had kept.
 #'
 #' @section The table:
 #' A `data.frame` of class `rtprep_participants`, one row per participant,
@@ -732,8 +757,8 @@ print.rtprep_participant_criterion <- function(x, ...) {
 #' # trial screen first, then participants on what survived
 #' scr <- rt_screen(rt_example$rt, rule_mad(3), .by = rt_example$id)
 #' criteria <- list(
-#'   participant_accuracy(0.8, trials = "kept"),
-#'   participant_lost(0.05),
+#'   participant_accuracy(0.88, trials = "kept"),
+#'   participant_lost(0.10),
 #'   participant_trials(180)
 #' )
 #' tab <- screen_participants(
@@ -750,9 +775,22 @@ print.rtprep_participant_criterion <- function(x, ...) {
 #' table(kept)
 #' report_screening(tab)
 #'
+#' # the order matters: the same threshold on the kept trials and on all
+#' # trials excludes different participants
+#' on_kept <- screen_participants(
+#'   rt_example$id, participant_accuracy(0.88, trials = "kept"),
+#'   response = rt_example$response, keep = scr$.keep
+#' )
+#' on_all <- screen_participants(
+#'   rt_example$id, participant_accuracy(0.88, trials = "all"),
+#'   response = rt_example$response, keep = scr$.keep
+#' )
+#' as.data.frame(on_kept)[c("id", ".keep", "accuracy_kept")]
+#' as.data.frame(on_all)[c("id", ".keep", "accuracy")]
+#'
 #' # participants first, on every trial: no `keep`
 #' screen_participants(
-#'   rt_example$id, participant_accuracy(0.8),
+#'   rt_example$id, participant_accuracy(0.88),
 #'   response = rt_example$response
 #' )
 #'
@@ -878,8 +916,9 @@ screen_participants <- function(id, criteria, rt = NULL, response = NULL,
     paste0(
       "Some criteria could not be evaluated and kept the participant: ",
       paste0(
-        names_vec[not_evaluated > 0L], " for ", not_evaluated[not_evaluated > 0L],
-        " ", .plural(not_evaluated[not_evaluated > 0L], "participant"),
+        names_vec[not_evaluated > 0L], " for ",
+        not_evaluated[not_evaluated > 0L], " ",
+        .plural(not_evaluated[not_evaluated > 0L], "participant"),
         collapse = ", "
       ),
       ". Their statistics are NA."

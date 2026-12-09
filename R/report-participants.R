@@ -118,9 +118,9 @@ report_screening.rtprep_participants <- function(x, max_words = 300L, ...) {
     "No participant remained."
   } else {
     paste0(
-      "The remaining ", n_part - n_excl, " ", .plural(n_part - n_excl, "participant"),
-      " contributed ", n_trials - n_trials_excluded, " of the ", n_trials,
-      " trials."
+      "The remaining ", n_part - n_excl, " ",
+      .plural(n_part - n_excl, "participant"), " contributed ",
+      n_trials - n_trials_excluded, " of the ", n_trials, " trials."
     )
   }
   if (input$n_missing_id > 0L) {
@@ -190,7 +190,8 @@ report_screening.rtprep_participants <- function(x, max_words = 300L, ...) {
       "% of their trials were not kept by the trial-level screen"
     ),
     trials = paste0(
-      n, " for fewer than ", .fmt(cr$min), " trials",
+      n, " for fewer than ", .fmt(cr$min), " ",
+      .plural(cr$min, "trial"),
       if (isTRUE(has_keep)) " left",
       if (cr$per == "cell") " in at least one cell"
     ),

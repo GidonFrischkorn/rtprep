@@ -100,8 +100,9 @@ gives p = .145.
 for the chance rate, with a Beta prior on the proportion correct, is above
 \code{bf}. It is the quantity \code{\link[=check_guessing]{check_guessing()}} returns for the same counts
 and prior, and it is two-sided: a participant far below chance is not
-flagged. With little data the Bayes factor stays near 1 and the
-participant is kept, the mirror image of \code{participant_chance()}.
+flagged; use \code{participant_chance()} or \code{participant_accuracy()} for that
+case. With little data the Bayes factor stays near 1 and the participant
+is kept, the mirror image of \code{participant_chance()}.
 }
 
 Accuracy is counted over the trials with a response, whether or not they
@@ -112,9 +113,9 @@ coded correct/error, not upper/lower boundary.
 than \code{max} of their trials were not kept by the trial-level screen; exactly
 \code{max} is kept. The share is a ratio of counts, so the bound is exact. Every
 trial with \code{keep = FALSE} counts, including those the screen returned as
-\code{"missing"}, so passing all the trials gives the share of trials lost
-however, and passing only the trials the rule saw gives the rule's share
-alone. It needs \code{keep}.
+\code{"missing"}. Pass every trial to get the share of trials lost for any reason;
+passing only the trials the rule saw gives the rule's share alone. It needs
+\code{keep}.
 
 \strong{Trials left.} \code{participant_trials()} excludes a participant with fewer
 than \code{min} trials left: the trials kept when \code{keep} is passed, all of them
@@ -140,12 +141,16 @@ every trial passed is read. With \code{keep} (the trial screen's decision), each
 criterion that reads a trial set says which: \code{trials = "all"} reads
 every trial, including those the trial screen dropped, and \code{trials = "kept"}
 reads only the kept ones. The statistic's column name carries the choice
-(\code{accuracy} against \code{accuracy_kept}).\tabular{ll}{
-   The analysis does \tab The call \cr
-   participants first, on all trials \tab no \code{keep}; screen trials afterwards among the kept participants \cr
-   trials first, participant statistics on what survived \tab all trials with \code{keep = .keep} and \code{trials = "kept"} \cr
-   trials first, but accuracy on everything \tab the same call with \code{participant_accuracy(..., trials = "all")} \cr
-   already filtered data \tab no \code{keep}; the function sees only what is left, and a participant who lost every trial is no longer in the data \cr
+(\code{accuracy} against \code{accuracy_kept}).
+\itemize{
+\item Participants first, on all trials: pass no \code{keep}, and screen trials
+afterwards among the kept participants.
+\item Trials first, participant statistics on what survived: pass all trials
+with \code{keep = .keep} and \code{trials = "kept"}.
+\item Trials first, but accuracy on everything: the same call with
+\code{participant_accuracy(..., trials = "all")}.
+\item Already filtered data: pass no \code{keep}. The function sees only what is
+left, and a participant who lost every trial is no longer in the data.
 }
 }
 \examples{

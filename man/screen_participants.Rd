@@ -65,7 +65,8 @@ long as \code{id}, for \code{dplyr::filter()}.
 }
 \details{
 No criterion is on by default. \code{criteria} takes one criterion or a list; the
-names of the list become the names of the criteria, and an unnamed element takes
+names of the list become the names of the criteria, and an unnamed element
+takes
 the criterion's own (\code{accuracy}, \code{chance}, \code{guessing}, \code{lost}, \code{trials},
 \code{cell_trials}, \code{rt}). Names are unique and begin with a letter, because they
 become column names and the tokens of \code{.reason}. See \link{participant_criteria}
@@ -84,6 +85,8 @@ Call it on the whole data set. Inside \code{dplyr::group_by()} or
 \code{mutate(.by = )} every call sees one participant, \code{participant_rt()} has
 nothing to compare them with and stops. \code{keep_participants()} inside a
 grouped \code{filter()} also reports once per group; call it ungrouped.
+The message of \code{keep_participants()} counts all trials of the participants
+it dropped, not only those the trial screen had kept.
 }
 \section{The table}{
 
@@ -127,8 +130,8 @@ trials, \code{filter(keep_participants(id, criteria, ...))} is the shorter route
 # trial screen first, then participants on what survived
 scr <- rt_screen(rt_example$rt, rule_mad(3), .by = rt_example$id)
 criteria <- list(
-  participant_accuracy(0.8, trials = "kept"),
-  participant_lost(0.05),
+  participant_accuracy(0.88, trials = "kept"),
+  participant_lost(0.10),
   participant_trials(180)
 )
 tab <- screen_participants(
@@ -145,9 +148,22 @@ kept <- keep_participants(
 table(kept)
 report_screening(tab)
 
+# the order matters: the same threshold on the kept trials and on all
+# trials excludes different participants
+on_kept <- screen_participants(
+  rt_example$id, participant_accuracy(0.88, trials = "kept"),
+  response = rt_example$response, keep = scr$.keep
+)
+on_all <- screen_participants(
+  rt_example$id, participant_accuracy(0.88, trials = "all"),
+  response = rt_example$response, keep = scr$.keep
+)
+as.data.frame(on_kept)[c("id", ".keep", "accuracy_kept")]
+as.data.frame(on_all)[c("id", ".keep", "accuracy")]
+
 # participants first, on every trial: no `keep`
 screen_participants(
-  rt_example$id, participant_accuracy(0.8),
+  rt_example$id, participant_accuracy(0.88),
   response = rt_example$response
 )
 
