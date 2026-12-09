@@ -143,7 +143,7 @@
 # labels paste the values together and a report has to say which variables the
 # criterion was computed within. A data frame or a named list supplies them; a
 # bare vector does not, and gets NA.
-.group_key <- function(.by, n) {
+.group_key <- function(.by, n, ref = "rt") {
   if (is.null(.by)) {
     return(list(id = rep(1L, n), labels = "all", names = NULL))
   }
@@ -160,10 +160,10 @@
     length(components) == 0L,
     "'.by' must have at least one grouping component."
   )
-  .stopif(
-    !all(vapply(components, length, integer(1)) == n),
-    "'.by' must have the same length as 'rt'."
-  )
+  size <- vapply(components, length, integer(1))
+  if (!all(size == n)) {
+    stop(.by_length_message(.by, components, size, n, ref), call. = FALSE)
+  }
 
   sep <- "\r"
   f <- interaction(components, drop = TRUE, sep = sep, lex.order = TRUE)
@@ -176,6 +176,26 @@
     id = as.integer(f),
     labels = gsub(sep, ".", levels(f), fixed = TRUE),
     names = nm
+  )
+}
+
+# The 0.1.0 sentence, plus a diagnosis when `.by` is an atomic vector or matrix
+# whose length is a whole multiple of the trials: that is what c() or cbind()
+# of several grouping columns gives, and nothing else says so.
+.by_length_message <- function(.by, components, size, n, ref) {
+  base <- paste0("'.by' must have the same length as '", ref, "'")
+  k <- if (!is.list(.by) && n > 0L) length(.by) / n else NA_real_
+  if (is.na(k) || k < 2 || k != round(k)) {
+    return(paste0(base, "."))
+  }
+  paste0(
+    base, ", but has ", length(.by), " values for ", n, " ",
+    if (identical(ref, "rt")) "response times" else "trials",
+    ": ", k, " times as many, which is what c() or cbind() of ", k,
+    " grouping columns gives. To group by several columns pass them as a ",
+    "list, `.by = list(a, b)`, or as a data frame (`dplyr::pick(a, b)` ",
+    "inside a dplyr verb). Or leave '.by' out and group the surrounding ",
+    "call, as in `dplyr::mutate(rt_screen(rt, rule), .by = c(a, b))`."
   )
 }
 

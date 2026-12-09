@@ -1,5 +1,10 @@
 # rtprep (development version)
 
+* A `.by` built with `c()` or `cbind()` from several columns now gets an error
+  that says so and gives the two fixes (`list(id, condition)`, or the grouping
+  of the surrounding `mutate()`), instead of only "must have the same length".
+  The first sentence is unchanged.
+
 * New `rt_describe()` returns the per-cell descriptive statistics a classical
   analysis needs: trial counts, accuracy, and the mean, median and standard
   deviation of correct and of error response times, with quantiles on request.
