@@ -1,3 +1,7 @@
+.rexgauss <- function(n, mu, sigma, tau) {
+  stats::rnorm(n, mu, sigma) + stats::rexp(n, rate = 1 / tau)
+}
+
 # The contaminated ex-Gaussian sample the mixture tests share: a clean core
 # (mu 0.45, sigma 0.05, tau 0.15) followed by contaminants uniform on `contam`.
 # Draws come in that order, core first, so a caller that seeds before the call
