@@ -5,6 +5,8 @@
 # apply_rule() methods assume clean input so the per-group inner loop stays
 # allocation-light at simulation scale.
 
+`%||%` <- function(x, y) if (is.null(x)) y else x
+
 .stopif <- function(cond, msg) {
   if (isTRUE(cond)) stop(msg, call. = FALSE)
   invisible(NULL)
@@ -34,32 +36,11 @@
   invisible(NULL)
 }
 
-.check_string <- function(x, name) {
-  .stopif(
-    !is.character(x) || length(x) != 1L || is.na(x) || !nzchar(x),
-    paste0("'", name, "' must be a single non-empty string.")
-  )
-  invisible(NULL)
-}
-
 .check_flag <- function(x, name) {
   .stopif(
     !is.logical(x) || length(x) != 1L || is.na(x),
     paste0("'", name, "' must be TRUE or FALSE.")
   )
-  invisible(NULL)
-}
-
-# Whole numbers of trials or responses, NA allowed, for the functions that
-# vectorise over the rows of a summary table. Unlike .check_count() this allows
-# zero, because an empty cell is a legitimate thing to summarise; a missing
-# count is a missing answer downstream, not an error here.
-.check_wholes <- function(x, name) {
-  observed <- x[!is.na(x)]
-  ok <- (is.numeric(x) || all(is.na(x))) &&
-    !any(observed < 0) &&
-    !any(abs(observed - round(observed)) > .Machine$double.eps^0.5)
-  .stopif(!ok, paste0("'", name, "' must be whole numbers of at least 0."))
   invisible(NULL)
 }
 
@@ -196,6 +177,13 @@
     labels = gsub(sep, ".", levels(f), fixed = TRUE),
     names = nm
   )
+}
+
+# Trial positions `x` cut by group id, one element per group in key order, empty
+# for a group none of them belong to. Shared by every function that has to
+# count within the cells rt_screen() fitted.
+.split_by_id <- function(x, id, n_groups) {
+  split(x, factor(id, levels = seq_len(n_groups)))
 }
 
 # Inclusive bounds: a trial is flagged only when strictly outside.

@@ -362,16 +362,18 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
   out
 }
 
+.check_string <- function(x, name) {
+  .stopif(
+    !is.character(x) || length(x) != 1L || is.na(x) || !nzchar(x),
+    paste0("'", name, "' must be a single non-empty string.")
+  )
+  invisible(NULL)
+}
+
 # Formals of any function, primitives included, where formals() is NULL.
 .fun_formals <- function(fun) {
   nms <- names(formals(args(fun)))
   if (is.null(nms)) character() else nms
-}
-
-# Everything the engine can hand a rule's own function, by name. `label` is
-# stored on the rule like any other value, so a function may declare it.
-.rule_supply_names <- function(rule, grouped) {
-  c("rt", "response", "rule", if (grouped) "idx_by_group", names(rule))
 }
 
 # Checked when the rule is built, so a function that asks for something the
@@ -389,13 +391,23 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
     )
   )
 
-  supply <- .rule_supply_names(rule, grouped)
+  # `label` is stored on the rule like any other value, so a function may
+  # declare it.
+  supply <- c(
+    "rt", "response", "rule", if (grouped) "idx_by_group", names(rule)
+  )
   # a formal with a default is left alone: the engine simply does not pass it
   # and the default applies, which is ordinary R. One without a default would
   # be an error at call time, so it is an error here instead, where the message
-  # can say what went wrong.
-  required <- .fun_formals_required(fun)
-  unknown <- setdiff(required, supply)
+  # can say what went wrong. A formal with no default holds the empty symbol,
+  # the only symbol whose name is the empty string; `...` is never supplied.
+  fmls <- formals(args(fun))
+  no_default <- vapply(
+    fmls,
+    function(d) is.symbol(d) && !nzchar(as.character(d)),
+    logical(1)
+  )
+  unknown <- setdiff(names(fmls)[no_default], c(supply, "..."))
   .stopif(
     length(unknown) > 0L,
     paste0(
@@ -407,22 +419,6 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
     )
   )
   invisible(NULL)
-}
-
-# Formals with no default, `...` excluded: the ones the engine has to supply.
-.fun_formals_required <- function(fun) {
-  fmls <- formals(args(fun))
-  if (is.null(fmls)) {
-    return(character())
-  }
-  # a formal with no default holds the empty symbol, which is the only symbol
-  # whose name is the empty string
-  no_default <- vapply(
-    fmls,
-    function(d) is.symbol(d) && !nzchar(as.character(d)),
-    logical(1)
-  )
-  setdiff(names(fmls)[no_default], "...")
 }
 
 #' A screening rule from a function, in one call

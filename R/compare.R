@@ -134,9 +134,7 @@ screen_compare <- function(rt, rules, response = NULL, .by = NULL,
   # once rather than rescanned per rule. Missing trials are keyed here, unlike
   # in rt_screen(), because "missing" is one of the reasons being counted.
   keyed <- which(!is.na(key$id))
-  idx_by_group <- split(
-    keyed, factor(key$id[keyed], levels = seq_along(key$labels))
-  )
+  idx_by_group <- .split_by_id(keyed, key$id[keyed], length(key$labels))
 
   # a reason named like one of the columns beside it gets a suffix instead of
   # overwriting that column
@@ -208,6 +206,30 @@ screen_compare <- function(rt, rules, response = NULL, .by = NULL,
     )
   })
   out <- do.call(rbind, rows)
+  row.names(out) <- NULL
+  out
+}
+
+# rbind() that tolerates rows with different columns, filling the gaps with NA.
+# Groups can differ when a rule reports nothing for an empty group.
+.rbind_fill <- function(rows) {
+  rows <- rows[!vapply(rows, is.null, logical(1))]
+  if (length(rows) == 0L) {
+    # every group key was missing: still a data frame, just an empty one
+    return(data.frame(
+      .group = character(0), n_trials = integer(0),
+      n_dropped = integer(0), prop_dropped = numeric(0),
+      stringsAsFactors = FALSE
+    ))
+  }
+
+  all_names <- unique(unlist(lapply(rows, names)))
+  padded <- lapply(rows, function(r) {
+    missing_cols <- setdiff(all_names, names(r))
+    for (nm in missing_cols) r[[nm]] <- NA
+    r[all_names]
+  })
+  out <- do.call(rbind, padded)
   row.names(out) <- NULL
   out
 }
@@ -319,5 +341,6 @@ plot.rtprep_comparison <- function(x, ...) {
 }
 
 # ggplot2 needs the column, not the value, and rtprep cannot use .data without
-# depending on rlang.
+# depending on rlang. Indexing the column inside aes() draws a deprecation
+# warning from ggplot2; a call through this function does not.
 .data_col <- function(dat, name) dat[[name]]

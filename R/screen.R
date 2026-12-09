@@ -171,16 +171,15 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
   fits <- vector("list", length(groups))
 
   # Split once rather than rescanning the whole trial vector per group, which
-  # is quadratic in participants at fixed trials each.
+  # is quadratic in participants at fixed trials each. `within` numbers the
+  # observed trials; `idx_by_group` gives the same trials their input positions.
   obs <- which(observed)
-  idx_by_group <- split(obs, factor(key$id[obs], levels = seq_along(groups)))
+  within <- .split_by_id(seq_along(obs), key$id[obs], length(groups))
+  idx_by_group <- lapply(within, function(w) obs[w])
 
   if (grouped) {
     # A rule that pools across groups sees them all at once. It gets only the
     # observed trials, renumbered, so it never has to reason about missingness.
-    within <- split(
-      seq_along(obs), factor(key$id[obs], levels = seq_along(groups))
-    )
     nonempty <- lengths(within) > 0L
     res <- apply_rule_grouped(
       .subset_rule(rule, obs), rt[obs], response[obs], within[nonempty]
@@ -225,9 +224,7 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
     stringsAsFactors = FALSE
   )
   fits_table <- .assemble_fits(groups, idx_by_group, .keep, fits)
-  .warn_bounds(fits_table)
-  .warn_inverted(fits_table)
-  .warn_unconverged(fits_table)
+  .warn_fits(fits_table)
   attr(out, "fits") <- fits_table
   attr(out, "policy") <- policy
   attr(out, "threshold") <- threshold
@@ -335,9 +332,6 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
   attr(scr, "fits")
 }
 
-# Report failed fits once for the whole call rather than once per group, where
-# warning inside the group loop would emit one per subject. The per-group detail
-# stays in attr(x, "fits").
 # A composite prefixes each component's diagnostics with its position, so these
 # match by suffix: `converged` and `r1_converged` are the same column reported
 # by a rule that is on its own and by one inside a combination. Matching the
@@ -351,61 +345,51 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
   unname(as.list(fits[hit]))
 }
 
-.warn_unconverged <- function(fits) {
-  cols <- .fit_cols(fits, "converged")
-  if (length(cols) == 0L) {
-    return(invisible(NULL))
+# Failed fits are reported once for the whole call rather than once per group,
+# where a warning inside the group loop would emit one per subject. The
+# per-group detail stays in attr(x, "fits"). Bounds are resolved once per group,
+# so a rule that reports them flags the two conditions worth mentioning and the
+# engine says them once. An accuracy-informed fit whose valid component came out
+# less accurate than a guess has swapped its labels: reported rather than
+# constrained, because it usually means the two components are not separable at
+# this contamination rate, which is a finding rather than a nuisance.
+.warn_fits <- function(fits) {
+  total <- function(cols) sum(vapply(cols, sum, numeric(1), na.rm = TRUE))
+
+  n_bounds <- total(.fit_cols(fits, "bound_inverted"))
+  .warnif(n_bounds > 0L, paste0(
+    "Contaminant bounds resolved to lower >= upper for ", n_bounds,
+    " group(s); the buffered data range was used instead."
+  ))
+  if (length(.fit_cols(fits, "bound_inverted")) > 0L) {
+    fast <- .fit_cols(fits, "bound_excludes_fast")
+    slow <- .fit_cols(fits, "bound_excludes_slow")
+    n_narrow <- sum(vapply(seq_along(fast), function(i) {
+      sum(fast[[i]] | slow[[i]], na.rm = TRUE)
+    }, numeric(1)))
+    .warnif(n_narrow > 0L, paste0(
+      "Contaminant bounds exclude observed trials in ", n_narrow,
+      " group(s); those trials cannot be classified as contaminants."
+    ))
   }
+
+  n_swapped <- total(.fit_cols(fits, "accuracy_inverted"))
+  .warnif(n_swapped > 0L, paste0(
+    "In ", n_swapped, " group(s) the fitted decision process came out less ",
+    "accurate than chance, which means the mixture labelled its components ",
+    "the wrong way round. Treat those fits as uninformative."
+  ))
+
   # groups that were never fitted have NA here and belong in neither count
-  fitted <- sum(vapply(cols, function(c) sum(!is.na(c)), integer(1)))
-  n_failed <- sum(vapply(cols, function(c) sum(!c, na.rm = TRUE), integer(1)))
+  converged <- .fit_cols(fits, "converged")
+  fitted <- sum(vapply(converged, function(c) sum(!is.na(c)), integer(1)))
+  n_failed <- sum(vapply(
+    converged, function(c) sum(!c, na.rm = TRUE), integer(1)
+  ))
   .warnif(n_failed > 0L, paste0(
     "The model fit did not converge for ", n_failed, " of ", fitted,
     " fitted group(s); those trials were all kept. ",
     "See attr(x, \"fits\") for which."
-  ))
-  invisible(NULL)
-}
-
-# An accuracy-informed fit whose valid component came out less accurate than a
-# guess has swapped its labels. Reported rather than constrained: it usually
-# means the two components are not separable at this contamination rate, which
-# is a finding rather than a nuisance.
-.warn_inverted <- function(fits) {
-  cols <- .fit_cols(fits, "accuracy_inverted")
-  if (length(cols) == 0L) {
-    return(invisible(NULL))
-  }
-  n_inverted <- sum(vapply(cols, sum, numeric(1), na.rm = TRUE))
-  .warnif(n_inverted > 0L, paste0(
-    "In ", n_inverted, " group(s) the fitted decision process came out less ",
-    "accurate than chance, which means the mixture labelled its components ",
-    "the wrong way round. Treat those fits as uninformative."
-  ))
-  invisible(NULL)
-}
-
-# Bounds are resolved once per group, so a rule that reports them flags the two
-# conditions worth mentioning and lets the engine say them once.
-.warn_bounds <- function(fits) {
-  cols <- .fit_cols(fits, "bound_inverted")
-  if (length(cols) == 0L) {
-    return(invisible(NULL))
-  }
-  n_inverted <- sum(vapply(cols, sum, numeric(1), na.rm = TRUE))
-  .warnif(n_inverted > 0L, paste0(
-    "Contaminant bounds resolved to lower >= upper for ", n_inverted,
-    " group(s); the buffered data range was used instead."
-  ))
-
-  fast <- .fit_cols(fits, "bound_excludes_fast")
-  slow <- .fit_cols(fits, "bound_excludes_slow")
-  n_narrow <- sum(vapply(seq_along(fast), function(i) {
-    sum(fast[[i]] | slow[[i]], na.rm = TRUE)
-  }, numeric(1)))
-  .warnif(n_narrow > 0L, paste0(
-    "Contaminant bounds exclude observed trials in ", n_narrow,
-    " group(s); those trials cannot be classified as contaminants."
   ))
   invisible(NULL)
 }
@@ -437,20 +421,14 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
     return(base)
   }
 
-  rule_cols <- .fill_fits(fits)
-  if (is.null(rule_cols)) base else cbind(base, rule_cols)
-}
-
-# Stack the rules' one-row fit data frames in group order, column by column.
-# Groups the rule never fitted, and columns it did not report for every group,
-# are filled with NA -- the same answer as rbind()ing padded rows, without
-# building and binding one data frame per group.
-.fill_fits <- function(fits) {
+  # Stack the rules' one-row fit data frames in group order, column by column.
+  # Groups the rule never fitted, and columns it did not report for every
+  # group, are filled with NA -- the same answer as rbind()ing padded rows,
+  # without building and binding one data frame per group.
   present <- !vapply(fits, is.null, logical(1))
   if (!any(present)) {
-    return(NULL)
+    return(base)
   }
-
   all_names <- unique(unlist(lapply(fits[present], names)))
   cols <- lapply(all_names, function(nm) {
     unlist(
@@ -459,34 +437,10 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
     )
   })
   names(cols) <- all_names
-  do.call(
+  cbind(base, do.call(
     data.frame,
     c(cols, list(check.names = FALSE, stringsAsFactors = FALSE))
-  )
-}
-
-# rbind() that tolerates rows with different columns, filling the gaps with NA.
-# Groups can differ when a rule reports nothing for an empty group.
-.rbind_fill <- function(rows) {
-  rows <- rows[!vapply(rows, is.null, logical(1))]
-  if (length(rows) == 0L) {
-    # every group key was missing: still a data frame, just an empty one
-    return(data.frame(
-      .group = character(0), n_trials = integer(0),
-      n_dropped = integer(0), prop_dropped = numeric(0),
-      stringsAsFactors = FALSE
-    ))
-  }
-
-  all_names <- unique(unlist(lapply(rows, names)))
-  padded <- lapply(rows, function(r) {
-    missing_cols <- setdiff(all_names, names(r))
-    for (nm in missing_cols) r[[nm]] <- NA
-    r[all_names]
-  })
-  out <- do.call(rbind, padded)
-  row.names(out) <- NULL
-  out
+  ))
 }
 
 # The apply_rule() generic and its contract live in R/extend.R, because both are
@@ -518,15 +472,11 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
   do.call(ctor, unclass(rule)[intersect(names(formals(ctor)), names(rule))])
 }
 
-# Parameters that hold one value per trial and must be cut down to the group
-# before dispatch. Recycling them instead is a wrong answer under a warning.
-.per_trial_fields <- function(rule) {
-  fields <- attr(rule, "per_trial")
-  if (is.null(fields)) character() else fields
-}
-
+# Parameters named in the "per_trial" attribute hold one value per trial and
+# must be cut down to the group before dispatch. Recycling them instead is a
+# wrong answer under a warning.
 .subset_rule <- function(rule, idx) {
-  for (nm in .per_trial_fields(rule)) rule[[nm]] <- rule[[nm]][idx]
+  for (nm in attr(rule, "per_trial")) rule[[nm]] <- rule[[nm]][idx]
   # a composite holds its components in `rules`, and one of them may carry
   # per-trial values of its own
   if (!is.null(.components(rule))) {
@@ -538,7 +488,7 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
 # Every per-trial field the rule carries, its components included, so the
 # length check at the public boundary reaches inside a composite.
 .per_trial_lengths <- function(rule) {
-  own <- lapply(.per_trial_fields(rule), function(nm) {
+  own <- lapply(attr(rule, "per_trial"), function(nm) {
     stats::setNames(length(rule[[nm]]), nm)
   })
   nested <- if (is.null(.components(rule))) {
