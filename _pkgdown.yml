@@ -42,8 +42,11 @@ reference:
       - report_screening
       - rtprep_report
   - title: Aggregation and estimation
-    desc: From surviving trials to EZ-diffusion inputs and parameters.
+    desc: >
+      From surviving trials to descriptive statistics per cell, and to
+      EZ-diffusion inputs and parameters.
     contents:
+      - rt_describe
       - rt_summary
       - adjust_accuracy
       - ez_ddm

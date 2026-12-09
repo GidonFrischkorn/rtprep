@@ -102,6 +102,11 @@ survivors are summarised \emph{as}. They fail differently, so \code{rtprep} keep
 apart and makes both comparable: the same trials summarised three ways can
 give three different parameter estimates, and that is a preprocessing choice
 as consequential as the exclusion rule.
+
+This function returns the inputs of the EZ-diffusion equations. For
+per-cell means, medians, standard deviations, accuracy and quantiles of the
+correct response times, as a classical analysis needs them, use
+\code{\link[=rt_describe]{rt_describe()}}.
 }
 \section{Two ways of not letting contaminants count}{
 \code{method = "mixture"} reads its moments from the \emph{parametric component}, not
@@ -184,6 +189,7 @@ Bayesian hypothesis testing with the hierarchical EZ-DDM. \emph{Behavior Researc
 Methods}, \emph{58}(7), 177. \doi{10.3758/s13428-026-03066-1}
 }
 \seealso{
+\code{\link[=rt_describe]{rt_describe()}} for descriptive statistics per cell,
 \code{\link[=ez_ddm]{ez_ddm()}} to invert these statistics into parameters,
 \code{\link[=adjust_accuracy]{adjust_accuracy()}} to correct the counts for contamination,
 \code{\link[=rt_screen]{rt_screen()}} to decide which trials get here.

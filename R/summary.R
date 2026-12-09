@@ -7,6 +7,11 @@
 #' give three different parameter estimates, and that is a preprocessing choice
 #' as consequential as the exclusion rule.
 #'
+#' This function returns the inputs of the EZ-diffusion equations. For
+#' per-cell means, medians, standard deviations, accuracy and quantiles of the
+#' correct response times, as a classical analysis needs them, use
+#' [rt_describe()].
+#'
 #' @inheritParams rt_screen
 #' @param response Optional response coding of the same length as `rt`, in any
 #'   form [rt_screen()] accepts. Required for `version = "4par"`; without it
@@ -136,7 +141,8 @@
 #' Bayesian hypothesis testing with the hierarchical EZ-DDM. *Behavior Research
 #' Methods*, *58*(7), 177. \doi{10.3758/s13428-026-03066-1}
 #'
-#' @seealso [ez_ddm()] to invert these statistics into parameters,
+#' @seealso [rt_describe()] for descriptive statistics per cell,
+#'   [ez_ddm()] to invert these statistics into parameters,
 #'   [adjust_accuracy()] to correct the counts for contamination,
 #'   [rt_screen()] to decide which trials get here.
 #'

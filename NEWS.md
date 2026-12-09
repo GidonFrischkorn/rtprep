@@ -1,5 +1,11 @@
 # rtprep (development version)
 
+* New `rt_describe()` returns the per-cell descriptive statistics a classical
+  analysis needs: trial counts, accuracy, and the mean, median and standard
+  deviation of correct and of error response times, with quantiles on request.
+  With `.by` it returns one row per cell; without, one row, so it works inside
+  `dplyr::reframe()`. `rt_summary()` still returns the EZ-diffusion inputs.
+
 * `check_guessing()` now checks `rt` as `rt_screen()` does: text, non-positive
   and infinite response times are errors, and values that look like
   milliseconds give the usual warning. Before, they were accepted and gave an
