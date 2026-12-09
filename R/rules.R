@@ -700,14 +700,7 @@ rule_mixture <- function(
     lower = 0, upper = 1,
     incl_lower = FALSE, incl_upper = FALSE
   )
-  .check_scalar(init, "init",
-    lower = 0, upper = 1,
-    incl_lower = FALSE, incl_upper = FALSE
-  )
-  .check_scalar(max_prop, "max_prop", lower = 0, upper = 1, incl_lower = FALSE)
-  .stopif(init >= max_prop, "'init' must be less than 'max_prop'.")
-  .check_count(maxit, "maxit")
-  .check_scalar(tol, "tol", lower = 0, incl_lower = FALSE)
+  .check_mixture_controls(init, max_prop, maxit, tol)
 
   label <- paste0(
     "mixture(", distribution, if (use_accuracy) ", accuracy", ")"
@@ -744,6 +737,20 @@ rule_mixture <- function(
     references = c("ratcliff2002", if (use_accuracy) "liu2020"),
     needs_response = use_accuracy
   )
+}
+
+# The mixture fit's controls, checked for rule_mixture() and for the `...` of
+# rt_summary(method = "mixture") alike.
+.check_mixture_controls <- function(init, max_prop, maxit, tol) {
+  .check_scalar(init, "init",
+    lower = 0, upper = 1,
+    incl_lower = FALSE, incl_upper = FALSE
+  )
+  .check_scalar(max_prop, "max_prop", lower = 0, upper = 1, incl_lower = FALSE)
+  .stopif(init >= max_prop, "'init' must be less than 'max_prop'.")
+  .check_count(maxit, "maxit")
+  .check_scalar(tol, "tol", lower = 0, incl_lower = FALSE)
+  invisible(NULL)
 }
 
 # Contaminant bounds are either numbers or the strings "min"/"max", which

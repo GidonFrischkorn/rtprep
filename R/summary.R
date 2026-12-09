@@ -280,58 +280,76 @@ rt_summary <- function(rt, response = NULL,
 # trials is noise wearing a number's clothes.
 .rt_moments <- function(x, w, method, distribution, robust_scale, trim,
                         min_trials, bound, mixture_args) {
-  empty <- list(mean = NA_real_, var = NA_real_, contaminant_prop = NA_real_)
   # Weights are counted by Kish's effective sample size, sum(w)^2 / sum(w^2),
   # not by how many rows arrived. Two trials at weight 1 among 98 at weight 0
   # is two trials' worth of information, and min_trials exists precisely to
   # stop that being reported as a number.
-  effective_n <- if (is.null(w)) length(x) else .effective_n(w)
+  effective_n <- if (is.null(w)) {
+    length(x)
+  } else if (sum(w) <= 0) {
+    0
+  } else {
+    sum(w)^2 / sum(w^2)
+  }
   if (length(x) < min_trials || effective_n < min_trials) {
-    return(empty)
+    return(list(mean = NA_real_, var = NA_real_, contaminant_prop = NA_real_))
   }
 
-  simple <- function() {
-    if (is.null(w)) {
-      list(mean = mean(x), var = stats::var(x), contaminant_prop = NA_real_)
-    } else {
-      .weighted_moments(x, w)
-    }
-  }
-  robust <- function() {
-    scale <- switch(robust_scale,
-      iqr = (stats::IQR(x) / 1.349)^2,
-      mad = stats::mad(x)^2
+  if (method == "mixture") {
+    # analytic moments of the fitted response time component
+    fit <- .fit_rt_mixture(
+      x, distribution, bound,
+      mixture_args$init, mixture_args$max_prop, mixture_args$maxit,
+      mixture_args$tol
     )
-    list(mean = stats::median(x), var = scale, contaminant_prop = NA_real_)
-  }
-
-  trimmed <- function() {
-    w <- .winsorized_moments(x, trim)
-    list(mean = w$mean_trimmed, var = w$var, contaminant_prop = NA_real_)
-  }
-  winsorized <- function() {
-    w <- .winsorized_moments(x, trim)
-    list(mean = w$mean_winsorized, var = w$var, contaminant_prop = NA_real_)
+    if (fit$converged) {
+      m <- .dist_moments(fit$par, distribution)
+      return(list(
+        mean = unname(m$mean), var = unname(m$var),
+        contaminant_prop = fit$contaminant_prop
+      ))
+    }
+    warning(
+      "The mixture fit did not converge; using robust moments instead.",
+      call. = FALSE
+    )
+    method <- "robust"
   }
 
   switch(method,
-    simple = simple(),
-    robust = robust(),
-    trimmed = trimmed(),
-    winsorized = winsorized(),
-    mixture = {
-      fit <- .mixture_moments(x, distribution, bound, mixture_args)
-      if (is.null(fit)) {
-        warning(
-          "The mixture fit did not converge; using robust moments instead.",
-          call. = FALSE
-        )
-        robust()
-      } else {
-        fit
-      }
+    simple = if (is.null(w)) {
+      list(mean = mean(x), var = stats::var(x), contaminant_prop = NA_real_)
+    } else {
+      .weighted_moments(x, w)
+    },
+    robust = list(
+      mean = stats::median(x),
+      var = switch(robust_scale,
+        iqr = (stats::IQR(x) / 1.349)^2,
+        mad = stats::mad(x)^2
+      ),
+      contaminant_prop = NA_real_
+    ),
+    trimmed = {
+      m <- .winsorized_moments(x, trim)
+      list(mean = m$mean_trimmed, var = m$var, contaminant_prop = NA_real_)
+    },
+    winsorized = {
+      m <- .winsorized_moments(x, trim)
+      list(mean = m$mean_winsorized, var = m$var, contaminant_prop = NA_real_)
     }
   )
+}
+
+# Weighted sample moments. The variance denominator treats the weights as
+# reliability weights -- .prob is a probability, not a count -- and reduces to
+# n - 1 when they are equal.
+.weighted_moments <- function(x, w) {
+  total <- sum(w)
+  mu <- sum(w * x) / total
+  denom <- total - sum(w^2) / total
+  variance <- if (denom > 0) sum(w * (x - mu)^2) / denom else NA_real_
+  list(mean = mu, var = variance, contaminant_prop = NA_real_)
 }
 
 # Trimmed and Winsorized location, and a variance on the scale the EZ equations
@@ -355,14 +373,6 @@ rt_summary <- function(rt, response = NULL,
 # variance of the trimmed *mean*, scaled by n -- and using it here would report
 # a variance 6% high at trim = 0.1 and 14% high at trim = 0.2, which ez_ddm()
 # would read as a slower drift.
-.winsorized_scale <- function(trim) {
-  if (trim <= 0) {
-    return(1)
-  }
-  z <- stats::qnorm(1 - trim)
-  (1 - 2 * trim) - 2 * z * stats::dnorm(z) + 2 * trim * z^2
-}
-
 .winsorized_moments <- function(x, trim) {
   n <- length(x)
   k <- floor(n * trim)
@@ -371,6 +381,8 @@ rt_summary <- function(rt, response = NULL,
       mean_trimmed = mean(x), mean_winsorized = mean(x), var = stats::var(x)
     ))
   }
+  z <- stats::qnorm(1 - trim)
+  scale <- (1 - 2 * trim) - 2 * z * stats::dnorm(z) + 2 * trim * z^2
   sorted <- sort(x)
   pulled <- sorted
   pulled[seq_len(k)] <- sorted[k + 1L]
@@ -378,43 +390,7 @@ rt_summary <- function(rt, response = NULL,
   list(
     mean_trimmed = mean(sorted[seq.int(k + 1L, n - k)]),
     mean_winsorized = mean(pulled),
-    var = stats::var(pulled) / .winsorized_scale(trim)
-  )
-}
-
-# Kish's effective sample size: how many equally weighted trials carry the same
-# information as this weight vector.
-.effective_n <- function(w) {
-  total <- sum(w)
-  if (total <= 0) 0 else total^2 / sum(w^2)
-}
-
-# Weighted sample moments. The variance denominator treats the weights as
-# reliability weights -- .prob is a probability, not a count -- and reduces to
-# n - 1 when they are equal.
-.weighted_moments <- function(x, w) {
-  total <- sum(w)
-  mu <- sum(w * x) / total
-  denom <- total - sum(w^2) / total
-  variance <- if (denom > 0) sum(w * (x - mu)^2) / denom else NA_real_
-  list(mean = mu, var = variance, contaminant_prop = NA_real_)
-}
-
-# Analytic moments of the fitted response time component. NULL when the fit
-# fails, so the caller can fall back.
-.mixture_moments <- function(x, distribution, bound, args) {
-  fit <- .fit_rt_mixture(
-    x, distribution, bound,
-    args$init, args$max_prop, args$maxit, args$tol
-  )
-  if (!fit$converged) {
-    return(NULL)
-  }
-
-  m <- .dist_moments(fit$par, distribution)
-  list(
-    mean = unname(m$mean), var = unname(m$var),
-    contaminant_prop = fit$contaminant_prop
+    var = stats::var(pulled) / scale
   )
 }
 
@@ -431,27 +407,25 @@ rt_summary <- function(rt, response = NULL,
     paste(known, collapse = ", "), "."
   ))
 
-  args <- utils::modifyList(
-    list(
-      bound = c("min", "max"), init = 0.05, max_prop = 0.5,
-      maxit = 500, tol = 1e-6
-    ),
-    dots
-  )
-  # the same checks rule_mixture() runs, so the two entry points agree
+  # the defaults and the checks are rule_mixture()'s own, so the two entry
+  # points agree
+  args <- utils::modifyList(lapply(formals(rule_mixture)[known], eval), dots)
   args$bound <- .check_bound(args$bound)
-  .check_scalar(args$init, "init",
-    lower = 0, upper = 1,
-    incl_lower = FALSE, incl_upper = FALSE
-  )
-  .check_scalar(args$max_prop, "max_prop",
-    lower = 0, upper = 1,
-    incl_lower = FALSE
-  )
-  .stopif(args$init >= args$max_prop, "'init' must be less than 'max_prop'.")
-  .check_count(args$maxit, "maxit")
-  .check_scalar(args$tol, "tol", lower = 0, incl_lower = FALSE)
+  .check_mixture_controls(args$init, args$max_prop, args$maxit, args$tol)
   args
+}
+
+# Whole numbers of trials or responses, NA allowed, for the functions that
+# vectorise over the rows of a summary table. Unlike .check_count() this allows
+# zero, because an empty cell is a legitimate thing to summarise; a missing
+# count is a missing answer downstream, not an error here.
+.check_wholes <- function(x, name) {
+  observed <- x[!is.na(x)]
+  ok <- (is.numeric(x) || all(is.na(x))) &&
+    !any(observed < 0) &&
+    !any(abs(observed - round(observed)) > .Machine$double.eps^0.5)
+  .stopif(!ok, paste0("'", name, "' must be whole numbers of at least 0."))
+  invisible(NULL)
 }
 
 #' Correct accuracy counts for contamination

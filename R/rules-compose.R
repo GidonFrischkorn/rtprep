@@ -76,16 +76,18 @@
 #' @name rules_compose
 NULL
 
-.compose_rule <- function(subclass, verb, rules, ...) {
+.compose_rule <- function(subclass, rules, ...) {
   .stopif(
     length(rules) < 2L,
-    paste0("'", verb, "' needs at least two rules; got ", length(rules), ".")
+    paste0(
+      "'", subclass, "' needs at least two rules; got ", length(rules), "."
+    )
   )
   bad <- !vapply(rules, inherits, logical(1), "rtprep_rule")
   .stopif(
     any(bad),
     paste0(
-      "Every argument to '", verb, "' must be a rule object, e.g. from ",
+      "Every argument to '", subclass, "' must be a rule object, e.g. from ",
       "rule_sd(). Got ", paste(unique(vapply(rules[bad], function(r) {
         class(r)[1]
       }, character(1))), collapse = ", "), "."
@@ -99,15 +101,16 @@ NULL
   .stopif(
     any(across),
     paste0(
-      "rule_", verb, "() cannot combine '", labels[across][1], "': it works ",
-      "across every group at once, which a combination of rules does not. ",
+      "rule_", subclass, "() cannot combine '", labels[across][1],
+      "': it works across every group at once, which a combination of rules ",
+      "does not. ",
       "Screen it with its own rt_screen() call and combine the .keep ",
       "columns of the two screens."
     )
   )
   new_rule(
     subclass,
-    label = paste0(verb, "(", paste(labels, collapse = ", "), ")"),
+    label = paste0(subclass, "(", paste(labels, collapse = ", "), ")"),
     rules = unname(rules),
     ...,
     needs_response = any(vapply(
@@ -128,20 +131,20 @@ NULL
 #' @rdname rules_compose
 #' @export
 rule_all <- function(...) {
-  .compose_rule("all", "all", list(...))
+  .compose_rule("all", list(...))
 }
 
 #' @rdname rules_compose
 #' @export
 rule_any <- function(...) {
-  .compose_rule("any", "any", list(...))
+  .compose_rule("any", list(...))
 }
 
 #' @rdname rules_compose
 #' @export
 rule_then <- function(..., threshold = 0.5) {
   .check_scalar(threshold, "threshold", lower = 0, upper = 1)
-  .compose_rule("then", "then", list(...), threshold = threshold)
+  .compose_rule("then", list(...), threshold = threshold)
 }
 
 .describe_composite <- function(x) {

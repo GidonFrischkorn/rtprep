@@ -165,10 +165,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   .check_scalar(threshold, "threshold", lower = 0, upper = 1)
 
   if (!is.null(groups)) {
-    .stopif(
-      !is.character(groups) || anyNA(groups) || !all(nzchar(groups)),
-      "'groups' must be a character vector of column names."
-    )
+    .check_groups(groups)
     absent <- setdiff(groups, names(x))
     .stopif(
       length(absent) > 0L,
@@ -185,9 +182,8 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   # refitted: a per-cell drop rate needs only .keep and the grouping columns.
   key <- .group_key(if (is.null(groups)) NULL else x[groups], nrow(x))
   observed <- is.na(x$.reason) | x$.reason != "missing"
-  idx_by_group <- split(
-    which(observed),
-    factor(key$id[observed], levels = seq_along(key$labels))
+  idx_by_group <- .split_by_id(
+    which(observed), key$id[observed], length(key$labels)
   )
   fits <- .assemble_fits(
     key$labels, idx_by_group, x$.keep, vector("list", length(key$labels))
@@ -206,20 +202,23 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 
 # nolint end
 
-`%||%` <- function(x, y) if (is.null(x)) y else x
+.check_groups <- function(groups) {
+  .stopif(
+    !is.character(groups) || anyNA(groups) || !all(nzchar(groups)),
+    "'groups' must be a character vector of column names."
+  )
+}
 
 .resolve_groups <- function(groups, stored, n_cells) {
   if (!is.null(groups)) {
-    .stopif(
-      !is.character(groups) || anyNA(groups) || !all(nzchar(groups)),
-      "'groups' must be a character vector of column names."
-    )
+    .check_groups(groups)
     if (!is.null(stored) && length(stored) != length(groups)) {
-      .stopif(TRUE, paste0(
+      stop(
         "'groups' names ", length(groups), " variable",
         if (length(groups) != 1L) "s", ", but the screen was grouped by ",
-        length(stored), "."
-      ))
+        length(stored), ".",
+        call. = FALSE
+      )
     }
     return(groups)
   }
@@ -230,7 +229,32 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
                          policy, threshold, max_words, staged) {
   .check_count(max_words, "max_words")
   rule <- .refresh_rule(rule)
-  num <- .report_numbers(keep, reason, fits)
+  # The decomposition the paragraph depends on. n_excluded and n_screened equal
+  # sum(fits$n_dropped) and sum(fits$n_trials) by construction, so the prose and
+  # screen_fits() cannot disagree.
+  n_total <- length(keep)
+  n_missing <- sum(!is.na(reason) & reason == "missing")
+  n_screened <- n_total - n_missing
+  n_excluded <- sum(!keep) - n_missing
+
+  flagged <- reason[!is.na(reason) & reason != "missing"]
+  ok <- !is.na(fits$prop_dropped)
+  num <- list(
+    n_total = n_total, n_missing = n_missing, n_screened = n_screened,
+    n_excluded = n_excluded,
+    prop_excluded = if (n_screened > 0L) n_excluded / n_screened else NA_real_,
+    reasons = if (length(flagged) > 0L) {
+      sort(table(flagged), decreasing = TRUE)
+    } else {
+      integer()
+    },
+    cells = data.frame(
+      n = nrow(fits),
+      fitted = sum(ok),
+      min = if (any(ok)) min(fits$prop_dropped[ok]) else NA_real_,
+      max = if (any(ok)) max(fits$prop_dropped[ok]) else NA_real_
+    )
+  )
   notes <- character()
 
   if (.rule_depth(rule) >= 3L) {
@@ -308,38 +332,6 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   )
 }
 
-# The decomposition the paragraph depends on. n_excluded and n_screened equal
-# sum(fits$n_dropped) and sum(fits$n_trials) by construction, so the prose and
-# screen_fits() cannot disagree.
-.report_numbers <- function(keep, reason, fits) {
-  n_total <- length(keep)
-  n_missing <- sum(!is.na(reason) & reason == "missing")
-  n_screened <- n_total - n_missing
-  n_excluded <- sum(!keep) - n_missing
-
-  flagged <- reason[!is.na(reason) & reason != "missing"]
-  reasons <- if (length(flagged) > 0L) {
-    sort(table(flagged), decreasing = TRUE)
-  } else {
-    integer()
-  }
-
-  ok <- !is.na(fits$prop_dropped)
-  cells <- data.frame(
-    n = nrow(fits),
-    fitted = sum(ok),
-    min = if (any(ok)) min(fits$prop_dropped[ok]) else NA_real_,
-    max = if (any(ok)) max(fits$prop_dropped[ok]) else NA_real_
-  )
-
-  list(
-    n_total = n_total, n_missing = n_missing, n_screened = n_screened,
-    n_excluded = n_excluded,
-    prop_excluded = if (n_screened > 0L) n_excluded / n_screened else NA_real_,
-    reasons = reasons, cells = cells
-  )
-}
-
 .report_clauses <- function(rule, num, groups, prob, policy, threshold,
                             fits, entries, staged) {
   cells <- num$cells
@@ -390,23 +382,67 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   }
 
   if (length(num$reasons) > 0L) {
-    out$reasons <- .reason_clause(num$reasons, num$n_excluded)
+    reasons <- num$reasons
+    label <- c(
+      too_fast = "fast trials", too_slow = "slow trials",
+      contaminant = "trials flagged as contaminants"
+    )
+    # indexing by an unknown name gives NA, not NULL, so a reason without a
+    # wording of its own has to be looked up first
+    named <- function(nm) unname(ifelse(nm %in% names(label), label[nm], nm))
+    # One reason accounting for every exclusion is the common case, and the
+    # partitive form reads as though something else was going on.
+    all_one <- length(reasons) == 1L && identical(sum(reasons), num$n_excluded)
+    out$reasons <- if (all_one) {
+      paste0("All the exclusions were ", named(names(reasons)), ".")
+    } else {
+      # partitive: a trial the policy dropped without the rule flagging it
+      # carries no reason, so the reasons need not account for every exclusion
+      parts <- vapply(
+        names(reasons),
+        function(nm) paste0(unname(reasons[[nm]]), " were ", named(nm)),
+        character(1)
+      )
+      paste0("Of the exclusions, ", .join_prose(parts), ".")
+    }
   }
 
   if (num$n_missing > 0L) {
     out$missing <- .missing_clause(num)
   }
 
-  out$accuracy <- .accuracy_clause(rule)
+  # agreement follows the number of rules applied, not the number of papers
+  plural <- length(.leaf_rules(rule)) > 1L
+  out$accuracy <- if (isTRUE(attr(rule, "needs_response"))) {
+    paste0(
+      "The screen read accuracy, so the exclusions and any accuracy computed ",
+      "after them are not independent."
+    )
+  } else {
+    paste0(
+      "The criteri", if (plural) "a did" else "on did",
+      " not read accuracy, so error trials passed through the screen on ",
+      "their response times alone."
+    )
+  }
 
-  policy_clause <- .policy_clause(policy, threshold, prob)
-  if (!is.null(policy_clause)) {
-    out$policy <- policy_clause
+  # A deterministic rule at the default threshold has nothing to say about the
+  # policy: the probabilities are 0 and 1 and any cut between them gives the
+  # same answer.
+  fractional <- any(prob > 0 & prob < 1, na.rm = TRUE)
+  if (identical(policy, "probabilistic")) {
+    out$policy <- paste0(
+      "Each trial was kept or dropped by a single draw against its ",
+      "probability of being a valid decision trial."
+    )
+  } else if (fractional || !isTRUE(all.equal(threshold, 0.5))) {
+    out$policy <- paste0(
+      "Trials were kept where the probability of being a valid decision trial ",
+      "exceeded ", .fmt(threshold), "."
+    )
   }
 
   if (length(entries) > 0L) {
-    # agreement follows the number of rules applied, not the number of papers
-    plural <- length(.leaf_rules(rule)) > 1L
     out$citations <- paste0(
       "The criteri", if (plural) "a are" else "on is", " described by ",
       .join_prose(vapply(entries, .ref_cite, character(1), USE.NAMES = FALSE)),
@@ -460,65 +496,6 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   paste0(head, ", ", span, where, ".")
 }
 
-.reason_clause <- function(reasons, n_excluded) {
-  label <- c(
-    too_fast = "fast trials", too_slow = "slow trials",
-    contaminant = "trials flagged as contaminants", missing = "missing"
-  )
-  # indexing by an unknown name gives NA, not NULL, so a reason without a
-  # wording of its own has to be looked up first
-  named <- function(nm) unname(ifelse(nm %in% names(label), label[nm], nm))
-
-  # One reason accounting for every exclusion is the common case, and the
-  # partitive form reads as though something else was going on.
-  if (length(reasons) == 1L && identical(sum(reasons), n_excluded)) {
-    return(paste0("All the exclusions were ", named(names(reasons)), "."))
-  }
-  parts <- vapply(
-    names(reasons),
-    function(nm) paste0(unname(reasons[[nm]]), " were ", named(nm)),
-    character(1)
-  )
-  # partitive: a trial the policy dropped without the rule flagging it carries
-  # no reason, so the reasons need not account for every exclusion
-  paste0("Of the exclusions, ", .join_prose(parts), ".")
-}
-
-.accuracy_clause <- function(rule) {
-  if (isTRUE(attr(rule, "needs_response"))) {
-    paste0(
-      "The screen read accuracy, so the exclusions and any accuracy computed ",
-      "after them are not independent."
-    )
-  } else {
-    plural <- length(.leaf_rules(rule)) > 1L
-    paste0(
-      "The criteri", if (plural) "a did" else "on did",
-      " not read accuracy, so error trials passed through the screen on ",
-      "their response times alone."
-    )
-  }
-}
-
-.policy_clause <- function(policy, threshold, prob) {
-  fractional <- any(prob > 0 & prob < 1, na.rm = TRUE)
-  if (identical(policy, "probabilistic")) {
-    return(paste0(
-      "Each trial was kept or dropped by a single draw against its ",
-      "probability of being a valid decision trial."
-    ))
-  }
-  # A deterministic rule at the default threshold has nothing to say here: the
-  # probabilities are 0 and 1 and any cut between them gives the same answer.
-  if (!fractional && isTRUE(all.equal(threshold, 0.5))) {
-    return(NULL)
-  }
-  paste0(
-    "Trials were kept where the probability of being a valid decision trial ",
-    "exceeded ", .fmt(threshold), "."
-  )
-}
-
 .stage_clause <- function(rule, fits) {
   if (!inherits(rule, "rtprep_rule_then")) {
     return(NULL)
@@ -529,11 +506,16 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   if (!all(c(seen, flagged) %in% names(fits))) {
     return(NULL)
   }
+  ordinals <- c(
+    "first", "second", "third", "fourth", "fifth", "sixth",
+    "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"
+  )
   parts <- vapply(
     seq_len(n_stages),
     function(i) {
       paste0(
-        "the ", .ordinal_word(i), " stage flagged ",
+        "the ", if (i <= 12L) ordinals[i] else paste0(i, "th"),
+        " stage flagged ",
         sum(fits[[flagged[i]]], na.rm = TRUE), " of the ",
         sum(fits[[seen[i]]], na.rm = TRUE), " trials it saw"
       )
@@ -625,14 +607,6 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     }
   }
   NULL
-}
-
-.ordinal_word <- function(n) {
-  words <- c(
-    "first", "second", "third", "fourth", "fifth", "sixth",
-    "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"
-  )
-  if (n >= 1L && n <= length(words)) words[n] else paste0(n, "th")
 }
 
 #' Methods for a screening report

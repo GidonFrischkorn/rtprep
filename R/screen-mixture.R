@@ -18,7 +18,32 @@ apply_rule.rtprep_rule_mixture <- function(rule, rt, response = NULL) {
     maxit = rule$maxit, tol = rule$tol,
     y = y, chance = rule$chance
   )
-  fit_row <- .mixture_fit_row(fit, resolved, rule$distribution)
+
+  # One row of EM diagnostics. Fitted parameters are prefixed so they cannot
+  # collide with the engine's bookkeeping columns, and the set of columns
+  # depends on the distribution -- rt_screen() fills the gaps when groups
+  # differ.
+  fit_row <- data.frame(
+    converged = fit$converged,
+    iterations = fit$iterations,
+    loglik = fit$loglik,
+    contaminant_prop = fit$contaminant_prop,
+    n_fitted = as.integer(fit$n_fitted),
+    p_correct = fit$p_correct,
+    collapsed = fit$collapsed,
+    accuracy_inverted = fit$accuracy_inverted,
+    bound_lower = bound[1],
+    bound_upper = bound[2],
+    bound_inverted = resolved$inverted,
+    bound_excludes_fast = resolved$excludes_fast,
+    bound_excludes_slow = resolved$excludes_slow,
+    distribution = rule$distribution,
+    stringsAsFactors = FALSE
+  )
+  lower <- .param_bounds(rule$distribution)$lower
+  par <- fit$par %||%
+    stats::setNames(rep(NA_real_, length(lower)), names(lower))
+  for (nm in names(par)) fit_row[[paste0("par_", nm)]] <- unname(par[[nm]])
 
   if (!fit$converged) {
     # A rule that cannot be evaluated must not remove data. bmm returns NA here,
@@ -56,45 +81,4 @@ apply_rule.rtprep_rule_mixture <- function(rule, rt, response = NULL) {
   reason <- ifelse(prob <= 0.5, "contaminant", NA_character_)
 
   list(prob = prob, reason = reason, fit = fit_row)
-}
-
-# One row of EM diagnostics. Fitted parameters are prefixed so they cannot
-# collide with the engine's bookkeeping columns, and the set of columns depends
-# on the distribution -- rt_screen() fills the gaps when groups differ.
-.mixture_fit_row <- function(fit, resolved, distribution) {
-  row <- data.frame(
-    converged = fit$converged,
-    iterations = fit$iterations,
-    loglik = fit$loglik,
-    contaminant_prop = fit$contaminant_prop,
-    n_fitted = as.integer(fit$n_fitted),
-    p_correct = fit$p_correct,
-    collapsed = fit$collapsed,
-    accuracy_inverted = fit$accuracy_inverted,
-    bound_lower = resolved$bound[1],
-    bound_upper = resolved$bound[2],
-    bound_inverted = resolved$inverted,
-    bound_excludes_fast = resolved$excludes_fast,
-    bound_excludes_slow = resolved$excludes_slow,
-    distribution = distribution,
-    stringsAsFactors = FALSE
-  )
-
-  par <- fit$par
-  if (is.null(par)) {
-    par <- stats::setNames(
-      rep(NA_real_, length(.param_bounds(distribution)$lower)),
-      .param_names(distribution)
-    )
-  }
-  for (nm in names(par)) row[[paste0("par_", nm)]] <- unname(par[[nm]])
-  row
-}
-
-.param_names <- function(distribution) {
-  switch(distribution,
-    exgaussian = c("mu", "sigma", "tau"),
-    lognormal = c("mu", "sigma"),
-    invgaussian = c("mu", "lambda")
-  )
 }

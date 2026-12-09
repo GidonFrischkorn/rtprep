@@ -45,10 +45,6 @@
   if (log) log_dens else exp(log_dens)
 }
 
-.rexgauss <- function(n, mu, sigma, tau) {
-  stats::rnorm(n, mu, sigma) + stats::rexp(n, rate = 1 / tau)
-}
-
 # Shuster (1968): the inverse-Gaussian CDF in terms of the normal CDF. The
 # exp(2 * lambda / mu) factor can overflow for extreme shape/mean ratios, so it
 # is folded into pnorm's log scale.
@@ -138,13 +134,21 @@
   )
 }
 
-# Optimiser bounds for the one distribution without a closed-form M-step. The
-# lognormal and inverse Gaussian entries exist so that tests can check the
-# closed forms against a general optimiser on the same objective.
+# Optimiser bounds for the one distribution without a closed-form M-step, named
+# by parameter. The lognormal and inverse Gaussian entries exist so that tests
+# can check the closed forms against a general optimiser on the same objective,
+# and so that the fits table can name the parameters of a fit that failed.
 .param_bounds <- function(distribution) {
   switch(distribution,
-    exgaussian = list(lower = c(-Inf, 1e-6, 1e-6), upper = c(Inf, Inf, Inf)),
-    lognormal = list(lower = c(-Inf, 1e-6), upper = c(Inf, Inf)),
-    invgaussian = list(lower = c(1e-6, 1e-6), upper = c(Inf, Inf))
+    exgaussian = list(
+      lower = c(mu = -Inf, sigma = 1e-6, tau = 1e-6),
+      upper = c(mu = Inf, sigma = Inf, tau = Inf)
+    ),
+    lognormal = list(
+      lower = c(mu = -Inf, sigma = 1e-6), upper = c(mu = Inf, sigma = Inf)
+    ),
+    invgaussian = list(
+      lower = c(mu = 1e-6, lambda = 1e-6), upper = c(mu = Inf, lambda = Inf)
+    )
   )
 }
