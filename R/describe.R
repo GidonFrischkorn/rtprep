@@ -50,14 +50,16 @@
 #'
 #'   **With `response`:**
 #'
-#'   | Column | Holds |
-#'   | --- | --- |
-#'   | `n_trials` | trials with an observed response time (integer) |
-#'   | `n_correct`, `n_error` | of those, trials with a correct and with an error response (integer) |
-#'   | `accuracy` | `n_correct / (n_correct + n_error)`, so over the trials that have a response |
-#'   | `mean_rt_correct`, `median_rt_correct`, `sd_rt_correct` | statistics of the correct trials' response times |
-#'   | `q<p>_rt_correct` | one column per element of `probs` |
-#'   | `mean_rt_error`, `median_rt_error`, `sd_rt_error`, `q<p>_rt_error` | the same for the error trials |
+#'   * `n_trials`: trials with an observed response time (integer).
+#'   * `n_correct`, `n_error`: of those, the trials with a correct and with an
+#'     error response (integer).
+#'   * `accuracy`: `n_correct / (n_correct + n_error)`, so over the trials that
+#'     have a response.
+#'   * `mean_rt_correct`, `median_rt_correct`, `sd_rt_correct`: statistics of
+#'     the correct trials' response times.
+#'   * `q<p>_rt_correct`: one column per element of `probs`.
+#'   * `mean_rt_error`, `median_rt_error`, `sd_rt_error`, `q<p>_rt_error`: the
+#'     same for the error trials.
 #'
 #'   The error block is present whenever `response` is, and is `NA` in a cell
 #'   without errors. `n_trials - n_correct - n_error` is the number of trials
@@ -130,7 +132,10 @@
 #' tab[1:3, c("id", "condition", "n_trials", "accuracy", "mean_rt_correct")]
 #'
 #' # a condition table, from the participant means
-#' aggregate(cbind(accuracy, mean_rt_correct) ~ condition, data = tab, FUN = mean)
+#' aggregate(
+#'   cbind(accuracy, mean_rt_correct) ~ condition,
+#'   data = tab, FUN = mean
+#' )
 #'
 #' # quantiles for a quantile-probability plot
 #' rt_describe(
@@ -302,16 +307,25 @@ rt_describe <- function(rt, response = NULL, .by = NULL, weights = NULL,
     keys <- NULL
   } else {
     key <- .group_key(.by, n)
-    components <- if (is.data.frame(.by)) as.list(.by) else if (is.list(.by)) .by else list(.by)
+    components <- if (is.data.frame(.by)) {
+      as.list(.by)
+    } else if (is.list(.by)) {
+      .by
+    } else {
+      list(.by)
+    }
     key_names <- key$names
     if (anyNA(key_names)) {
-      key_names <- if (length(components) == 1L) {
+      key_names <- if (!is.list(.by)) {
         ".group"
       } else {
         paste0(".group", seq_along(components))
       }
     }
-    clash <- c(key_names[duplicated(key_names)], intersect(key_names, col_names))
+    clash <- c(
+      key_names[duplicated(key_names)],
+      intersect(key_names, col_names)
+    )
     .stopif(
       length(clash) > 0L,
       paste0(

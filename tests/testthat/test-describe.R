@@ -12,7 +12,7 @@ row_of <- function(out, key) out[out$.group == key, , drop = FALSE]
 
 # --- shape and every column -------------------------------------------------
 
-test_that("rt_describe() returns the documented columns, types and class per cell", {
+test_that("rt_describe() returns the documented columns and types", {
   out <- rt_describe(rt9, correct, .by = cell)
 
   expect_identical(class(out), "data.frame")
@@ -44,7 +44,7 @@ test_that("rt_describe() gives every statistic for a cell with errors", {
   expect_equal(a$sd_rt_error, sqrt(0.02))
 })
 
-test_that("rt_describe() gives NA, not NaN, for the error block of a cell without errors", {
+test_that("a cell without errors has an NA error block, not NaN", {
   b <- row_of(rt_describe(rt9, correct, .by = cell), "B")
 
   expect_equal(b$n_trials, 3L)
@@ -59,7 +59,7 @@ test_that("rt_describe() gives NA, not NaN, for the error block of a cell withou
   }
 })
 
-test_that("rt_describe() without .by returns the one row of the whole input, with no key column", {
+test_that("without .by there is one row and no key column", {
   out <- rt_describe(rt9[1:6], correct[1:6])
   a <- row_of(rt_describe(rt9, correct, .by = cell), "A")
 
@@ -67,7 +67,7 @@ test_that("rt_describe() without .by returns the one row of the whole input, wit
   expect_equal(out, a[names(a) != ".group"], ignore_attr = "row.names")
 })
 
-test_that("rt_describe() without a response summarises all trials under unsuffixed names", {
+test_that("without a response all trials are summarised, unsuffixed", {
   out <- rt_describe(rt9[1:6])
 
   expect_equal(names(out), c("n_trials", "mean_rt", "median_rt", "sd_rt"))
@@ -77,7 +77,7 @@ test_that("rt_describe() without a response summarises all trials under unsuffix
   expect_equal(out$sd_rt, sqrt(0.128))
 })
 
-test_that("rt_describe() without a response keeps its shape under .by and quantiles", {
+test_that("without a response .by and quantiles keep the shape", {
   out <- rt_describe(rt9, .by = cell, stats = NULL, probs = 0.5)
 
   expect_equal(names(out), c(".group", "n_trials", "q50_rt"))
@@ -98,15 +98,20 @@ test_that("quantiles are type 7, named from probs, in the order given", {
   ))
   a <- row_of(out, "A")
   b <- row_of(out, "B")
-  expect_equal(c(a$q10_rt_correct, a$q50_rt_correct, a$q90_rt_correct), c(0.43, 0.55, 1.09))
-  expect_equal(c(a$q10_rt_error, a$q50_rt_error, a$q90_rt_error), c(0.32, 0.40, 0.48))
-  expect_equal(c(b$q10_rt_correct, b$q50_rt_correct, b$q90_rt_correct), c(0.47, 0.55, 0.75))
+  q <- function(row, which) {
+    cols <- paste0(c("q10_rt_", "q50_rt_", "q90_rt_"), which)
+    unlist(row[cols], use.names = FALSE)
+  }
+  expect_equal(q(a, "correct"), c(0.43, 0.55, 1.09))
+  expect_equal(q(a, "error"), c(0.32, 0.40, 0.48))
+  expect_equal(q(b, "correct"), c(0.47, 0.55, 0.75))
   expect_true(all(is.na(c(b$q10_rt_error, b$q50_rt_error, b$q90_rt_error))))
   expect_equal(out$q50_rt_correct, out$median_rt_correct)
 })
 
-test_that("quantile columns are named from 100 * probs without floating-point noise", {
-  out <- rt_describe(rt9, correct, stats = NULL, probs = c(0.9, 0.025, 0.07, 0.29, 0, 1))
+test_that("quantile names show 100 * probs without rounding noise", {
+  probs <- c(0.9, 0.025, 0.07, 0.29, 0, 1)
+  out <- rt_describe(rt9, correct, stats = NULL, probs = probs)
   expect_equal(
     grep("^q.*_correct$", names(out), value = TRUE),
     c(
@@ -149,7 +154,7 @@ test_that("one trial gives a mean, a median and no SD", {
   expect_identical(out$mean_rt_error, NA_real_)
 })
 
-test_that("a missing response time leaves a trial out of every column, a missing response out of both blocks", {
+test_that("NA response times leave every column, NA responses both blocks", {
   out <- rt_describe(
     c(0.40, 0.50, NA, 1.30, 0.30, 0.50),
     c(1, 1, 1, NA, 0, 0),
@@ -164,7 +169,7 @@ test_that("a missing response time leaves a trial out of every column, a missing
   expect_equal(out$mean_rt_error, 0.4)
 })
 
-test_that("a cell with no observed response time has zero counts and NA statistics", {
+test_that("a cell without observed times has zero counts, NA statistics", {
   out <- rt_describe(c(NA_real_, NA_real_), c(1, 0))
 
   expect_equal(nrow(out), 1L)
@@ -185,10 +190,14 @@ test_that("response codings other than 0/1 give the numeric result", {
 
 # --- weights ------------------------------------------------------------------
 
-test_that("weights of 0 and 1 equal subsetting for the statistics, not for the counts", {
+test_that("weights of 0 and 1 equal subsetting, except for the counts", {
   w <- c(1, 1, 1, 0, 0, 1)
-  weighted <- rt_describe(rt9[1:6], correct[1:6], weights = w, stats = c("mean", "sd"))
-  subset <- rt_describe(rt9[1:6][w == 1], correct[1:6][w == 1], stats = c("mean", "sd"))
+  ms <- c("mean", "sd")
+  weighted <- rt_describe(rt9[1:6], correct[1:6], weights = w, stats = ms)
+  subset <- rt_describe(
+    rt9[1:6][w == 1], correct[1:6][w == 1],
+    stats = ms
+  )
 
   expect_equal(weighted$accuracy, 0.75)
   expect_equal(weighted$mean_rt_correct, 0.5)
@@ -197,8 +206,9 @@ test_that("weights of 0 and 1 equal subsetting for the statistics, not for the c
   expect_identical(weighted$sd_rt_error, NA_real_)
   stat_cols <- setdiff(names(weighted), c("n_trials", "n_correct", "n_error"))
   expect_equal(weighted[stat_cols], subset[stat_cols])
-  expect_equal(c(weighted$n_trials, weighted$n_correct, weighted$n_error), c(6L, 4L, 2L))
-  expect_equal(c(subset$n_trials, subset$n_correct, subset$n_error), c(4L, 3L, 1L))
+  counts <- c("n_trials", "n_correct", "n_error")
+  expect_equal(unlist(weighted[counts], use.names = FALSE), c(6L, 4L, 2L))
+  expect_equal(unlist(subset[counts], use.names = FALSE), c(4L, 3L, 1L))
 })
 
 test_that("fractional weights use the reliability-weight denominator", {
@@ -218,18 +228,27 @@ test_that("fractional weights use the reliability-weight denominator", {
 
 test_that("weights are scale-free", {
   expect_equal(
-    rt_describe(rt9[1:6], correct[1:6], weights = rep(2, 6), stats = c("mean", "sd")),
+    rt_describe(
+      rt9[1:6], correct[1:6],
+      weights = rep(2, 6), stats = c("mean", "sd")
+    ),
     rt_describe(rt9[1:6], correct[1:6], stats = c("mean", "sd"))
   )
 })
 
 test_that("a single trial with a weight below one has no SD", {
-  out <- rt_describe(c(0.5, 0.6), c(1, 0), weights = c(0.1, 0.1), stats = "sd")
+  # 0.43 leaves a positive rounding residue in the reliability denominator, so
+  # without the guard the SD of one trial comes out as 0; 0.1 rounds the
+  # denominator negative and would be NA either way.
+  out <- rt_describe(
+    c(0.5, 0.6), c(1, 0),
+    weights = c(0.43, 0.43), stats = "sd"
+  )
   expect_identical(out$sd_rt_correct, NA_real_)
   expect_identical(out$sd_rt_error, NA_real_)
 })
 
-test_that("weights with the median or with quantiles is an error that names the fix", {
+test_that("weights with the median or quantiles is an error", {
   expect_error(
     rt_describe(rt9, correct, weights = rep(1, 9)),
     "stats.*probs|defined for the mean"
@@ -240,9 +259,12 @@ test_that("weights with the median or with quantiles is an error that names the 
   )
 })
 
-test_that("a cell whose weights are all 0 gives NA statistics and leaves the other cell alone", {
+test_that("a cell with all weights 0 gives NA and spares the other", {
   w <- c(rep(1, 6), 0, 0, 0)
-  out <- rt_describe(rt9, correct, .by = cell, weights = w, stats = c("mean", "sd"))
+  out <- rt_describe(
+    rt9, correct,
+    .by = cell, weights = w, stats = c("mean", "sd")
+  )
   b <- row_of(out, "B")
   a <- row_of(out, "A")
 
@@ -256,30 +278,55 @@ test_that("a cell whose weights are all 0 gives NA statistics and leaves the oth
 
 test_that("a missing weight is read as 0", {
   expect_equal(
-    rt_describe(rt9[1:6], correct[1:6], weights = c(1, 1, 1, NA, 1, 1), stats = "mean"),
-    rt_describe(rt9[1:6], correct[1:6], weights = c(1, 1, 1, 0, 1, 1), stats = "mean")
+    rt_describe(
+      rt9[1:6], correct[1:6],
+      weights = c(1, 1, 1, NA, 1, 1), stats = "mean"
+    ),
+    rt_describe(
+      rt9[1:6], correct[1:6],
+      weights = c(1, 1, 1, 0, 1, 1), stats = "mean"
+    )
   )
 })
 
 # --- keys ---------------------------------------------------------------------
 
-test_that(".by as a list or a data frame of two keys gives key columns in sorted order", {
+test_that(".by as a list or data frame gives sorted key columns", {
   from_list <- rt_describe(rt9, correct, .by = list(cell, half), stats = "mean")
-  from_frame <- rt_describe(rt9, correct, .by = data.frame(cell, half), stats = "mean")
+  from_frame <- rt_describe(
+    rt9, correct,
+    .by = data.frame(cell, half), stats = "mean"
+  )
 
   expect_equal(names(from_list)[1:2], c(".group1", ".group2"))
   expect_equal(names(from_frame)[1:2], c("cell", "half"))
   expect_equal(from_list$.group1, c("A", "A", "B", "B"))
   expect_equal(from_list$.group2, c(1, 2, 1, 2))
   expect_equal(from_list$n_trials, c(3L, 3L, 1L, 2L))
-  expect_equal(unname(as.list(from_list[-(1:2)])), unname(as.list(from_frame[-(1:2)])))
-  named <- rt_describe(rt9, correct, .by = list(a = cell, b = half), stats = "mean")
+  expect_equal(
+    unname(as.list(from_list[-(1:2)])),
+    unname(as.list(from_frame[-(1:2)]))
+  )
+  named <- rt_describe(
+    rt9, correct,
+    .by = list(a = cell, b = half), stats = "mean"
+  )
   expect_equal(names(named)[1:2], c("a", "b"))
-  partly <- rt_describe(rt9, correct, .by = list(a = cell, half), stats = "mean")
+  partly <- rt_describe(
+    rt9, correct,
+    .by = list(a = cell, half), stats = "mean"
+  )
   expect_equal(names(partly)[1:2], c(".group1", ".group2"))
 })
 
-test_that("a factor key keeps its levels and order, and a level without data has no row", {
+test_that("one unnamed list component is .group1, a bare vector .group", {
+  listed <- rt_describe(rt9, .by = list(cell), stats = NULL)
+  bare <- rt_describe(rt9, .by = cell, stats = NULL)
+  expect_equal(names(listed)[1], ".group1")
+  expect_equal(names(bare)[1], ".group")
+})
+
+test_that("a factor key keeps its levels; an empty level has no row", {
   key <- factor(cell, levels = c("B", "A", "C"))
   out <- rt_describe(rt9, correct, .by = key, stats = "mean")
 
@@ -290,14 +337,15 @@ test_that("a factor key keeps its levels and order, and a level without data has
 })
 
 test_that("a numeric key keeps its type and sorts as numbers", {
-  out <- rt_describe(rt9, correct, .by = c(10, 10, 10, 10, 10, 10, 2, 2, 2), stats = "mean")
+  by <- c(10, 10, 10, 10, 10, 10, 2, 2, 2)
+  out <- rt_describe(rt9, correct, .by = by, stats = "mean")
 
   expect_equal(out$.group, c(2, 10))
   expect_type(out$.group, "double")
   expect_equal(out$n_trials, c(3L, 6L))
 })
 
-test_that("trials with a missing key form a last row with NA keys and are not dropped", {
+test_that("trials with a missing key form a last row with NA keys", {
   key <- cell
   key[c(1, 7)] <- NA
   expect_no_warning(out <- rt_describe(rt9, correct, .by = key, stats = "mean"))
@@ -311,7 +359,7 @@ test_that("trials with a missing key form a last row with NA keys and are not dr
   expect_equal(sum(out$n_trials), 9L)
 })
 
-test_that("a missing value in one of two keys pools the trial into the one last row", {
+test_that("a missing value in one of two keys pools into the last row", {
   by <- data.frame(cell = factor(cell), half = half)
   by$cell[1] <- NA
   by$half[8] <- NA
@@ -346,22 +394,34 @@ test_that("a .by with every key missing gives the one NA row", {
   expect_equal(out$n_error, 2L)
 })
 
-test_that("key names that repeat or clash with a result column are an error naming the column", {
-  expect_error(rt_describe(rt9, correct, .by = data.frame(n_trials = cell)), "n_trials")
+test_that("repeated or clashing key names are an error naming the column", {
+  expect_error(
+    rt_describe(rt9, correct, .by = data.frame(n_trials = cell)),
+    "n_trials"
+  )
   expect_error(rt_describe(rt9, correct, .by = list(a = cell, a = half)), "'a'")
   expect_error(rt_describe(rt9, .by = list(mean_rt = cell)), "mean_rt")
 })
 
 # --- errors, in the documented order ------------------------------------------
 
-test_that("each argument error is raised, and the first argument at fault is the one named", {
+test_that("each argument error is raised, in the documented order", {
   expect_error(rt_describe(rt9, correct, stats = "mode"), "stats")
-  expect_error(rt_describe(rt9, correct, probs = c(0.1, 0.1)), "'probs' must be distinct")
-  expect_error(rt_describe(rt9, correct, probs = 1.2), "'probs' must be distinct")
-  expect_error(rt_describe(rt9, correct, probs = NA_real_), "'probs' must be distinct")
-  expect_error(rt_describe(rt9, correct, probs = numeric(0)), "'probs' must be distinct")
-  expect_error(rt_describe(rt9, correct, probs = "a"), "'probs' must be distinct")
-  expect_error(rt_describe(rt9, correct[1:2]), "'response' must have the same length")
+  distinct <- "'probs' must be distinct"
+  expect_error(rt_describe(rt9, correct, probs = c(0.1, 0.1)), distinct)
+  # two probabilities that print to one column name
+  expect_error(
+    rt_describe(rt9, correct, probs = c(0.1, 0.1 + 1e-12)),
+    "'probs' must be distinct"
+  )
+  expect_error(rt_describe(rt9, correct, probs = 1.2), distinct)
+  expect_error(rt_describe(rt9, correct, probs = NA_real_), distinct)
+  expect_error(rt_describe(rt9, correct, probs = numeric(0)), distinct)
+  expect_error(rt_describe(rt9, correct, probs = "a"), distinct)
+  expect_error(
+    rt_describe(rt9, correct[1:2]),
+    "'response' must have the same length"
+  )
   expect_error(rt_describe(rt9, rep("maybe", 9)), "Unrecognized response")
   expect_error(
     rt_describe(rt9, correct, weights = rep(-1, 9), stats = "mean"),
@@ -377,13 +437,22 @@ test_that("each argument error is raised, and the first argument at fault is the
   )
   expect_error(rt_describe(c(0, rt9[-1])), "Non-positive")
   expect_error(rt_describe(numeric(0)), "length 0")
-  expect_error(rt_describe(rt9, .by = list()), "at least one grouping component")
+  expect_error(
+    rt_describe(rt9, .by = list()),
+    "at least one grouping component"
+  )
   expect_error(rt_describe(rt9, .by = cell[1:3]), "same length")
 
   # two faults: the earlier argument in the documented order is named
-  expect_error(rt_describe(c(0, rt9[-1]), correct[1:2], stats = "mode"), "stats")
+  expect_error(
+    rt_describe(c(0, rt9[-1]), correct[1:2], stats = "mode"),
+    "stats"
+  )
   expect_error(rt_describe(c(0, rt9[-1]), correct[1:2]), "Non-positive")
-  expect_error(rt_describe(rt9, correct[1:2], probs = 2), "'response' must have")
+  expect_error(
+    rt_describe(rt9, correct[1:2], probs = 2),
+    "'response' must have"
+  )
 })
 
 test_that("response times that look like milliseconds give the usual warning", {
@@ -427,5 +496,6 @@ test_that("the rows for rt_example agree with a by-hand table of one cell", {
 
   expect_equal(one$n_trials, nrow(d))
   expect_equal(one$n_correct, sum(d$response == 1))
-  expect_equal(one$mean_rt_correct, sum(d$rt[d$response == 1]) / sum(d$response == 1))
+  is_hit <- d$response == 1
+  expect_equal(one$mean_rt_correct, sum(d$rt[is_hit]) / sum(is_hit))
 })

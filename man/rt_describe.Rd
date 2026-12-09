@@ -57,16 +57,19 @@ level order. Trials with a missing value in any key form a last row, with
 notice. Two keys with one name, or a key named like a column of the
 result, is an error.
 
-\strong{With \code{response}:}\tabular{ll}{
-   Column \tab Holds \cr
-   \code{n_trials} \tab trials with an observed response time (integer) \cr
-   \code{n_correct}, \code{n_error} \tab of those, trials with a correct and with an error response (integer) \cr
-   \code{accuracy} \tab \code{n_correct / (n_correct + n_error)}, so over the trials that have a response \cr
-   \code{mean_rt_correct}, \code{median_rt_correct}, \code{sd_rt_correct} \tab statistics of the correct trials' response times \cr
-   \verb{q<p>_rt_correct} \tab one column per element of \code{probs} \cr
-   \code{mean_rt_error}, \code{median_rt_error}, \code{sd_rt_error}, \verb{q<p>_rt_error} \tab the same for the error trials \cr
+\strong{With \code{response}:}
+\itemize{
+\item \code{n_trials}: trials with an observed response time (integer).
+\item \code{n_correct}, \code{n_error}: of those, the trials with a correct and with an
+error response (integer).
+\item \code{accuracy}: \code{n_correct / (n_correct + n_error)}, so over the trials that
+have a response.
+\item \code{mean_rt_correct}, \code{median_rt_correct}, \code{sd_rt_correct}: statistics of
+the correct trials' response times.
+\item \verb{q<p>_rt_correct}: one column per element of \code{probs}.
+\item \code{mean_rt_error}, \code{median_rt_error}, \code{sd_rt_error}, \verb{q<p>_rt_error}: the
+same for the error trials.
 }
-
 
 The error block is present whenever \code{response} is, and is \code{NA} in a cell
 without errors. \code{n_trials - n_correct - n_error} is the number of trials
@@ -145,7 +148,10 @@ tab <- rt_describe(rt_example$rt, rt_example$response, .by = cells)
 tab[1:3, c("id", "condition", "n_trials", "accuracy", "mean_rt_correct")]
 
 # a condition table, from the participant means
-aggregate(cbind(accuracy, mean_rt_correct) ~ condition, data = tab, FUN = mean)
+aggregate(
+  cbind(accuracy, mean_rt_correct) ~ condition,
+  data = tab, FUN = mean
+)
 
 # quantiles for a quantile-probability plot
 rt_describe(
