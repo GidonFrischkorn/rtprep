@@ -38,6 +38,12 @@ probability can be carried forward as a weight instead.}
 \code{\link[=rt_summary]{rt_summary()}} aggregates. Kept separate from the two above because a
 screen and a summary fail in different ways, and the choice between them
 is a real one.}
+\item{Participant-level exclusion}{Removing every trial of a participant
+because of something true of the participant as a whole: accuracy, the
+share of trials the trial screen removed, the number of trials left, or
+where their response times lie in the sample. A separate decision from
+screening trials, and the order of the two changes who is excluded.
+\code{\link[=screen_participants]{screen_participants()}} makes it.}
 }
 }
 

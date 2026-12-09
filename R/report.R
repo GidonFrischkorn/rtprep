@@ -42,8 +42,9 @@
 #' Read the sentence as a pointer to the literature, not as an endorsement.
 #' `toBibtex()` on the result gives the entries.
 #'
-#' @param x A screening result from [rt_screen()], or a data frame carrying its
-#'   four columns.
+#' @param x A screening result from [rt_screen()], a data frame carrying its
+#'   four columns, or the table from [screen_participants()], which has its own
+#'   sentences with their counts; of the arguments below it takes `max_words`.
 #' @param rule The rule that produced the screen. Optional for an
 #'   [rt_screen()] result, which carries it; required for a data frame, where
 #'   it cannot be recovered.
@@ -65,6 +66,14 @@
 #'   (`n_trials`, `n_missing`, `n_screened`, `n_excluded`, `prop_excluded`,
 #'   `reasons`, `cells`, `words`), the `fits` table it read them from, the rule,
 #'   the reference keys and their `bibliography`, and any `notes`.
+#'
+#'   For the table of [screen_participants()] the numbers are
+#'   `n_participants`, `n_participants_excluded`, `prop_participants_excluded`,
+#'   `n_participants_kept`, `criteria` (one row per criterion with
+#'   `n_evaluated`, `n_failed` and `n_failed_only`), `n_overlap` (participants
+#'   failing more than one criterion), `n_trials`, `n_trials_excluded` (all
+#'   trials of excluded participants) and `n_missing_id`. Nothing is cited, so
+#'   `references` is empty.
 #'
 #' @seealso [rt_screen()] for the screen, [screen_fits()] for the per-cell table
 #'   the counts come from, and [rtprep_report] for the print and BibTeX methods.

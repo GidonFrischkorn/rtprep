@@ -22,6 +22,14 @@
   `phrase`, `references` and `estimates` can no longer be the names of a rule's
   own parameters.
 
+* `screen_participants()` decides which participants to exclude and returns one
+  row per participant with the decision, every reason and the statistics behind
+  them. Criteria are set with `participant_accuracy()`, `participant_chance()`,
+  `participant_guessing()`, `participant_lost()`, `participant_trials()` and
+  `participant_rt()`; none is on by default. `keep_participants()` is the
+  matching filter for trial-level data, and `report_screening()` writes the
+  exclusion sentence with its counts.
+
 * `check_guessing()` now checks `rt` as `rt_screen()` does: text, non-positive
   and infinite response times are errors, and values that look like
   milliseconds give the usual warning. Before, they were accepted and gave an
