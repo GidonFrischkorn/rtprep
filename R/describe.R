@@ -302,51 +302,9 @@ rt_describe <- function(rt, response = NULL, .by = NULL, weights = NULL,
     )
   }
 
-  if (is.null(.by)) {
-    cells <- list(seq_len(n))
-    keys <- NULL
-  } else {
-    key <- .group_key(.by, n)
-    components <- if (is.data.frame(.by)) {
-      as.list(.by)
-    } else if (is.list(.by)) {
-      .by
-    } else {
-      list(.by)
-    }
-    key_names <- key$names
-    if (anyNA(key_names)) {
-      key_names <- if (!is.list(.by)) {
-        ".group"
-      } else {
-        paste0(".group", seq_along(components))
-      }
-    }
-    clash <- c(
-      key_names[duplicated(key_names)],
-      intersect(key_names, col_names)
-    )
-    .stopif(
-      length(clash) > 0L,
-      paste0(
-        "'.by' has a key named '", clash[1L], "', which is repeated or is ",
-        "a column of the result. Rename it."
-      )
-    )
-
-    cells <- split(
-      seq_len(n),
-      factor(key$id, levels = seq_along(key$labels))
-    )
-    first <- vapply(cells, function(i) i[1L], integer(1))
-    unkeyed <- which(is.na(key$id))
-    if (length(unkeyed) > 0L) {
-      cells <- c(cells, list(unkeyed))
-      first <- c(first, NA_integer_)
-    }
-    keys <- lapply(components, function(component) component[first])
-    names(keys) <- key_names
-  }
+  index <- .cell_index(.by, n, col_names)
+  cells <- index$cells
+  keys <- index$keys
 
   rows <- do.call(rbind, lapply(unname(cells), cell_row))
   columns <- lapply(seq_along(col_names), function(j) {
