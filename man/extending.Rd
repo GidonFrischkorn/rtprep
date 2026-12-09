@@ -13,6 +13,9 @@ new_rule(
   ...,
   fun = NULL,
   description = NULL,
+  phrase = NULL,
+  references = NULL,
+  estimates = TRUE,
   reason = "contaminant",
   needs_response = NULL,
   per_trial = character(),
@@ -40,6 +43,24 @@ method instead. See "What the screening function receives" and "What the
 screening function must return".}
 
 \item{description}{A sentence saying what the rule does, shown by \code{print()}.}
+
+\item{phrase}{How the rule reads in a Methods paragraph, after "Response
+times were screened with": a noun phrase with no capital, no full stop and
+no tense, carrying the settings that change the answer ("a lower cutoff at
+0.35 seconds"). \code{\link[=report_screening]{report_screening()}} uses it as given, also inside
+\code{\link[=rule_all]{rule_all()}}, \code{\link[=rule_any]{rule_any()}} and \code{\link[=rule_then]{rule_then()}}. Without one, the report names
+the rule by its \code{label} and says so in \code{notes}. See "Describing a rule for
+the report".}
+
+\item{references}{What the criterion cites: a \code{bibentry} (one or several
+entries; one without a key gets one from the first author's family name
+and the year), or a character vector of keys of references \code{rtprep} holds,
+listed in "Describing a rule for the report". \code{NULL} means nothing to cite.}
+
+\item{estimates}{Whether the rule computes its criterion from the trials it
+is given, within each group. \code{FALSE} for a criterion fixed in advance, such
+as an absolute cutoff; the report then leaves out the sentence that says
+where the criterion was computed.}
 
 \item{reason}{A string naming what a dropped trial was dropped for, used for
 the \code{.reason} column when \code{fun} returns a bare vector. \code{rtprep}'s own rules
@@ -189,6 +210,38 @@ called once with every group, and returns \code{fit} as a list of one-row data
 frames, one per group.
 }
 
+\section{Describing a rule for the report}{
+
+\code{\link[=report_screening]{report_screening()}} writes a rule into a Methods paragraph from three
+arguments that are set when the rule is built, so a rule from outside the
+package is reported in its own words, not by its label.
+
+\code{phrase} completes the sentence "Response times were screened with ...". Write
+a noun phrase, with the settings that change the answer in it, and no tense:
+the same string is embedded in the sentence for a combination of rules, where
+it is joined to the phrases of the other rules. A phrase is used as given;
+nothing checks its capitals or its full stop.
+
+\code{references} is a \code{bibentry}, or keys of the references \code{rtprep} holds:
+\code{ratcliff1993}, \code{ratcliff2002}, \code{ratcliffkang2021}, \code{cousineau2010},
+\code{leys2013}, \code{liu2020}, \code{miller1991}, \code{tukey1977}, \code{ulrich1994},
+\code{vandekerckhove2007} and \code{vanselst1994}. A key that is not on that list is an
+error when the rule is built. When several rules in one screen name the same
+key, it is cited once.
+
+\code{estimates = FALSE} marks a criterion fixed in advance.
+
+The wording is written when the rule is built and is not recomputed. A rule
+whose settings change is built again with the new settings, never edited:
+after \code{rule$min <- 0.5} the rule screens with 0.5 and still reports the
+wording it was built with.
+
+\code{reason} is worded by the report for the three reasons \code{rtprep} uses
+(\code{"too_fast"}, \code{"too_slow"} and \code{"contaminant"}); any other reason appears
+as written, so a plural noun reads best: \code{reason = "anticipations"} gives
+"All the exclusions were anticipations."
+}
+
 \section{Saving a rule}{
 
 The function travels with the rule, and a screen carries the rule that made
@@ -207,6 +260,9 @@ rule_middle <- function(p = 0.05) {
     label = paste0("middle(", p, ")"),
     p = p,
     description = "Keep the middle 90\% of each group by quantile.",
+    phrase = paste0(
+      "the middle ", 100 * (1 - 2 * p), "\% of each participant's trials"
+    ),
     fun = function(rt, p) {
       b <- stats::quantile(rt, c(p, 1 - p), names = FALSE)
       rt >= b[1] & rt <= b[2]
@@ -215,6 +271,9 @@ rule_middle <- function(p = 0.05) {
 }
 rule_middle()
 screen_fits(rt_example$rt, rule_middle(), .by = rt_example$id)
+report_screening(
+  rt_screen(rt_example$rt, rule_middle(), .by = rt_example$id)
+)$text
 
 # a graded rule returns a probability and lets rt_screen() decide
 shrinking <- rule_custom(

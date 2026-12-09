@@ -91,10 +91,11 @@ NULL
       }, character(1))), collapse = ", "), "."
     )
   )
+  rules <- lapply(rules, .refresh_rule)
   labels <- vapply(rules, function(r) r$label, character(1))
   # a rule that pools across groups is run once with every group, which a
   # combination, built to run each component group by group, cannot do
-  across <- vapply(rules, function(r) .is_grouped_rule(r), NA)
+  across <- vapply(rules, function(r) isTRUE(attr(r, "grouped")), NA)
   .stopif(
     any(across),
     paste0(
@@ -109,9 +110,9 @@ NULL
     label = paste0(verb, "(", paste(labels, collapse = ", "), ")"),
     rules = unname(rules),
     ...,
-    # wrapped in closures so UseMethod() dispatches from this namespace rather
-    # than from vapply()'s frame, where the internal generic has no methods
-    needs_response = any(vapply(rules, function(r) .needs_response(r), NA))
+    needs_response = any(vapply(
+      rules, function(r) isTRUE(attr(r, "needs_response")), NA
+    ))
   )
 }
 
@@ -143,25 +144,15 @@ rule_then <- function(..., threshold = 0.5) {
   .compose_rule("then", "then", list(...), threshold = threshold)
 }
 
-.describe_rule.rtprep_rule_all <- function(x) {
-  .describe_composite(x, "Exclude a trial that any of these rules excludes:")
-}
-
-.describe_rule.rtprep_rule_any <- function(x) {
-  .describe_composite(x, "Exclude a trial that all of these rules exclude:")
-}
-
-.describe_rule.rtprep_rule_then <- function(x) { # nolint: object_length_linter.
-  .describe_composite(
-    x,
-    paste0(
+.describe_composite <- function(x) {
+  header <- switch(sub("^rtprep_rule_", "", class(x)[1L]),
+    all = "Exclude a trial that any of these rules excludes:",
+    any = "Exclude a trial that all of these rules exclude:",
+    then = paste0(
       "Apply in order, each estimated on the trials the last one left ",
       "(stage threshold ", .fmt(x$threshold), "):"
     )
   )
-}
-
-.describe_composite <- function(x, header) {
   parts <- vapply(
     seq_along(x$rules),
     function(i) paste0("\n    ", i, ". ", x$rules[[i]]$label),

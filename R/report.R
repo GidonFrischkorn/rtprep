@@ -220,6 +220,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 .report_core <- function(rule, keep, reason, fits, prob, groups,
                          policy, threshold, max_words, staged) {
   .check_count(max_words, "max_words")
+  rule <- .refresh_rule(rule)
   num <- .report_numbers(keep, reason, fits)
   notes <- character()
 
@@ -230,10 +231,19 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
       "See ?rules_compose."
     ))
   }
-  if (!.known_rule(rule)) {
+  leaves <- .leaf_rules(rule)
+  unworded <- vapply(leaves, function(r) is.null(attr(r, "phrase")), NA)
+  cited <- vapply(leaves, function(r) !is.null(attr(r, "references")), NA)
+  if (any(unworded & !cited)) {
     notes <- c(notes, paste0(
       "One rule in this screen is not from rtprep's own roster, so it is ",
       "named by its label and carries no reference."
+    ))
+  }
+  if (any(unworded & cited)) {
+    notes <- c(notes, paste0(
+      "One rule in this screen has no wording of its own, so it is named by ",
+      "its label."
     ))
   }
   if (!staged && inherits(rule, "rtprep_rule_then")) {
@@ -244,9 +254,9 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     ))
   }
 
-  keys <- .rule_reference(rule)
+  entries <- .rule_entries(rule)
   clauses <- .report_clauses(
-    rule, num, groups, prob, policy, threshold, fits, keys, staged
+    rule, num, groups, prob, policy, threshold, fits, entries, staged
   )
   clauses <- .report_assemble(
     clauses, c("cells_empty", "stages", "citations"), max_words
@@ -255,7 +265,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   # the lists and the BibTeX name what the paragraph cites, so they follow the
   # clause when it is dropped or never written
   if (is.null(clauses$citations)) {
-    keys <- character()
+    entries <- list()
   }
 
   structure(
@@ -272,13 +282,13 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
       rule = rule,
       rule_label = rule$label,
       group_names = groups,
-      needs_response = .needs_response(rule),
-      grouped = .is_grouped_rule(rule),
+      needs_response = isTRUE(attr(rule, "needs_response")),
+      grouped = isTRUE(attr(rule, "grouped")),
       policy = policy,
       threshold = threshold,
-      references = keys,
-      bibliography = if (length(keys) > 0L) {
-        do.call(c, lapply(keys, .ref_entry))
+      references = as.character(names(entries)),
+      bibliography = if (length(entries) > 0L) {
+        do.call(c, unname(entries))
       } else {
         utils::bibentry()
       },
@@ -322,7 +332,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 }
 
 .report_clauses <- function(rule, num, groups, prob, policy, threshold,
-                            fits, keys, staged) {
+                            fits, entries, staged) {
   cells <- num$cells
   has_grouping <- .estimates_per_group(rule) && cells$n > 1L
   out <- list()
@@ -385,12 +395,13 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     out$policy <- policy_clause
   }
 
-  if (length(keys) > 0L) {
+  if (length(entries) > 0L) {
     # agreement follows the number of rules applied, not the number of papers
-    plural <- .rule_leaves(rule) > 1L
+    plural <- length(.leaf_rules(rule)) > 1L
     out$citations <- paste0(
       "The criteri", if (plural) "a are" else "on is", " described by ",
-      .join_prose(vapply(keys, .ref_cite, character(1))), "."
+      .join_prose(vapply(entries, .ref_cite, character(1), USE.NAMES = FALSE)),
+      "."
     )
   }
 
@@ -465,13 +476,13 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 }
 
 .accuracy_clause <- function(rule) {
-  if (isTRUE(.needs_response(rule))) {
+  if (isTRUE(attr(rule, "needs_response"))) {
     paste0(
       "The screen read accuracy, so the exclusions and any accuracy computed ",
       "after them are not independent."
     )
   } else {
-    plural <- .rule_leaves(rule) > 1L
+    plural <- length(.leaf_rules(rule)) > 1L
     paste0(
       "The criteri", if (plural) "a did" else "on did",
       " not read accuracy, so error trials passed through the screen on ",
@@ -529,7 +540,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   named <- !is.null(groups) && length(groups) > 0L
   # a hierarchical rule pools across the groups to shrink each one, so it is
   # not computed separately within them
-  if (isTRUE(.is_grouped_rule(rule))) {
+  if (isTRUE(attr(rule, "grouped"))) {
     return(paste0(
       "estimated across all ", n_cells, " ",
       if (named && length(groups) == 1L) paste0(groups, " ") else "",
@@ -548,15 +559,19 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 
 # The grouping sentence is about where a criterion was estimated. An absolute
 # cutoff, a pass-through and an oracle estimate nothing, so saying they were
-# "computed separately within each participant" would be false.
+# "computed separately within each participant" would be false. A rule from
+# outside that predates the argument estimates, as it was always reported to.
 .estimates_per_group <- function(rule) {
-  if (!is.null(.components(rule))) {
-    return(any(vapply(rule$rules, .estimates_per_group, logical(1))))
+  any(vapply(
+    .leaf_rules(rule), function(r) !identical(attr(r, "estimates"), FALSE), NA
+  ))
+}
+
+.leaf_rules <- function(rule) {
+  if (is.null(.components(rule))) {
+    return(list(rule))
   }
-  !inherits(
-    rule,
-    c("rtprep_rule_none", "rtprep_rule_cutoff", "rtprep_rule_oracle")
-  )
+  do.call(c, lapply(rule$rules, .leaf_rules))
 }
 
 # The cap is a guard, not a design constraint: a flat rule runs to about 90

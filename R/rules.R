@@ -22,6 +22,12 @@
 #' * `rule_none()` is a pass-through baseline.
 #' * `rule_oracle()` is perfect exclusion, for generated data with known truth.
 #'
+#' A rule carries the wording that [print()] and [report_screening()] use, built
+#' from its settings when it is built. To change a setting, build the rule
+#' again with the new value; editing an element (`rule$min <- 0.5`) changes what
+#' the rule screens with and leaves its label, description and wording as they
+#' were.
+#'
 #' @param min,max Absolute bounds in seconds. Bounds are **inclusive**: a trial
 #'   is flagged only when it falls strictly outside. `max = Inf` leaves the
 #'   upper tail untouched.
@@ -59,7 +65,9 @@
 #'
 #' @return An object of class `c("rtprep_rule_<name>", "rtprep_rule")`: a list
 #'   of validated parameters plus a `label` element used for the `.rule` column
-#'   of [rt_screen()].
+#'   of [rt_screen()]. The attributes `description`, `phrase`, `references` and
+#'   `estimates` hold what [print()] and [report_screening()] say about it; see
+#'   "Describing a rule for the report" in [extending].
 #'
 #' @seealso [rt_screen()] to apply a rule; [screen_compare()] to apply several;
 #'   [rule_all()] to combine them; [rule_hierarchical()] for a criterion pooled
@@ -103,10 +111,29 @@ rule_cutoff <- function(min = 0, max = Inf) {
   .check_scalar(max, "max", lower = 0, incl_lower = FALSE, allow_inf = TRUE)
   .stopif(min >= max, "'min' must be less than 'max'.")
 
-  .new_rule(
+  has_min <- min > 0
+  has_max <- is.finite(max)
+  phrase <- if (has_min && has_max) {
+    paste0("absolute cutoffs at ", .fmt(min), " and ", .fmt(max), " seconds")
+  } else if (has_min) {
+    paste0("an absolute lower cutoff at ", .fmt(min), " seconds")
+  } else if (has_max) {
+    paste0("an absolute upper cutoff at ", .fmt(max), " seconds")
+  } else {
+    "absolute cutoffs that excluded nothing, having no finite bound"
+  }
+
+  new_rule(
     "cutoff",
     label = paste0("cutoff(", .fmt(min), ", ", .fmt(max), ")"),
-    min = min, max = max
+    min = min, max = max,
+    description = paste0(
+      "Exclude trials outside [", .fmt(min), ", ", .fmt(max),
+      "] seconds (bounds inclusive)."
+    ),
+    phrase = phrase,
+    references = c("ratcliff1993", "ulrich1994"),
+    estimates = FALSE
   )
 }
 
@@ -154,11 +181,33 @@ rule_sd <- function(n_sd = 2.5, center = c("mean", "median"),
   center <- match.arg(center)
   scale <- match.arg(scale)
 
-  .new_rule(
+  new_rule(
     "sd",
     label = paste0("sd(", .fmt(n_sd), ", ", center, ", ", scale, ")"),
-    n_sd = n_sd, center = center, scale = scale
+    n_sd = n_sd, center = center, scale = scale,
+    description = paste0(
+      "Exclude trials more than ", .fmt(n_sd), " x ", scale, " from the ",
+      center, ", computed per group."
+    ),
+    phrase = .spread_phrase(n_sd, center, scale),
+    # Leys et al. (2013) is the reference *for* the MAD criterion: its argument
+    # is that the mean and standard deviation are the wrong choice. Citing it
+    # beside a mean/SD screen would hand the reader a paper arguing against
+    # what was done. Miller (1991) is the sample-size bias, which applies to
+    # both.
+    references = c(
+      if (center == "median" && scale == "mad") "leys2013", "miller1991"
+    )
   )
+}
+
+# Shared with the hierarchical rule, which takes the same two settings.
+.spread_phrase <- function(n_sd, center, scale) {
+  units <- switch(scale,
+    sd = "standard deviations",
+    mad = "median absolute deviations"
+  )
+  paste0("a criterion of ", .fmt(n_sd), " ", units, " around the ", center)
 }
 
 #' @rdname rules
@@ -209,7 +258,15 @@ rule_iqr <- function(k = 1.5) {
   new_rule(
     "iqr",
     label = paste0("iqr(", .fmt(k), ")"),
-    k = k
+    k = k,
+    description = paste0(
+      "Exclude trials outside Tukey's fences, Q1 - ", .fmt(k),
+      " x IQR and Q3 + ", .fmt(k), " x IQR, computed per group."
+    ),
+    phrase = paste0(
+      "Tukey's fences at ", .fmt(k), " times the interquartile range"
+    ),
+    references = "tukey1977"
   )
 }
 
@@ -270,10 +327,31 @@ rule_recursive <- function(type = c("moving", "modified", "hybrid"),
   type <- match.arg(type)
   .check_flag(include_max, "include_max")
 
-  .new_rule(
+  new_rule(
     "recursive",
     label = paste0("recursive(", type, ")"),
-    type = type, include_max = include_max
+    type = type, include_max = include_max,
+    description = paste0(
+      "Van Selst & Jolicoeur (1994) ",
+      switch(type,
+        moving = "moving criterion, one pass",
+        modified = "modified recursive criterion, iterated",
+        hybrid = "average of the moving and modified recursive criteria"
+      ),
+      "."
+    ),
+    # no year here: the citation clause carries it, and naming the year twice
+    # in one paragraph reads as a mistake
+    phrase = paste0(
+      "the ",
+      switch(type,
+        moving = "moving criterion",
+        modified = "modified recursive criterion",
+        hybrid = "hybrid of the moving and modified recursive criteria"
+      ),
+      " of Van Selst and Jolicoeur"
+    ),
+    references = c("vanselst1994", "cousineau2010")
   )
 }
 
@@ -331,10 +409,25 @@ rule_ewma <- function(lambda = 0.01, L = 1.5, chance = 0.5) {
     incl_lower = FALSE, incl_upper = FALSE
   )
 
-  .new_rule(
+  setting <- paste0(
+    "departs from ", .fmt(chance), " (lambda = ", .fmt(lambda),
+    ", L = ", .fmt(L), ")"
+  )
+  new_rule(
     "ewma",
     label = paste0("ewma(", .fmt(lambda), ", ", .fmt(L), ")"),
-    lambda = lambda, L = L, chance = chance
+    lambda = lambda, L = L, chance = chance,
+    description = paste0(
+      "Exclude trials faster than the response time at which accuracy first ",
+      setting, "."
+    ),
+    phrase = paste0(
+      "an exponentially weighted moving average control chart on accuracy, ",
+      "which excludes trials faster than the point at which accuracy first ",
+      setting
+    ),
+    references = c("vandekerckhove2007", "ratcliffkang2021"),
+    needs_response = TRUE
   )
 }
 
@@ -396,12 +489,25 @@ rule_adaptive_trim <- function(q_cut = 0.05, s_accept = 0.5) {
   )
   .check_scalar(s_accept, "s_accept", lower = 0, incl_lower = FALSE)
 
-  .new_rule(
+  shift <- paste0(
+    "applied only where the surviving minimum shifts at least ",
+    .fmt(s_accept), " of the way to the q", .fmt(200 * q_cut), " quantile"
+  )
+  new_rule(
     "adaptive_trim",
     label = paste0(
       "adaptive_trim(", .fmt(q_cut), ", ", .fmt(s_accept), ")"
     ),
-    q_cut = q_cut, s_accept = s_accept
+    q_cut = q_cut, s_accept = s_accept,
+    description = paste0(
+      "Cut the fastest ", .fmt(100 * q_cut), "% only when the surviving ",
+      "minimum shifts at least ", .fmt(s_accept), " of the way to the ",
+      "q", .fmt(200 * q_cut), " quantile (experimental)."
+    ),
+    phrase = paste0(
+      "an adaptive trim of the fastest ", .fmt(100 * q_cut),
+      "% of trials, ", shift, " (experimental)"
+    )
   )
 }
 
@@ -442,12 +548,27 @@ rule_ez_support <- function(c_ndt = 1, refit = TRUE) {
   .check_scalar(c_ndt, "c_ndt", lower = 0, upper = 1, incl_lower = FALSE)
   .check_flag(refit, "refit")
 
-  .new_rule(
+  new_rule(
     "ez_support",
     label = paste0(
       "ez_support(", .fmt(c_ndt), if (refit) ", refit", ")"
     ),
-    c_ndt = c_ndt, refit = refit
+    c_ndt = c_ndt, refit = refit,
+    description = paste0(
+      "Exclude trials below ", .fmt(c_ndt), " x the closed-form EZ ",
+      "non-decision time", if (refit) ", refitted once on the survivors",
+      " (experimental)."
+    ),
+    phrase = paste0(
+      "exclusion of trials below ",
+      if (isTRUE(all.equal(c_ndt, 1))) {
+        "the closed-form EZ non-decision time"
+      } else {
+        paste0(.fmt(c_ndt), " times the closed-form EZ non-decision time")
+      },
+      if (refit) ", refitted once on the survivors", " (experimental)"
+    ),
+    needs_response = TRUE
   )
 }
 
@@ -591,11 +712,37 @@ rule_mixture <- function(
   label <- paste0(
     "mixture(", distribution, if (use_accuracy) ", accuracy", ")"
   )
-  .new_rule(
+  shape <- switch(distribution,
+    exgaussian = "ex-Gaussian",
+    invgaussian = "inverse Gaussian",
+    distribution
+  )
+  new_rule(
     "mixture",
     label = label,
     distribution = distribution, bound = bound, use_accuracy = use_accuracy,
-    chance = chance, init = init, max_prop = max_prop, maxit = maxit, tol = tol
+    chance = chance, init = init, max_prop = max_prop, maxit = maxit, tol = tol,
+    description = paste0(
+      "Flag trials by their posterior probability under a uniform-contaminant ",
+      "/ ", distribution, " mixture",
+      if (use_accuracy) ", using accuracy (experimental)", "."
+    ),
+    phrase = paste0(
+      "a two-component mixture of a uniform contaminant distribution and ",
+      if (grepl("^[aeiou]", shape)) "an" else "a", " ", shape,
+      " response time distribution, fitted by expectation maximisation",
+      # the bound is a setting that changes the answer, so two screens
+      # differing only in it must not produce the same description
+      if (is.numeric(bound)) {
+        paste0(
+          ", the contaminant distribution bounded at ", .fmt(bound[1]),
+          " and ", .fmt(bound[2]), " seconds"
+        )
+      },
+      if (use_accuracy) ", with accuracy in the likelihood (experimental)"
+    ),
+    references = c("ratcliff2002", if (use_accuracy) "liu2020"),
+    needs_response = use_accuracy
   )
 }
 
@@ -646,7 +793,13 @@ rule_mixture <- function(
 #'
 #' @export
 rule_none <- function() {
-  .new_rule("none", label = "none")
+  new_rule(
+    "none",
+    label = "none",
+    description = "Keep every trial.",
+    phrase = "no screening",
+    estimates = FALSE
+  )
 }
 
 #' @rdname rules
@@ -687,11 +840,22 @@ rule_oracle <- function(contaminant) {
     !is.logical(contaminant) && !binary,
     "'contaminant' must be a logical vector, one value per trial."
   )
+  n_contaminant <- sum(contaminant, na.rm = TRUE)
   new_rule(
     "oracle",
     label = "oracle",
     contaminant = as.logical(contaminant),
-    per_trial = "contaminant"
+    per_trial = "contaminant",
+    description = paste0(
+      "Exclude exactly the ", n_contaminant, " trials marked as ",
+      "contaminants. Requires ground truth, so simulated data only."
+    ),
+    phrase = paste0(
+      "perfect exclusion of the ", n_contaminant, " trials labelled as ",
+      "contaminants, which requires ground truth and so is available for ",
+      "simulated data only"
+    ),
+    estimates = FALSE
   )
 }
 
@@ -701,7 +865,13 @@ rule_oracle <- function(contaminant) {
 #' @export
 print.rtprep_rule <- function(x, ...) {
   cat("<rtprep rule>", x$label, "\n")
-  cat(" ", .describe_rule(x), "\n", sep = "")
+  rule <- .refresh_rule(x)
+  desc <- if (is.null(.components(rule))) {
+    attr(rule, "description") %||% "No description available."
+  } else {
+    .describe_composite(rule)
+  }
+  cat(" ", desc, "\n", sep = "")
   # a rule that carries its own function names what that function takes, which
   # is the one thing about it that is not visible from the outside
   if (inherits(x, "rtprep_rule_fun")) {
@@ -713,82 +883,3 @@ print.rtprep_rule <- function(x, ...) {
   }
   invisible(x)
 }
-
-.describe_rule <- function(x) UseMethod(".describe_rule")
-
-# Read here rather than in a method for the function-carrying class, so that a
-# rule added the method way can describe itself through description = too.
-.describe_rule.default <- function(x) {
-  attr(x, "description") %||% "No description available."
-}
-
-.describe_rule.rtprep_rule_cutoff <- function(x) {
-  paste0(
-    "Exclude trials outside [", .fmt(x$min), ", ", .fmt(x$max),
-    "] seconds (bounds inclusive)."
-  )
-}
-
-.describe_rule.rtprep_rule_sd <- function(x) {
-  paste0(
-    "Exclude trials more than ", .fmt(x$n_sd), " x ", x$scale,
-    " from the ", x$center, ", computed per group."
-  )
-}
-
-.describe_rule.rtprep_rule_oracle <- function(x) {
-  paste0(
-    "Exclude exactly the ", sum(x$contaminant, na.rm = TRUE), " trials marked ",
-    "as contaminants. Requires ground truth, so simulated data only."
-  )
-}
-
-.describe_rule.rtprep_rule_iqr <- function(x) {
-  paste0(
-    "Exclude trials outside Tukey's fences, Q1 - ", .fmt(x$k),
-    " x IQR and Q3 + ", .fmt(x$k), " x IQR, computed per group."
-  )
-}
-
-.describe_rule.rtprep_rule_recursive <- function(x) {
-  body <- switch(x$type,
-    moving = "moving criterion, one pass",
-    modified = "modified recursive criterion, iterated",
-    hybrid = "average of the moving and modified recursive criteria"
-  )
-  paste0("Van Selst & Jolicoeur (1994) ", body, ".")
-}
-
-.describe_rule.rtprep_rule_ewma <- function(x) {
-  paste0(
-    "Exclude trials faster than the response time at which accuracy first ",
-    "departs from ", .fmt(x$chance), " (lambda = ", .fmt(x$lambda),
-    ", L = ", .fmt(x$L), ")."
-  )
-}
-
-.describe_rule.rtprep_rule_mixture <- function(x) {
-  paste0(
-    "Flag trials by their posterior probability under a uniform-contaminant / ",
-    x$distribution, " mixture",
-    if (x$use_accuracy) ", using accuracy (experimental)", "."
-  )
-}
-
-.describe_rule.rtprep_rule_adaptive_trim <- function(x) {
-  paste0(
-    "Cut the fastest ", .fmt(100 * x$q_cut), "% only when the surviving ",
-    "minimum shifts at least ", .fmt(x$s_accept), " of the way to the ",
-    "q", .fmt(200 * x$q_cut), " quantile (experimental)."
-  )
-}
-
-.describe_rule.rtprep_rule_ez_support <- function(x) {
-  paste0(
-    "Exclude trials below ", .fmt(x$c_ndt), " x the closed-form EZ ",
-    "non-decision time",
-    if (x$refit) ", refitted once on the survivors", " (experimental)."
-  )
-}
-
-.describe_rule.rtprep_rule_none <- function(x) "Keep every trial."

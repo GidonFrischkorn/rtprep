@@ -121,6 +121,36 @@
 #' called once with every group, and returns `fit` as a list of one-row data
 #' frames, one per group.
 #'
+#' @section Describing a rule for the report:
+#' [report_screening()] writes a rule into a Methods paragraph from three
+#' arguments that are set when the rule is built, so a rule from outside the
+#' package is reported in its own words, not by its label.
+#'
+#' `phrase` completes the sentence "Response times were screened with ...".
+#' Write a noun phrase, with the settings that change the answer in it, and no
+#' tense: the same string is embedded in the sentence for a combination of
+#' rules, where it is joined to the phrases of the other rules. A phrase is used
+#' as given; nothing checks its capitals or its full stop.
+#'
+#' `references` is a `bibentry`, or keys of the references `rtprep` holds:
+#' `ratcliff1993`, `ratcliff2002`, `ratcliffkang2021`, `cousineau2010`,
+#' `leys2013`, `liu2020`, `miller1991`, `tukey1977`, `ulrich1994`,
+#' `vandekerckhove2007` and `vanselst1994`. A key that is not on that list is an
+#' error when the rule is built. When several rules in one screen name the same
+#' key, it is cited once.
+#'
+#' `estimates = FALSE` marks a criterion fixed in advance.
+#'
+#' The wording is written when the rule is built and is not recomputed. A rule
+#' whose settings change is built again with the new settings, never edited:
+#' after `rule$min <- 0.5` the rule screens with 0.5 and still reports the
+#' wording it was built with.
+#'
+#' `reason` is worded by the report for the three reasons `rtprep` uses
+#' (`"too_fast"`, `"too_slow"` and `"contaminant"`); any other reason appears
+#' as written, so a plural noun reads best: `reason = "anticipations"` gives
+#' "All the exclusions were anticipations."
+#'
 #' @section Saving a rule:
 #' The function travels with the rule, and a screen carries the rule that made
 #' it, so saving either saves the function *and the environment it was written
@@ -141,6 +171,21 @@
 #'   method instead. See "What the screening function receives" and "What the
 #'   screening function must return".
 #' @param description A sentence saying what the rule does, shown by `print()`.
+#' @param phrase How the rule reads in a Methods paragraph, after "Response
+#'   times were screened with": a noun phrase with no capital, no full stop and
+#'   no tense, carrying the settings that change the answer ("a lower cutoff at
+#'   0.35 seconds"). [report_screening()] uses it as given, also inside
+#'   [rule_all()], [rule_any()] and [rule_then()]. Without one, the report names
+#'   the rule by its `label` and says so in `notes`. See "Describing a rule for
+#'   the report".
+#' @param references What the criterion cites: a `bibentry` (one or several
+#'   entries; one without a key gets one from the first author's family name
+#'   and the year), or a character vector of keys of references `rtprep` holds,
+#'   listed in "Describing a rule for the report". `NULL` means nothing to cite.
+#' @param estimates Whether the rule computes its criterion from the trials it
+#'   is given, within each group. `FALSE` for a criterion fixed in advance, such
+#'   as an absolute cutoff; the report then leaves out the sentence that says
+#'   where the criterion was computed.
 #' @param reason A string naming what a dropped trial was dropped for, used for
 #'   the `.reason` column when `fun` returns a bare vector. `rtprep`'s own rules
 #'   use `"too_fast"`, `"too_slow"` and `"contaminant"`.
@@ -163,6 +208,9 @@
 #'     label = paste0("middle(", p, ")"),
 #'     p = p,
 #'     description = "Keep the middle 90% of each group by quantile.",
+#'     phrase = paste0(
+#'       "the middle ", 100 * (1 - 2 * p), "% of each participant's trials"
+#'     ),
 #'     fun = function(rt, p) {
 #'       b <- stats::quantile(rt, c(p, 1 - p), names = FALSE)
 #'       rt >= b[1] & rt <= b[2]
@@ -171,6 +219,9 @@
 #' }
 #' rule_middle()
 #' screen_fits(rt_example$rt, rule_middle(), .by = rt_example$id)
+#' report_screening(
+#'   rt_screen(rt_example$rt, rule_middle(), .by = rt_example$id)
+#' )$text
 #'
 #' # a graded rule returns a probability and lets rt_screen() decide
 #' shrinking <- rule_custom(
@@ -207,6 +258,7 @@ NULL
 #' @rdname extending
 #' @export
 new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
+                     phrase = NULL, references = NULL, estimates = TRUE,
                      reason = "contaminant", needs_response = NULL,
                      per_trial = character(), grouped = FALSE) {
   .check_string(subclass, "subclass")
@@ -235,6 +287,29 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
       paste(missing_pars, collapse = ", "), "."
     )
   )
+  # the three fields take names out of `...`, so a refusal says what the name
+  # now means
+  hint <- " A parameter for the screening function needs another name."
+  .stopif(
+    !is.null(phrase) && (
+      !is.character(phrase) || length(phrase) != 1L || is.na(phrase) ||
+        !nzchar(phrase)
+    ),
+    paste0(
+      "'phrase' must be a single non-empty string: the rule's wording in ",
+      "report_screening().", hint
+    )
+  )
+  .stopif(
+    !is.null(references) && !inherits(references, "bibentry") &&
+      !is.character(references),
+    paste0(
+      "'references' must be a bibentry or a character vector of reference ",
+      "keys.", hint
+    )
+  )
+  .check_flag(estimates, "estimates")
+  references <- .as_reference_entries(references)
   # needs_response is settled below, on either route, but it is named here so
   # that the attributes keep a fixed order: replacing one leaves it in place,
   # while adding it later would append it after the rest.
@@ -249,6 +324,9 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
     .check_string(description, "description")
     attr(out, "description") <- description
   }
+  attr(out, "phrase") <- phrase
+  attr(out, "references") <- references
+  attr(out, "estimates") <- estimates
 
   # The method route: the object is finished, and a registered apply_rule()
   # method will do the work.
@@ -363,8 +441,7 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
 #'   screening function receives" in [extending]; what it may return, under
 #'   "What the screening function must return".
 #' @param ... Named parameters stored on the rule and passed to `fun` by name.
-#' @param description,reason,needs_response,per_trial,grouped As in
-#'   [new_rule()].
+#' @inheritParams new_rule
 #' @param subclass The rule family, for the rare case of wanting a class to hang
 #'   a method on later. The default is shared by every `rule_custom()` rule,
 #'   which costs nothing: the function travels on the object, not on the class,
@@ -379,10 +456,14 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
 #'   function(rt, cut) rt >= cut,
 #'   cut = 0.35,
 #'   description = "Exclude trials faster than 350 ms.",
+#'   phrase = "a lower cutoff at 0.35 seconds",
+#'   references = "ratcliff1993",
+#'   estimates = FALSE,
 #'   reason = "too_fast"
 #' )
 #' fast
-#' rt_screen(rt_example$rt, fast, .by = rt_example$id)
+#' scr <- rt_screen(rt_example$rt, fast, .by = rt_example$id)
+#' report_screening(scr)$text
 #'
 #' # against one of the rules rtprep ships
 #' screen_compare(
@@ -395,6 +476,7 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
 #'   your own in a constructor.
 #' @export
 rule_custom <- function(label, fun, ..., description = NULL,
+                        phrase = NULL, references = NULL, estimates = TRUE,
                         reason = "contaminant", needs_response = NULL,
                         per_trial = character(), grouped = FALSE,
                         subclass = "custom") {
@@ -404,7 +486,8 @@ rule_custom <- function(label, fun, ..., description = NULL,
   )
   new_rule(
     subclass, label, ...,
-    fun = fun, description = description, reason = reason,
+    fun = fun, description = description, phrase = phrase,
+    references = references, estimates = estimates, reason = reason,
     needs_response = needs_response, per_trial = per_trial, grouped = grouped
   )
 }

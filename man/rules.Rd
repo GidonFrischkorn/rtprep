@@ -103,7 +103,9 @@ are contaminants. \code{NA} means unknown, and an unknown trial is kept.}
 \value{
 An object of class \code{c("rtprep_rule_<name>", "rtprep_rule")}: a list
 of validated parameters plus a \code{label} element used for the \code{.rule} column
-of \code{\link[=rt_screen]{rt_screen()}}.
+of \code{\link[=rt_screen]{rt_screen()}}. The attributes \code{description}, \code{phrase}, \code{references} and
+\code{estimates} hold what \code{\link[=print]{print()}} and \code{\link[=report_screening]{report_screening()}} say about it; see
+"Describing a rule for the report" in \link{extending}.
 }
 \description{
 Rule constructors are parameter objects: they validate their arguments and
@@ -127,6 +129,12 @@ Tuerlinckx (2007).
 \item \code{rule_none()} is a pass-through baseline.
 \item \code{rule_oracle()} is perfect exclusion, for generated data with known truth.
 }
+
+A rule carries the wording that \code{\link[=print]{print()}} and \code{\link[=report_screening]{report_screening()}} use, built
+from its settings when it is built. To change a setting, build the rule
+again with the new value; editing an element (\code{rule$min <- 0.5}) changes what
+the rule screens with and leaves its label, description and wording as they
+were.
 }
 \section{Absolute cutoffs}{
 The oldest and still the most common screen: discard anything faster than a

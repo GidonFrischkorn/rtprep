@@ -78,17 +78,17 @@ rule_hierarchical <- function(n_sd = 2.5, n0 = 20,
       scale, ")"
     ),
     n_sd = n_sd, n0 = n0, center = center, scale = scale,
-    grouped = TRUE
-  )
-}
-
-# nolint start: object_length_linter.
-.describe_rule.rtprep_rule_hierarchical <- function(x) {
-  # nolint end
-  paste0(
-    "Exclude trials more than ", .fmt(x$n_sd), " x ", x$scale, " from the ",
-    x$center, ", both shrunk towards the pooled value at n0 = ", .fmt(x$n0),
-    " (experimental)."
+    grouped = TRUE,
+    description = paste0(
+      "Exclude trials more than ", .fmt(n_sd), " x ", scale, " from the ",
+      center, ", both shrunk towards the pooled value at n0 = ", .fmt(n0),
+      " (experimental)."
+    ),
+    phrase = paste0(
+      .spread_phrase(n_sd, center, scale),
+      ", with each group's centre and spread shrunk towards the values ",
+      "pooled over groups (n0 = ", .fmt(n0), ")"
+    )
   )
 }
 

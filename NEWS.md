@@ -14,6 +14,14 @@
   function that draws them), and conditions are given as shifts of the
   parameters.
 
+* A rule you write can now say how it reads in `report_screening()` and what it
+  cites. `rule_custom()` and `new_rule()` take `phrase` (the rule as it appears
+  after "Response times were screened with"), `references` (a `bibentry`, or the
+  keys listed in `?extending`) and `estimates = FALSE` for a criterion fixed in
+  advance. Without them the report names the rule by its label, as before.
+  `phrase`, `references` and `estimates` can no longer be the names of a rule's
+  own parameters.
+
 * `check_guessing()` now checks `rt` as `rt_screen()` does: text, non-positive
   and infinite response times are errors, and values that look like
   milliseconds give the usual warning. Before, they were accepted and gave an

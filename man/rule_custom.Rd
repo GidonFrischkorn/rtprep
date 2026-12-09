@@ -9,6 +9,9 @@ rule_custom(
   fun,
   ...,
   description = NULL,
+  phrase = NULL,
+  references = NULL,
+  estimates = TRUE,
   reason = "contaminant",
   needs_response = NULL,
   per_trial = character(),
@@ -27,8 +30,9 @@ screening function receives" in \link{extending}; what it may return, under
 
 \item{...}{Named parameters stored on the rule and passed to \code{fun} by name.}
 
-\item{description, reason, needs_response, per_trial, grouped}{As in
-\code{\link[=new_rule]{new_rule()}}.}
+\item{description, phrase, references, estimates, reason, needs_response, per_trial, grouped}{As in \code{\link[=new_rule]{new_rule()}}. \code{phrase}, \code{references} and \code{estimates} say how the rule
+reads in \code{\link[=report_screening]{report_screening()}} and what it cites; see "Describing a rule for
+the report" in \link{extending}.}
 
 \item{subclass}{The rule family, for the rare case of wanting a class to hang
 a method on later. The default is shared by every \code{rule_custom()} rule,
@@ -52,10 +56,14 @@ fast <- rule_custom(
   function(rt, cut) rt >= cut,
   cut = 0.35,
   description = "Exclude trials faster than 350 ms.",
+  phrase = "a lower cutoff at 0.35 seconds",
+  references = "ratcliff1993",
+  estimates = FALSE,
   reason = "too_fast"
 )
 fast
-rt_screen(rt_example$rt, fast, .by = rt_example$id)
+scr <- rt_screen(rt_example$rt, fast, .by = rt_example$id)
+report_screening(scr)$text
 
 # against one of the rules rtprep ships
 screen_compare(

@@ -98,6 +98,7 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
       class(rule)[1], "."
     )
   )
+  rule <- .refresh_rule(rule)
   .stopif(
     !is.numeric(threshold) || length(threshold) != 1L || is.na(threshold) ||
       threshold < 0 || threshold > 1,
@@ -108,7 +109,8 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
   # whole class vector is searched rather than its head, because a rule built
   # with new_rule(fun = ) inherits "rtprep_rule_fun" behind its own subclass and
   # is served by that class's method.
-  generic <- if (.is_grouped_rule(rule)) "apply_rule_grouped" else "apply_rule"
+  grouped <- isTRUE(attr(rule, "grouped"))
+  generic <- if (grouped) "apply_rule_grouped" else "apply_rule"
   has_method <- any(vapply(
     class(rule),
     function(cl) !is.null(utils::getS3method(generic, cl, optional = TRUE)),
@@ -121,8 +123,6 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
       class(rule)[1], "'."
     )
   )
-  unsupported <- .rule_unsupported(rule)
-  .stopif(!is.null(unsupported), unsupported)
 
   # a rule carrying per-trial values must carry exactly as many as there are
   # trials; recycling one silently is the failure mode this check exists for
@@ -137,7 +137,7 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
     )
   )
 
-  needs_response <- .needs_response(rule)
+  needs_response <- isTRUE(attr(rule, "needs_response"))
   if (!is.null(response)) {
     .stopif(
       length(response) != length(rt),
@@ -175,7 +175,7 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
   obs <- which(observed)
   idx_by_group <- split(obs, factor(key$id[obs], levels = seq_along(groups)))
 
-  if (.is_grouped_rule(rule)) {
+  if (grouped) {
     # A rule that pools across groups sees them all at once. It gets only the
     # observed trials, renumbered, so it never has to reason about missingness.
     within <- split(
@@ -493,25 +493,30 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
 # public: an outside package adds a family with one new_rule() call and one
 # method.
 
-# A rule whose constructor is valid but whose configuration is not yet
-# implemented. Returns NULL when the rule can run, otherwise the message.
-# Checked before the group loop so it fires even when there is nothing to fit.
-.rule_unsupported <- function(rule) UseMethod(".rule_unsupported")
+# The first classes of the rules 0.1.0 shipped. An object built then holds its
+# parameters but not the fields the constructors now set, so it is built again
+# from them where it enters the package, and everything it printed, screened or
+# reported stays what it was. The list is closed: no object from 0.1.0 can have
+# another class. A rule that carries its own function is left as it is.
+.rules_0_1_0 <- c(
+  "none", "cutoff", "sd", "iqr", "recursive", "ewma", "mixture", "oracle",
+  "hierarchical", "adaptive_trim", "ez_support"
+)
 
-.rule_unsupported.default <- function(rule) NULL
-
-# Which rules cannot run on response times alone. The default reads the flag
-# new_rule() records, so an outside rule declares this without a method.
-.needs_response <- function(rule) UseMethod(".needs_response")
-
-.needs_response.default <- function(rule) {
-  isTRUE(attr(rule, "needs_response"))
+.refresh_rule <- function(rule) {
+  if (!is.null(.components(rule))) {
+    rule$rules <- lapply(rule$rules, .refresh_rule)
+    return(rule)
+  }
+  kind <- sub("^rtprep_rule_", "", class(rule)[1L])
+  from_0_1_0 <- is.null(attr(rule, "estimates")) && kind %in% .rules_0_1_0 &&
+    !inherits(rule, "rtprep_rule_fun")
+  if (!from_0_1_0) {
+    return(rule)
+  }
+  ctor <- get(paste0("rule_", kind), mode = "function")
+  do.call(ctor, unclass(rule)[intersect(names(formals(ctor)), names(rule))])
 }
-
-# Which rules have to see every group at once rather than one at a time.
-.is_grouped_rule <- function(rule) UseMethod(".is_grouped_rule")
-
-.is_grouped_rule.default <- function(rule) isTRUE(attr(rule, "grouped"))
 
 # Parameters that hold one value per trial and must be cut down to the group
 # before dispatch. Recycling them instead is a wrong answer under a warning.
@@ -543,9 +548,3 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
   }
   c(unlist(own), nested)
 }
-
-.needs_response.rtprep_rule_ewma <- function(rule) TRUE
-
-.needs_response.rtprep_rule_ez_support <- function(rule) TRUE
-
-.needs_response.rtprep_rule_mixture <- function(rule) isTRUE(rule$use_accuracy)
