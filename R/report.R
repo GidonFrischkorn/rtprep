@@ -75,7 +75,11 @@
 #'   reason. With `groups` the key columns carry those names. `counts` is
 #'   `NULL`, with a note, for a screen that predates the cell index or whose
 #'   rows were changed after screening: the index is dropped by `[` with rows,
-#'   by [as.data.frame()] and by dplyr's row verbs.
+#'   by [as.data.frame()] and by dplyr's row verbs. A join that keeps the
+#'   attributes is caught when it changes the trials or drops of any cell,
+#'   which is compared with `fits`; a change that keeps every per-cell count
+#'   (for example swapping two rows of different cells that have the same
+#'   decision) is not detected, so report a screen before changing its rows.
 #'   `counts` is also `NULL`, with a note, when a grouping column or a reason is
 #'   named like one of its count columns.
 #'
@@ -260,6 +264,18 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
       "one of its count columns (n_trials, n_dropped, prop_dropped, ",
       "n_missing, n_<reason>), or two grouping columns share a name."
     )))
+  }
+  if (!is.null(fits)) {
+    cells <- counts[seq_len(min(nrow(counts), nrow(fits))), , drop = FALSE]
+    agrees <- nrow(counts) >= nrow(fits) &&
+      identical(as.integer(cells$n_trials), as.integer(fits$n_trials)) &&
+      identical(as.integer(cells$n_dropped), as.integer(fits$n_dropped))
+    if (!agrees) {
+      return(list(counts = NULL, note = paste0(
+        "The cell index does not agree with the screen's per-cell counts, so ",
+        "the rows were changed after screening and 'counts' is NULL."
+      )))
+    }
   }
   list(counts = counts, note = NULL)
 }

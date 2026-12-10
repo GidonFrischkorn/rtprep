@@ -112,3 +112,24 @@ test_that("the data frame method survives the same names", {
   rep <- expect_no_error(report_screening(dat, rule))
   expect_null(rep$counts)
 })
+
+test_that("an index that a join left in place on other rows gives no counts", {
+  skip_if_not_installed("dplyr")
+  cells <- rt_example[c("id", "condition")]
+  scr <- rt_screen(rt_example$rt, rule_mad(2.5), .by = cells)
+  scr$id <- rt_example$id
+  scr$condition <- rt_example$condition
+  other <- data.frame(id = c("p1", "p1", "p2", "p3"), q = 1:4)
+  joined <- dplyr::inner_join(
+    scr, other, by = "id", relationship = "many-to-many"
+  )
+  expect_identical(nrow(joined), nrow(scr))
+  expect_false(is.null(attr(joined, "group_id")))
+
+  rep <- report_screening(joined)
+  expect_null(rep$counts)
+  expect_match(paste(rep$notes, collapse = " "), "does not agree")
+
+  # the untouched screen still has its counts
+  expect_false(is.null(report_screening(scr)$counts))
+})

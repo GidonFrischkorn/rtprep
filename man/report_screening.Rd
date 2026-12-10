@@ -63,7 +63,11 @@ of the same cells: key columns first, then trials, drops and one count per
 reason. With \code{groups} the key columns carry those names. \code{counts} is
 \code{NULL}, with a note, for a screen that predates the cell index or whose
 rows were changed after screening: the index is dropped by \code{[} with rows,
-by \code{\link[=as.data.frame]{as.data.frame()}} and by dplyr's row verbs.
+by \code{\link[=as.data.frame]{as.data.frame()}} and by dplyr's row verbs. A join that keeps the
+attributes is caught when it changes the trials or drops of any cell,
+which is compared with \code{fits}; a change that keeps every per-cell count
+(for example swapping two rows of different cells that have the same
+decision) is not detected, so report a screen before changing its rows.
 \code{counts} is also \code{NULL}, with a note, when a grouping column or a reason is
 named like one of its count columns.
 
