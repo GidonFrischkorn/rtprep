@@ -175,11 +175,11 @@ rule_cutoff <- function(min = 0, max = Inf) {
 #' (2010) describe transforming the data before locating outliers. The
 #' response times are still passed in seconds, so the units check and every
 #' other rule are unaffected, and a trial is judged in seconds against the
-#' bounds that [screen_fits()] reports: `lower` and `upper` are response times whatever the scale, so they
-#' compare across rules and transforms. The location and spread (`center`,
-#' `scale`, `q1`, `q3`, `iqr`) stay on the scale of the criterion, and a
-#' `transform` column says which. `.reason` always describes the response
-#' time: a trial with a large speed is `"too_fast"`.
+#' bounds that [screen_fits()] reports: `lower` and `upper` are response times
+#' whatever the scale, so they compare across rules and transforms. The
+#' location and spread (`center`, `scale`, `q1`, `q3`, `iqr`) stay on the scale
+#' of the criterion, and a `transform` column says which. `.reason` always
+#' describes the response time: a trial with a large speed is `"too_fast"`.
 #'
 #' A criterion that is symmetric on the transformed scale is not symmetric in
 #' seconds: on the log scale the upper bound lies further from the centre than

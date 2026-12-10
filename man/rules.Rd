@@ -190,11 +190,11 @@ criterion on log-transformed response times, and Cousineau and Chartier
 (2010) describe transforming the data before locating outliers. The
 response times are still passed in seconds, so the units check and every
 other rule are unaffected, and a trial is judged in seconds against the
-bounds that \code{\link[=screen_fits]{screen_fits()}} reports: \code{lower} and \code{upper} are response times whatever the scale, so they
-compare across rules and transforms. The location and spread (\code{center},
-\code{scale}, \code{q1}, \code{q3}, \code{iqr}) stay on the scale of the criterion, and a
-\code{transform} column says which. \code{.reason} always describes the response
-time: a trial with a large speed is \code{"too_fast"}.
+bounds that \code{\link[=screen_fits]{screen_fits()}} reports: \code{lower} and \code{upper} are response times
+whatever the scale, so they compare across rules and transforms. The
+location and spread (\code{center}, \code{scale}, \code{q1}, \code{q3}, \code{iqr}) stay on the scale
+of the criterion, and a \code{transform} column says which. \code{.reason} always
+describes the response time: a trial with a large speed is \code{"too_fast"}.
 
 A criterion that is symmetric on the transformed scale is not symmetric in
 seconds: on the log scale the upper bound lies further from the centre than
