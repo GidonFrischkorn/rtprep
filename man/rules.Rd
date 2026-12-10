@@ -185,10 +185,10 @@ two observed trials or because the spread is zero, nothing is flagged; see
 
 \code{rule_sd()}, \code{rule_mad()}, \code{rule_iqr()} and \code{\link[=rule_hierarchical]{rule_hierarchical()}} take
 \code{transform = "log"} or \code{"inverse"}, which places the criterion on
-\code{log(rt)} or on \code{1 / rt} instead of on seconds. Distribution-based criteria
-are often applied there, above all before a model of log response times
-(Cousineau & Chartier, 2010; Miller, 2023). The response times are still
-passed in seconds, so the units check and every other rule are unaffected,
+\code{log(rt)} or on \code{1 / rt} instead of on seconds. Miller (2023) evaluates a Z
+criterion on log-transformed response times, and Cousineau and Chartier
+(2010) describe transforming the data before locating outliers. The
+response times are still passed in seconds, so the units check and every other rule are unaffected,
 and a trial is judged in seconds against the bounds that \code{\link[=screen_fits]{screen_fits()}}
 reports: \code{lower} and \code{upper} are response times whatever the scale, so they
 compare across rules and transforms. The location and spread (\code{center},

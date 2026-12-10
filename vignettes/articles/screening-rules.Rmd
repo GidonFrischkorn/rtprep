@@ -248,10 +248,12 @@ them in turn.
 
 ### The same criterion on a log or inverse scale
 
-Distribution-based criteria are often applied to log response times or to
-speed (1/RT), above all before a model of log response times. `rule_sd()`,
-`rule_mad()`, `rule_iqr()` and `rule_hierarchical()` take `transform = "log"`
-or `"inverse"` for that. The response times are still passed in seconds and
+A location and spread criterion can be computed on log response times or on
+speed (1/RT) instead of on seconds. Miller (2023) evaluates a Z criterion on
+log-transformed response times, and Cousineau and Chartier (2010) describe
+transforming the data before locating outliers. `rule_sd()`, `rule_mad()`,
+`rule_iqr()` and `rule_hierarchical()` take `transform = "log"` or `"inverse"`
+for that. The response times are still passed in seconds and
 the bounds are still reported in seconds, so the three criteria below can sit
 in one table. Only `center` and `scale` change their unit, to log seconds and
 responses per second, and a `transform` column says which:

@@ -170,10 +170,10 @@ rule_cutoff <- function(min = 0, max = Inf) {
 #' @section Criteria on a transformed scale:
 #' `rule_sd()`, `rule_mad()`, `rule_iqr()` and [rule_hierarchical()] take
 #' `transform = "log"` or `"inverse"`, which places the criterion on
-#' `log(rt)` or on `1 / rt` instead of on seconds. Distribution-based criteria
-#' are often applied there, above all before a model of log response times
-#' (Cousineau & Chartier, 2010; Miller, 2023). The response times are still
-#' passed in seconds, so the units check and every other rule are unaffected,
+#' `log(rt)` or on `1 / rt` instead of on seconds. Miller (2023) evaluates a Z
+#' criterion on log-transformed response times, and Cousineau and Chartier
+#' (2010) describe transforming the data before locating outliers. The
+#' response times are still passed in seconds, so the units check and every other rule are unaffected,
 #' and a trial is judged in seconds against the bounds that [screen_fits()]
 #' reports: `lower` and `upper` are response times whatever the scale, so they
 #' compare across rules and transforms. The location and spread (`center`,
