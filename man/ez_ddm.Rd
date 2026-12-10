@@ -4,7 +4,7 @@
 \alias{ez_ddm}
 \title{Invert summary statistics into diffusion parameters}
 \usage{
-ez_ddm(mean_rt, var_rt, accuracy, n_trials, s = 1)
+ez_ddm(mean_rt, var_rt, accuracy = NULL, n_trials, s = 1, n_upper = NULL)
 }
 \arguments{
 \item{mean_rt, var_rt}{Mean and variance of the response times, in seconds.
@@ -23,6 +23,13 @@ the size of the edge correction.}
 units convention, not a modelling one: \code{drift} and \code{bound} scale linearly
 with \code{s} and \code{ndt} does not, so a drift of 0.1 at \code{s = 0.1} and a drift of
 1.0 at \code{s = 1} describe the same process.}
+
+\item{n_upper}{Alternative to \code{accuracy}: the number of upper-boundary
+(correct) responses, whole numbers of at least 0 and at most \code{n_trials},
+\code{NA} allowed. It is the \code{n_upper} column of \code{\link[=rt_summary]{rt_summary()}}, so that its
+output goes in without a division; the function computes
+\code{n_upper / n_trials} and proceeds as for \code{accuracy}, edge correction
+included. Give exactly one of \code{accuracy} and \code{n_upper}.}
 }
 \value{
 A \code{data.frame} with \code{drift}, \code{bound}, \code{ndt}, and a logical
@@ -58,11 +65,23 @@ estimate a long way (Ratcliff, 2008). That fragility is the point of the
 comparison this package exists to support, not a reason to avoid the
 estimator.
 }
+\section{Units}{
+
+Every time is in seconds. See "Units" in \code{\link[=rt_screen]{rt_screen()}} for what is checked
+and how often it warns.
+}
+
 \examples{
 # the worked example from Wagenmakers et al. (2007)
 ez_ddm(
   mean_rt = 0.723, var_rt = 0.112, accuracy = 0.802,
   n_trials = 100, s = 0.1
+)
+
+# the same, from the count of correct responses that rt_summary() returns
+ez_ddm(
+  mean_rt = 0.723, var_rt = 0.112, n_trials = 1000, n_upper = 802,
+  s = 0.1
 )
 
 }

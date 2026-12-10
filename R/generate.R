@@ -397,6 +397,10 @@
 #' parameter variability. *Psychonomic Bulletin & Review*, *9*(3), 438–481.
 #' \doi{10.3758/bf03196302}
 #'
+#' @section Units:
+#' Every time is in seconds. See "Units" in [rt_screen()] for what is checked
+#' and how often it warns.
+#'
 #' @seealso [r_contaminated_simulation()] for a whole study of participants
 #'   and conditions, [rt_screen()] for what the flags make of these trials,
 #'   [rt_summary()] and [ez_ddm()] for what the contamination does to the

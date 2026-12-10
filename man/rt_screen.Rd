@@ -15,8 +15,8 @@ rt_screen(
 }
 \arguments{
 \item{rt}{Numeric vector of response times \strong{in seconds}. \code{NA} is allowed;
-non-positive and infinite values are an error, and values above 10 warn
-that the times may be in milliseconds.}
+non-positive and infinite values are an error, and a median above 10 warns
+that the times may be in milliseconds; see "Units".}
 
 \item{rule}{A rule object; see \link{rules}.}
 
@@ -27,7 +27,10 @@ by \code{\link[=rule_mixture]{rule_mixture()}} with \code{use_accuracy = TRUE}.}
 
 \item{.by}{Optional grouping of the same length as \code{rt}: a vector, factor,
 list of vectors, or data frame. Rules are fitted separately within each
-group. \code{NULL} treats all trials as one group.}
+group. \code{NULL} treats all trials as one group. Several columns go in as a
+list or a data frame, which is what \code{dplyr::pick(id, condition)} returns
+inside a dplyr verb; \code{c(id, condition)} joins them into one vector twice
+as long and is an error.}
 
 \item{policy}{Exclusion policy. \code{"threshold"} keeps a trial when its
 probability of validity exceeds \code{threshold}. \code{"probabilistic"} keeps it
@@ -74,6 +77,13 @@ Trials with a missing response time, or a missing value in any \code{.by}
 component, are excluded from every rule's computation and returned with
 \code{.keep = FALSE}, \code{.prob = NA}, and \code{.reason = "missing"}.
 
+A missing grouping key is treated differently on the two routes, because
+dplyr forms a group of the missing key before rtprep is called. Through
+\code{.by}, trials with a missing key come back as \code{.reason = "missing"}. Inside
+\code{dplyr::mutate(.by = )} they are a group of their own and are screened. To
+make the vector call do the second, wrap the key in \code{addNA(factor())}; to
+do the first in a grouped verb, \code{filter(!is.na(id))} beforehand.
+
 Under \code{policy = "probabilistic"} the decision is stochastic by design; see
 "Randomness" in \link{rtprep-package}.
 }
@@ -88,6 +98,33 @@ rather than by name. When only the filter is needed, \code{\link[=rt_keep]{rt_ke
 the logical vector directly.
 }
 
+\section{Units}{
+Every time in rtprep is in seconds: \code{rt}, the bounds of \code{\link[=rule_cutoff]{rule_cutoff()}}, a
+numeric \code{bound} of \code{\link[=rule_mixture]{rule_mixture()}}, an absolute \code{rt_threshold} of
+\code{\link[=check_guessing]{check_guessing()}}, \code{mean_rt} and (in squared seconds) \code{var_rt} of
+\code{\link[=ez_ddm]{ez_ddm()}}, and the \code{ndt} it returns. There is no \code{unit} argument.
+
+Two mistakes are caught, each as a warning, never an error, because some
+tasks do have response times above 10 s. The first is data that look like
+milliseconds: the median of the observed response times is above 10 (in
+\code{\link[=ez_ddm]{ez_ddm()}}, any \code{mean_rt} above 10). The second is a \code{\link[=rule_cutoff]{rule_cutoff()}}, alone
+or inside a combination, that removes every observed trial of the call while
+its bound is at least 100 times the median (or the median at least 100 times
+the bound): a cutoff of 200 on data in seconds. A call raises at most one
+warning, of class \code{rtprep_unit_warning}. A cutoff in milliseconds on data
+whose median is above \code{min / 100} seconds is not caught.
+
+Inside a grouped pipeline the function is called once per cell, so the
+warning is shown once for calls less than
+\code{getOption("rtprep.unit_warning_interval")} seconds apart (5 by default).
+A call that is quiet for that reason is not evidence that the units are
+right, and a warning you suppressed also restarts the period.
+\code{options(rtprep.unit_warning_interval = 0)} shows every one and \code{Inf} shows
+one per session. To silence it for one
+call, \code{suppressWarnings(rt_screen(...), classes = "rtprep_unit_warning")};
+inside a dplyr verb the wrapper goes around the rtprep call, not the verb.
+}
+
 \examples{
 rt <- c(0.12, 0.31, 0.35, 0.38, 0.42, 0.47, 0.55, 2.90)
 rt_screen(rt, rule_cutoff(0.18, 2.5))
@@ -96,6 +133,12 @@ rt_screen(rt, rule_cutoff(0.18, 2.5))
 id <- rep(c("a", "b"), each = 4)
 scr <- rt_screen(rt, rule_sd(2), .by = id)
 attr(scr, "fits")
+
+# a missing key: left unscreened, or screened as a group of its own
+id <- c(1, 1, NA, 1, 2, 2, NA, 2)
+rt <- c(0.40, 0.45, 0.50, 0.42, 0.48, 0.46, 0.44, 0.52)
+rt_screen(rt, rule_sd(2), .by = id)$.reason
+rt_screen(rt, rule_sd(2), .by = addNA(factor(id)))$.reason
 
 # a rule that reads accuracy takes it by name
 correct <- c(0, 1, 1, 1, 0, 1, 1, 1)

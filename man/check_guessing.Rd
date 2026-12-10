@@ -23,8 +23,8 @@ is \code{rtprep}'s convention throughout, so a screen's output drops straight
 in.}
 
 \item{rt}{Numeric vector of response times \strong{in seconds}. \code{NA} is allowed;
-non-positive and infinite values are an error, and values above 10 warn
-that the times may be in milliseconds.}
+non-positive and infinite values are an error, and a median above 10 warns
+that the times may be in milliseconds; see "Units".}
 
 \item{response}{Response coding of the same length, in any form
 \code{\link[=rt_screen]{rt_screen()}} accepts.}
@@ -87,6 +87,12 @@ with \code{n_tested = 0} and \code{NA} statistics rather than an error. In a
 simulation that cell is common, and informative: it means the rule removed
 nothing fast.
 }
+\section{Units}{
+
+Every time is in seconds. See "Units" in \code{\link[=rt_screen]{rt_screen()}} for what is checked
+and how often it warns.
+}
+
 \examples{
 set.seed(3)
 rt <- c(runif(20, 0.15, 0.30), rgamma(80, 5, 10) + 0.2)

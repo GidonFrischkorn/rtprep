@@ -125,11 +125,11 @@ slow_fit
 ```
 
 Not one of these trials is a contaminant, and the 180 ms / 3 s pair removes
-`r round(100 * slow_fit$prop_dropped)`% of them. The warning above comes from
-the package's units check, which fires whenever a response time exceeds 10 s
-because that usually means milliseconds were passed as seconds. Here it means
-what it says: a slow, variable task produces a handful of genuine responses
-that long, and they are the trials a fixed upper bound removes first.
+`r round(100 * slow_fit$prop_dropped)`% of them. The package's units check
+warns only when the *median* response time exceeds 10 s, which is what
+milliseconds passed as seconds look like, so a slow, variable task does not
+trigger it: a handful of genuine responses that long are exactly the trials a
+fixed upper bound removes first.
 
 ## Location and spread
 

@@ -67,6 +67,22 @@
 #'   `reasons`, `cells`, `words`), the `fits` table it read them from, the rule,
 #'   the reference keys and their `bibliography`, and any `notes`.
 #'
+#'   `cells` is one row, `n` (cells), `fitted` (cells with trials) and the
+#'   `min` and `max` of the per-cell proportion dropped: the spread, not a
+#'   table. The per-cell table the spread came from is `fits`, one row per cell
+#'   with the rule's fitted values, and `counts` is the [screen_counts()] table
+#'   of the same cells: key columns first, then trials, drops and one count per
+#'   reason. With `groups` the key columns carry those names. `counts` is
+#'   `NULL`, with a note, for a screen that predates the cell index or whose
+#'   rows were changed after screening: the index is dropped by `[` with rows,
+#'   by [as.data.frame()] and by dplyr's row verbs. A join that keeps the
+#'   attributes is caught when it changes the trials or drops of any cell,
+#'   which is compared with `fits`; a change that keeps every per-cell count
+#'   (for example swapping two rows of different cells that have the same
+#'   decision) is not detected, so report a screen before changing its rows.
+#'   `counts` is also `NULL`, with a note, when a grouping column or a reason is
+#'   named like one of its count columns.
+#'
 #'   For the table of [screen_participants()] the numbers are
 #'   `n_participants`, `n_participants_excluded`, `prop_participants_excluded`,
 #'   `n_participants_kept`, `criteria` (one row per criterion with
@@ -119,13 +135,39 @@ report_screening.rtprep_screen <- function(x, rule = NULL, groups = NULL,
   )
   groups <- .resolve_groups(groups, attr(x, "group_names"), nrow(fits))
 
-  .report_core(
+  # a screen from 0.1.0, or one whose rows dplyr has since reordered or
+  # filtered, no longer says which trial is in which cell
+  cell_id <- attr(x, "group_id")
+  indexed <- !is.null(cell_id) && length(cell_id) == nrow(x)
+  built <- list(counts = NULL, note = NULL)
+  if (indexed) {
+    keys <- attr(x, "group_keys")
+    if (!is.null(keys) && !is.null(groups)) names(keys) <- groups
+    built <- .report_counts(
+      x$.keep, x$.reason,
+      if (is.null(keys)) NULL else keys[cell_id, , drop = FALSE],
+      fits = fits
+    )
+  }
+  counts <- built$counts
+
+  rep <- .report_core(
     rule = rule, keep = x$.keep, reason = x$.reason, fits = fits,
     prob = x$.prob, groups = groups,
     policy = attr(x, "policy") %||% "threshold",
     threshold = attr(x, "threshold") %||% 0.5,
     max_words = max_words, staged = TRUE
   )
+  rep["counts"] <- list(counts)
+  if (!indexed) {
+    rep$notes <- c(rep$notes, paste0(
+      "The screen does not say which trial is in which cell (it predates the ",
+      "cell index, or its rows were changed after screening), so 'counts' is ",
+      "NULL."
+    ))
+  }
+  rep$notes <- c(rep$notes, built$note)
+  rep
 }
 
 #' @rdname report_screening
@@ -189,7 +231,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     key$labels, idx_by_group, x$.keep, vector("list", length(key$labels))
   )
 
-  .report_core(
+  rep <- .report_core(
     rule = rule, keep = x$.keep, reason = x$.reason, fits = fits,
     prob = x$.prob, groups = .resolve_groups(groups, key$names, nrow(fits)),
     policy = policy, threshold = threshold,
@@ -198,6 +240,44 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     # report its per-stage counts here
     staged = FALSE
   )
+  built <- .report_counts(
+    x$.keep, x$.reason, if (is.null(groups)) NULL else x[groups]
+  )
+  rep["counts"] <- list(built$counts)
+  rep$notes <- c(rep$notes, built$note)
+  rep
+}
+
+# The per-cell table of a report. A report must not fail because of it: a key
+# or a reason named like a count column is an error in screen_counts() but was
+# a valid screen before the table existed, so it gives NULL and a note. With
+# the fits of a screen, the table must also agree with them cell by cell; an
+# index that disagrees (rows replaced by a join that kept their number)
+# describes other trials.
+.report_counts <- function(keep, reason, by, fits = NULL) {
+  counts <- tryCatch(screen_counts(keep, reason, .by = by),
+    error = function(e) NULL
+  )
+  if (is.null(counts)) {
+    return(list(counts = NULL, note = paste0(
+      "'counts' is NULL because a grouping column or a reason is named like ",
+      "one of its count columns (n_trials, n_dropped, prop_dropped, ",
+      "n_missing, n_<reason>), or two grouping columns share a name."
+    )))
+  }
+  if (!is.null(fits)) {
+    cells <- counts[seq_len(min(nrow(counts), nrow(fits))), , drop = FALSE]
+    agrees <- nrow(counts) >= nrow(fits) &&
+      identical(as.integer(cells$n_trials), as.integer(fits$n_trials)) &&
+      identical(as.integer(cells$n_dropped), as.integer(fits$n_dropped))
+    if (!agrees) {
+      return(list(counts = NULL, note = paste0(
+        "The cell index does not agree with the screen's per-cell counts, so ",
+        "the rows were changed after screening and 'counts' is NULL."
+      )))
+    }
+  }
+  list(counts = counts, note = NULL)
 }
 
 # nolint end

@@ -15,8 +15,8 @@ screen_fits(
 }
 \arguments{
 \item{rt}{Numeric vector of response times \strong{in seconds}. \code{NA} is allowed;
-non-positive and infinite values are an error, and values above 10 warn
-that the times may be in milliseconds.}
+non-positive and infinite values are an error, and a median above 10 warns
+that the times may be in milliseconds; see "Units".}
 
 \item{rule}{A rule object; see \link{rules}.}
 
@@ -27,7 +27,10 @@ by \code{\link[=rule_mixture]{rule_mixture()}} with \code{use_accuracy = TRUE}.}
 
 \item{.by}{Optional grouping of the same length as \code{rt}: a vector, factor,
 list of vectors, or data frame. Rules are fitted separately within each
-group. \code{NULL} treats all trials as one group.}
+group. \code{NULL} treats all trials as one group. Several columns go in as a
+list or a data frame, which is what \code{dplyr::pick(id, condition)} returns
+inside a dplyr verb; \code{c(id, condition)} joins them into one vector twice
+as long and is an error.}
 
 \item{policy}{Exclusion policy. \code{"threshold"} keeps a trial when its
 probability of validity exceeds \code{threshold}. \code{"probabilistic"} keeps it
@@ -49,6 +52,12 @@ bookkeeping columns and whatever the rule reports. It exists because an
 attribute does not survive \code{dplyr::mutate()}, so the table is otherwise out
 of reach inside a pipeline.
 }
+\section{Units}{
+
+Every time is in seconds. See "Units" in \code{\link[=rt_screen]{rt_screen()}} for what is checked
+and how often it warns.
+}
+
 \examples{
 rt <- c(0.12, 0.31, 0.35, 0.38, 0.42, 0.47, 0.55, 2.90)
 id <- rep(c("a", "b"), each = 4)

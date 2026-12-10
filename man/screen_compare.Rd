@@ -75,6 +75,12 @@ on 96\% of decisions, and have a Jaccard index of zero. Agreement alone would
 call them interchangeable. Jaccard is \code{NA}, not 1, when neither rule dropped
 anything: no overlap can be computed from two empty sets.
 }
+\section{Units}{
+
+Every time is in seconds. See "Units" in \code{\link[=rt_screen]{rt_screen()}} for what is checked
+and how often it warns.
+}
+
 \examples{
 set.seed(2)
 d <- r_contaminated(300, process = "mixed", rate = 0.1)

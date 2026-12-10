@@ -46,7 +46,9 @@ rule_oracle(contaminant)
 \arguments{
 \item{min, max}{Absolute bounds in seconds. Bounds are \strong{inclusive}: a trial
 is flagged only when it falls strictly outside. \code{max = Inf} leaves the
-upper tail untouched.}
+upper tail untouched. A bound in
+milliseconds is caught when it removes every trial; see "Units" in
+\code{\link[=rt_screen]{rt_screen()}}.}
 
 \item{n_sd, n_mad}{Multiplier applied to the spread statistic.}
 

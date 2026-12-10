@@ -1,5 +1,33 @@
 # rtprep (development version)
 
+* The units check is sharper and quieter. Response times warn as milliseconds
+  when their median is above 10 (a single slow trial no longer does), a
+  `rule_cutoff()` in the wrong unit that removes every trial now warns too, and
+  `ez_ddm()` warns for a `mean_rt` above 10. A call raises one warning, and
+  calls less than 5 seconds apart share it, so a grouped pipeline shows one
+  instead of one per group; `options(rtprep.unit_warning_interval = 0)` brings
+  back every warning. The warning has class `rtprep_unit_warning`.
+
+* New `screen_counts()` counts, per cell, the trials a screen saw, dropped and
+  could not use, with one column per reason, from the `.keep` and `.reason`
+  columns alone. It works after `dplyr::mutate()` has removed the screen's
+  fits, with `.by` or inside `dplyr::reframe(.by = )`, and needs no refit.
+  `report_screening()` returns the same table as `$counts` (its `$cells` stays
+  the one-row range of the per-cell drop rate), and a screen now records which
+  cell each trial is in; a screen saved by an earlier version has no `$counts`
+  and says so in `$notes`. The two attributes this adds mean that `identical()` or
+  `testthat::expect_equal()` of a new screen against one stored by 0.1.x now
+  fails; compare the columns instead.
+
+* `ez_ddm()` takes `n_upper`, the count of correct responses, as an
+  alternative to `accuracy`, so the output of `rt_summary()` goes in without a
+  division. Give one of the two; positional calls are unchanged.
+
+* A `.by` built with `c()` or `cbind()` from several columns now gets an error
+  that says so and gives the two fixes (`list(id, condition)`, or the grouping
+  of the surrounding `mutate()`), instead of only "must have the same length".
+  The first sentence is unchanged.
+
 * New `rt_describe()` returns the per-cell descriptive statistics a classical
   analysis needs: trial counts, accuracy, and the mean, median and standard
   deviation of correct and of error response times, with quantiles on request.

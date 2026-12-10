@@ -109,8 +109,9 @@
   )
 }
 
-# RTs are in seconds, positive, and possibly missing.
-.check_rt <- function(rt) {
+# RTs are in seconds, positive, and possibly missing. With `rule`, a
+# rule_cutoff() whose bound is a unit away from the data is reported too.
+.check_rt <- function(rt, rule = NULL) {
   .stopif(
     !is.numeric(rt) || !is.null(dim(rt)),
     paste0("'rt' must be a numeric vector, not ", class(rt)[1], ".")
@@ -121,10 +122,115 @@
   # an infinite RT would not be caught by the spread guards below: it makes the
   # sd non-finite, the rule bails out, and the offending trial survives
   .stopif(any(is.infinite(observed)), "Infinite RT values found.")
-  .warnif(
-    any(observed > 10),
-    "Some RT values > 10. Ensure RTs are in seconds, not milliseconds."
+  .warn_units(c(.finding_data(observed), .finding_cutoff(observed, rule)))
+  invisible(NULL)
+}
+
+# Quiet-period bookkeeping: when each finding was last made, so that a grouped
+# pipeline that calls rtprep once per cell warns once.
+.unit_state <- new.env(parent = emptyenv())
+
+.unit_interval <- function() {
+  interval <- getOption("rtprep.unit_warning_interval", 5)
+  valid <- is.numeric(interval) && length(interval) == 1L &&
+    !is.na(interval) && interval >= 0
+  .stopif(
+    !valid,
+    "'rtprep.unit_warning_interval' must be a single non-negative number."
   )
+  interval
+}
+
+# Median above 10: milliseconds, unless a task has a few slow trials, which a
+# median does not mind.
+.finding_data <- function(observed) {
+  if (length(observed) == 0L || stats::median(observed) <= 10) {
+    return(NULL)
+  }
+  c(data = paste0(
+    "The response times look like milliseconds (median ",
+    .fmt(stats::median(observed)), ", maximum ", .fmt(max(observed)),
+    "). rtprep works in seconds: divide by 1000."
+  ))
+}
+
+# A cutoff that removes every observed trial while bound and data differ by
+# about three orders of magnitude (factor 100, so that a participant who held a
+# key down under a sensible cutoff does not trigger it).
+.finding_cutoff <- function(observed, rule) {
+  if (is.null(rule) || length(observed) == 0L) {
+    return(NULL)
+  }
+  cutoffs <- .cutoffs_of(rule)
+  med <- stats::median(observed)
+  for (cutoff in cutoffs) {
+    low <- cutoff$min > 0 && all(observed < cutoff$min) &&
+      cutoff$min >= 100 * med
+    high <- is.finite(cutoff$max) && all(observed > cutoff$max) &&
+      med >= 100 * cutoff$max
+    if (low || high) {
+      bound <- if (low) cutoff$min else cutoff$max
+      return(c(cutoff = paste0(
+        "rule_cutoff(", if (low) "min" else "max", " = ", .fmt(bound),
+        ") flags all ", length(observed),
+        if (length(observed) == 1L) " trial" else " trials", " as too ",
+        if (low) "fast" else "slow", ": the median response time is ",
+        .fmt(med), ". The cutoff looks like ",
+        if (low) "milliseconds and the response times like seconds"
+        else "seconds and the response times like milliseconds",
+        "; rtprep works in seconds, so the cutoff would be ",
+        .fmt(if (low) bound / 1000 else bound * 1000), "."
+      )))
+    }
+  }
+  NULL
+}
+
+.cutoffs_of <- function(rule) {
+  if (inherits(rule, "rtprep_rule_cutoff")) {
+    return(list(rule))
+  }
+  unlist(lapply(.components(rule), .cutoffs_of), recursive = FALSE)
+}
+
+# One warning per call, carrying the sentence of each finding not made in the
+# preceding interval; every occurrence restarts the interval.
+.warn_units <- function(findings) {
+  if (length(findings) == 0L) {
+    return(invisible(NULL))
+  }
+  interval <- .unit_interval()
+  now <- proc.time()[["elapsed"]]
+  last <- vapply(
+    names(findings),
+    function(name) .unit_state[[name]] %||% -Inf,
+    numeric(1)
+  )
+  for (name in names(findings)) .unit_state[[name]] <- now
+  show <- findings[(now - last) >= interval]
+  if (length(show) > 0L) {
+    warning(structure(
+      class = c("rtprep_unit_warning", "warning", "condition"),
+      list(
+        message = paste0(
+          paste(show, collapse = " "),
+          if (interval > 0) {
+            paste0(
+              " This warning is shown once for calls ",
+              if (is.finite(interval)) {
+                paste0("within ", .fmt(interval), " seconds of each other")
+              } else {
+                "in a session"
+              },
+              "; set ",
+              "options(rtprep.unit_warning_interval = 0) to see every one."
+            )
+          }
+        ),
+        call = NULL
+      )
+    ))
+  }
   invisible(NULL)
 }
 
@@ -143,7 +249,7 @@
 # labels paste the values together and a report has to say which variables the
 # criterion was computed within. A data frame or a named list supplies them; a
 # bare vector does not, and gets NA.
-.group_key <- function(.by, n) {
+.group_key <- function(.by, n, ref = "rt") {
   if (is.null(.by)) {
     return(list(id = rep(1L, n), labels = "all", names = NULL))
   }
@@ -160,10 +266,10 @@
     length(components) == 0L,
     "'.by' must have at least one grouping component."
   )
-  .stopif(
-    !all(vapply(components, length, integer(1)) == n),
-    "'.by' must have the same length as 'rt'."
-  )
+  size <- vapply(components, length, integer(1))
+  if (!all(size == n)) {
+    stop(.by_length_message(.by, components, size, n, ref), call. = FALSE)
+  }
 
   sep <- "\r"
   f <- interaction(components, drop = TRUE, sep = sep, lex.order = TRUE)
@@ -177,6 +283,82 @@
     labels = gsub(sep, ".", levels(f), fixed = TRUE),
     names = nm
   )
+}
+
+# The 0.1.0 sentence, plus a diagnosis when `.by` is an atomic vector or matrix
+# whose length is a whole multiple of the trials: that is what c() or cbind()
+# of several grouping columns gives, and nothing else says so.
+.by_length_message <- function(.by, components, size, n, ref) {
+  base <- paste0("'.by' must have the same length as '", ref, "'")
+  k <- if (!is.list(.by) && n > 0L) length(.by) / n else NA_real_
+  if (is.na(k) || k < 2 || k != round(k)) {
+    return(paste0(base, "."))
+  }
+  paste0(
+    base, ", but has ", length(.by), " values for ", n, " ",
+    if (identical(ref, "rt")) "response time" else "trial",
+    if (n != 1L) "s",
+    ": ", k, " times as many, which is what c() or cbind() of ", k,
+    " grouping columns gives. To group by several columns pass them as a ",
+    "list, `.by = list(a, b)`, or as a data frame (`dplyr::pick(a, b)` ",
+    "inside a dplyr verb). Or leave '.by' out and group the surrounding ",
+    "call, as in `dplyr::mutate(rt_screen(rt, rule), .by = c(a, b))`."
+  )
+}
+
+.by_components <- function(.by) {
+  if (is.data.frame(.by)) {
+    as.list(.by)
+  } else if (is.list(.by)) {
+    .by
+  } else {
+    list(.by)
+  }
+}
+
+# Names of the key columns: the names in `.by`, else `.group` or `.group1` to
+# `.groupk`.
+.key_names <- function(.by, key) {
+  if (!anyNA(key$names)) {
+    return(key$names)
+  }
+  if (!is.list(.by)) ".group" else paste0(".group", seq_along(key$names))
+}
+
+# The cells of a per-cell table and their key columns, for the functions that
+# return one row per cell of `.by` (rt_describe(), screen_counts()).
+#
+# `cells` holds the trial positions of each cell in key order, with a last
+# cell for the trials that have a missing value in any key; `keys` holds the
+# key columns, each in the type of its component, and is NULL without `.by`.
+# `reserved` are the names of the result's own columns, which a key may not
+# take.
+.cell_index <- function(.by, n, reserved, ref = "rt") {
+  if (is.null(.by)) {
+    return(list(cells = list(seq_len(n)), keys = NULL))
+  }
+  key <- .group_key(.by, n, ref)
+  components <- .by_components(.by)
+  key_names <- .key_names(.by, key)
+  clash <- c(key_names[duplicated(key_names)], intersect(key_names, reserved))
+  .stopif(
+    length(clash) > 0L,
+    paste0(
+      "'.by' has a key named '", clash[1L], "', which is repeated or is ",
+      "a column of the result. Rename it."
+    )
+  )
+
+  cells <- split(seq_len(n), factor(key$id, levels = seq_along(key$labels)))
+  first <- vapply(cells, function(i) i[1L], integer(1))
+  unkeyed <- which(is.na(key$id))
+  if (length(unkeyed) > 0L) {
+    cells <- c(cells, list(unkeyed))
+    first <- c(first, NA_integer_)
+  }
+  keys <- lapply(components, function(component) component[first])
+  names(keys) <- key_names
+  list(cells = cells, keys = keys)
 }
 
 # Trial positions `x` cut by group id, one element per group in key order, empty

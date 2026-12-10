@@ -64,6 +64,10 @@
 #' Jeffreys, H. (1961). *Theory of Probability* (3rd ed.). Oxford University
 #' Press.
 #'
+#' @section Units:
+#' Every time is in seconds. See "Units" in [rt_screen()] for what is checked
+#' and how often it warns.
+#'
 #' @seealso [rt_screen()] for the `keep` vector, [rule_ewma()] for a rule that
 #'   uses accuracy to screen rather than to check.
 #'
