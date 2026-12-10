@@ -17,9 +17,10 @@
   reasons. `tidy()` and `glance()` give a per-cell table and a one-row summary
   of a screen, a per-rule table of a comparison, and a one-row summary of a
   participants table, and `report::report()` returns the Methods paragraph.
-  `plot()` and `autoplot()` of a screen show the response times of kept and
-  excluded trials per cell; pass the response times as the second argument.
-  `broom::tidy()` of a screen no longer ends in an error after warnings.
+  `plot()` of a screen, which drew a pairs plot of its four columns, and
+  `autoplot()` now show the response times of kept and excluded trials per
+  cell; pass the response times as the second argument. `broom::tidy()` of a
+  screen no longer ends in an error after warnings.
 
 * The units check is sharper and quieter. Response times warn as milliseconds
   when their median is above 10 (a single slow trial no longer does), a

@@ -296,6 +296,7 @@ screen_compare <- function(rt, rules, response = NULL, .by = NULL,
 #' @param x An `rtprep_comparison`, or for
 #'   `print.rtprep_comparison_summary()` an `rtprep_comparison_summary`.
 #' @param object An `rtprep_comparison`.
+#' @param row.names,optional Ignored.
 #' @param ... Ignored.
 #' @rdname screen_compare
 #' @export

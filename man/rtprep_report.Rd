@@ -22,6 +22,8 @@
 \arguments{
 \item{x, object}{A report from \code{\link[=report_screening]{report_screening()}}.}
 
+\item{row.names, optional}{Ignored.}
+
 \item{...}{Ignored.}
 
 \item{width}{Wrapping width for \code{print()}.}

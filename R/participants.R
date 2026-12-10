@@ -744,6 +744,8 @@ print.rtprep_participant_criterion <- function(x, ...) {
 #'   [rt_screen()]. Needed by `participant_trials(per = "cell")`.
 #' @param quiet If `FALSE` (the default), `keep_participants()` states how many
 #'   participants and trials it removed, once.
+#' @param x A table from `screen_participants()`, for `tidy()` and `glance()`.
+#' @param ... Ignored.
 #'
 #' @return `screen_participants()` returns the table described above.
 #'   `keep_participants()` returns a logical vector the length of `id`: `TRUE`

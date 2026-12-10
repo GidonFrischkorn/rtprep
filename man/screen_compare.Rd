@@ -49,6 +49,8 @@ in the output; unnamed entries take the rule's own label.}
 
 \item{object}{An \code{rtprep_comparison}.}
 
+\item{row.names, optional}{Ignored.}
+
 \item{what}{For \code{tidy()}: \code{"rules"} (the default) for one row per rule,
 \code{"cells"} for the drop rates per rule and cell, or \code{"agreement"} for the
 pairwise agreement.}

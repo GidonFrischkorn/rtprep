@@ -31,6 +31,10 @@ keep_participants(
 )
 }
 \arguments{
+\item{x}{A table from \code{screen_participants()}, for \code{tidy()} and \code{glance()}.}
+
+\item{...}{Ignored.}
+
 \item{id}{A vector or factor with one participant identifier per trial. A
 missing value belongs to no participant.}
 

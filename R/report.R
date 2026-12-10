@@ -714,6 +714,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 #' inline `r` chunk.
 #'
 #' @param x,object A report from [report_screening()].
+#' @param row.names,optional Ignored.
 #' @param width Wrapping width for `print()`.
 #' @param ... Ignored.
 #'
