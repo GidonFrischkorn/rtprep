@@ -40,6 +40,10 @@
 #' call them interchangeable. Jaccard is `NA`, not 1, when neither rule dropped
 #' anything: no overlap can be computed from two empty sets.
 #'
+#' @section Units:
+#' Every time is in seconds. See "Units" in [rt_screen()] for what is checked
+#' and how often it warns.
+#'
 #' @seealso [rt_screen()] for a single rule, [r_contaminated()] to score the
 #'   comparison against known ground truth.
 #'

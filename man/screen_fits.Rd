@@ -49,6 +49,12 @@ bookkeeping columns and whatever the rule reports. It exists because an
 attribute does not survive \code{dplyr::mutate()}, so the table is otherwise out
 of reach inside a pipeline.
 }
+\section{Units}{
+
+Every time is in seconds. See "Units" in \code{\link[=rt_screen]{rt_screen()}} for what is checked
+and how often it warns.
+}
+
 \examples{
 rt <- c(0.12, 0.31, 0.35, 0.38, 0.42, 0.47, 0.55, 2.90)
 id <- rep(c("a", "b"), each = 4)

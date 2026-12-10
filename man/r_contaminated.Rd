@@ -116,6 +116,12 @@ how many per cluster, is a design decision to record and defend, not a
 package default.
 }
 
+\section{Units}{
+
+Every time is in seconds. See "Units" in \code{\link[=rt_screen]{rt_screen()}} for what is checked
+and how often it warns.
+}
+
 \examples{
 set.seed(1)
 d <- r_contaminated(

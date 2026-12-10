@@ -30,7 +30,9 @@
 #'
 #' @param min,max Absolute bounds in seconds. Bounds are **inclusive**: a trial
 #'   is flagged only when it falls strictly outside. `max = Inf` leaves the
-#'   upper tail untouched.
+#'   upper tail untouched. A bound in
+#'   milliseconds is caught when it removes every trial; see "Units" in
+#'   [rt_screen()].
 #' @param n_sd,n_mad Multiplier applied to the spread statistic.
 #' @param center Location statistic, `"mean"` or `"median"`.
 #' @param scale Spread statistic, `"sd"` or `"mad"`. `"mad"` uses [stats::mad()]

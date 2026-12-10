@@ -57,6 +57,12 @@ function is called once per group. Pass \code{.by} to \code{rt_keep()} instead o
 \code{filter()}: the keep vector is identical either way, and the count then
 covers the whole data set in one line. Or set \code{quiet = TRUE}.
 }
+\section{Units}{
+
+Every time is in seconds. See "Units" in \code{\link[=rt_screen]{rt_screen()}} for what is checked
+and how often it warns.
+}
+
 \examples{
 rt <- c(0.12, 0.31, 0.35, 0.38, 0.42, 0.47, 0.55, 2.90)
 keep <- rt_keep(rt, rule_cutoff(0.18, 2.5))

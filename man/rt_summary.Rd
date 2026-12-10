@@ -162,6 +162,12 @@ way and keeps every trial (see \link{extending}). The two layers differ because 
 screen can decline to act, and a summary still has to return a number.
 }
 
+\section{Units}{
+
+Every time is in seconds. See "Units" in \code{\link[=rt_screen]{rt_screen()}} for what is checked
+and how often it warns.
+}
+
 \examples{
 rt <- c(0.32, 0.35, 0.38, 0.41, 0.44, 0.47, 0.50, 0.55, 0.62, 0.71, 1.90)
 correct <- c(1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0)

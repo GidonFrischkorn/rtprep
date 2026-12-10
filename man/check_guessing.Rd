@@ -87,6 +87,12 @@ with \code{n_tested = 0} and \code{NA} statistics rather than an error. In a
 simulation that cell is common, and informative: it means the rule removed
 nothing fast.
 }
+\section{Units}{
+
+Every time is in seconds. See "Units" in \code{\link[=rt_screen]{rt_screen()}} for what is checked
+and how often it warns.
+}
+
 \examples{
 set.seed(3)
 rt <- c(runif(20, 0.15, 0.30), rgamma(80, 5, 10) + 0.2)

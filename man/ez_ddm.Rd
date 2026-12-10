@@ -65,6 +65,12 @@ estimate a long way (Ratcliff, 2008). That fragility is the point of the
 comparison this package exists to support, not a reason to avoid the
 estimator.
 }
+\section{Units}{
+
+Every time is in seconds. See "Units" in \code{\link[=rt_screen]{rt_screen()}} for what is checked
+and how often it warns.
+}
+
 \examples{
 # the worked example from Wagenmakers et al. (2007)
 ez_ddm(

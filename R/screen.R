@@ -312,6 +312,10 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
 #' `filter()`: the keep vector is identical either way, and the count then
 #' covers the whole data set in one line. Or set `quiet = TRUE`.
 #'
+#' @section Units:
+#' Every time is in seconds. See "Units" in [rt_screen()] for what is checked
+#' and how often it warns.
+#'
 #' @seealso [rt_screen()] for the probability and the reason alongside the
 #'   decision; [screen_fits()] for the per-group diagnostics.
 #'
@@ -359,6 +363,10 @@ rt_keep <- function(rt, rule, response = NULL, .by = NULL,
 #'   (bounds, criterion, iterations, EM convergence, and so on; see [rules]).
 #'   `n_dropped` and `prop_dropped` count under the stated `policy` and
 #'   `threshold`, exactly as `attr(rt_screen(...), "fits")` would.
+#'
+#' @section Units:
+#' Every time is in seconds. See "Units" in [rt_screen()] for what is checked
+#' and how often it warns.
 #'
 #' @seealso [rt_screen()], whose per-trial result carries this table as an
 #'   attribute; [screen_compare()] for the same table stacked over several

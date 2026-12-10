@@ -141,6 +141,10 @@
 #' Bayesian hypothesis testing with the hierarchical EZ-DDM. *Behavior Research
 #' Methods*, *58*(7), 177. \doi{10.3758/s13428-026-03066-1}
 #'
+#' @section Units:
+#' Every time is in seconds. See "Units" in [rt_screen()] for what is checked
+#' and how often it warns.
+#'
 #' @seealso [rt_describe()] for descriptive statistics per cell,
 #'   [ez_ddm()] to invert these statistics into parameters,
 #'   [adjust_accuracy()] to correct the counts for contamination,
@@ -598,6 +602,10 @@ adjust_accuracy <- function(n_upper, n_trials, contaminant_prop,
 #'
 #' Ratcliff, R. (2008). The EZ diffusion method: Too EZ? *Psychonomic Bulletin &
 #' Review*, *15*(6), 1218–1228. \doi{10.3758/pbr.15.6.1218}
+#'
+#' @section Units:
+#' Every time is in seconds. See "Units" in [rt_screen()] for what is checked
+#' and how often it warns.
 #'
 #' @seealso [rt_summary()], which produces exactly the inputs this takes.
 #'
