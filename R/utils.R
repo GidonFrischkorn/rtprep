@@ -132,10 +132,11 @@
 
 .unit_interval <- function() {
   interval <- getOption("rtprep.unit_warning_interval", 5)
+  valid <- is.numeric(interval) && length(interval) == 1L &&
+    !is.na(interval) && interval >= 0
   .stopif(
-    !(is.numeric(interval) && length(interval) == 1L && !is.na(interval) &&
-      interval >= 0),
-    "Option 'rtprep.unit_warning_interval' must be a single non-negative number."
+    !valid,
+    "'rtprep.unit_warning_interval' must be a single non-negative number."
   )
   interval
 }

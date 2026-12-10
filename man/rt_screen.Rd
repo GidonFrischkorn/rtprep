@@ -112,9 +112,10 @@ warning, of class \code{rtprep_unit_warning}. A cutoff in milliseconds on data
 whose median is above \code{min / 100} seconds is not caught.
 
 Inside a grouped pipeline the function is called once per cell, so the
-warning is shown once for calls less than \code{getOption("rtprep.unit_warning_interval")}
-seconds apart (5 by default). A call that is quiet for that reason is not
-evidence that the units are right. \code{options(rtprep.unit_warning_interval = 0)} shows every one and \code{Inf} shows one per session. To silence it for one
+warning is shown once for calls less than
+\code{getOption("rtprep.unit_warning_interval")} seconds apart (5 by default).
+A call that is quiet for that reason is not evidence that the units are
+right. \code{options(rtprep.unit_warning_interval = 0)} shows every one and \code{Inf} shows one per session. To silence it for one
 call, \code{suppressWarnings(rt_screen(...), classes = "rtprep_unit_warning")};
 inside a dplyr verb the wrapper goes around the rtprep call, not the verb.
 }

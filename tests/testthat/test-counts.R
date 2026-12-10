@@ -69,7 +69,7 @@ test_that("trials with a missing key are one last row, all keys NA", {
   expect_identical(sum(out$n_trials) + sum(out$n_missing), length(keep))
 })
 
-test_that("an addNA() factor makes the missing level a cell, not the last row", {
+test_that("an addNA() factor makes the missing level a cell of its own", {
   key <- addNA(factor(c("x", "x", NA, "y")))
   out <- screen_counts(c(TRUE, TRUE, TRUE, FALSE), c(NA, NA, NA, "too_fast"),
     .by = key

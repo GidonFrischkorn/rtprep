@@ -79,9 +79,10 @@ screen_counts <- function(keep, reason, .by = NULL) {
       "column of rt_screen()."
     )
   )
+  reason_ok <- is.character(reason) || is.factor(reason) ||
+    (is.logical(reason) && all(is.na(reason)))
   .stopif(
-    !(is.character(reason) || is.factor(reason) ||
-      (is.logical(reason) && all(is.na(reason)))),
+    !reason_ok,
     "'reason' must be a character vector, the '.reason' column of rt_screen()."
   )
   .stopif(

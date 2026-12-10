@@ -34,14 +34,16 @@ test_that("the data frame method gives the same table through mutate()", {
 
 test_that("the screen stores each trial's cell and the cells' keys", {
   scr <- rt_screen(rt, rule, .by = by)
-  expect_identical(attr(scr, "group_id"), c(1L, 1L, 2L, 2L, 3L, 3L, 3L, NA, 4L, 2L))
+  expect_identical(
+    attr(scr, "group_id"), c(1L, 1L, 2L, 2L, 3L, 3L, 3L, NA, 4L, 2L)
+  )
   keys <- attr(scr, "group_keys")
   expect_identical(keys$id, c(1, 1, 2, 2))
   expect_identical(keys$cond, c("a", "b", "a", "b"))
   expect_null(attr(rt_screen(rt, rule), "group_keys"))
 })
 
-test_that("row subsetting and as.data.frame() drop the index, columns keep it", {
+test_that("row subsetting drops the cell index, column subsetting keeps it", {
   scr <- rt_screen(rt, rule, .by = by)
   expect_null(attr(scr[scr$.keep, ], "group_id"))
   expect_null(attr(as.data.frame(scr), "group_id"))
