@@ -7,6 +7,20 @@
   `report_screening()` names the scale. The default leaves every result
   unchanged.
 
+* `plot()` of a comparison now draws with base graphics whether or not ggplot2
+  is installed; use `autoplot()` for the ggplot2 version. Before, a user with
+  ggplot2 saw a ggplot2 bar chart and one without saw a base one.
+
+* New methods for the objects rtprep returns. `as.data.frame()` works on a
+  comparison (one row per trial and rule) and on a report (one row of numbers).
+  `summary()` of a screen reports the rule, the trials, those excluded and the
+  reasons. `tidy()` and `glance()` give a per-cell table and a one-row summary
+  of a screen, a per-rule table of a comparison, and a one-row summary of a
+  participants table, and `report::report()` returns the Methods paragraph.
+  `plot()` and `autoplot()` of a screen show the response times of kept and
+  excluded trials per cell; pass the response times as the second argument.
+  `broom::tidy()` of a screen no longer ends in an error after warnings.
+
 * The units check is sharper and quieter. Response times warn as milliseconds
   when their median is above 10 (a single slow trial no longer does), a
   `rule_cutoff()` in the wrong unit that removes every trial now warns too, and
