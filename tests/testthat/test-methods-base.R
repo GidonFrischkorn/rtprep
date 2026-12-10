@@ -6,7 +6,7 @@ rules <- list(
   lapse = methods_lapse_rule()
 )
 
-test_that("as.data.frame() of a comparison has one row per trial and rule, rule-major", {
+test_that("as.data.frame() of a comparison is one row per trial and rule", {
   cmp <- screen_compare(d$rt, rules, .by = by)
   out <- as.data.frame(cmp)
 
