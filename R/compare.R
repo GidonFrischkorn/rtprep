@@ -29,9 +29,18 @@
 #'   `summary()` returns an `rtprep_comparison_summary`: the `drops` and
 #'   `agreement` tables, printed by their own method. It is a value, not a side
 #'   effect, so `s <- summary(cmp)` is quiet and `s$drops` is the table.
-#'   `print()` and `plot()` return their input invisibly. `plot()` draws with
-#'   ggplot2 when it is installed and with [graphics::barplot()] when it is not;
-#'   the return value is the same either way.
+#'   `print()` and `plot()` return their input invisibly. `plot()` draws the
+#'   drop rate of each rule with [graphics::barplot()], whether or not ggplot2
+#'   is installed; `autoplot()` returns the same bars as a ggplot, with one row
+#'   per rule (`rule`, `drop_rate`) in its data.
+#'
+#'   `as.data.frame()` returns one row per trial and rule, all trials of the
+#'   first rule and then the next, a plain `data.frame`: `.trial` (the trial's
+#'   position in the input vectors, integer), `.rule` (the label in
+#'   `colnames(x$keep)`), and that rule's `.keep`, `.prob` and `.reason`. The
+#'   grouping is not stored in a comparison, so it is not in the table;
+#'   `.trial` joins it back to the data. `tidy()` is described in the
+#'   Methods section below.
 #'
 #' @details
 #' `agree` and `jaccard` answer different questions and diverge exactly where it
@@ -43,6 +52,19 @@
 #' @section Units:
 #' Every time is in seconds. See "Units" in [rt_screen()] for what is checked
 #' and how often it warns.
+#'
+#' @section Methods:
+#' These methods work on the object `screen_compare()` returns; the trials of
+#' a comparison are in `x$keep`, `x$prob` and `x$reason`, or in the long table
+#' `as.data.frame()` makes of them.
+#'
+#' `tidy()` is registered on the `generics` package, which `broom` re-exports.
+#' With `what = "rules"`, the default, it returns one row per rule: `.rule`,
+#' `n_trials` (the trials the rule saw), `n_dropped`, `prop_dropped`,
+#' `n_missing`, and one `n_<reason>` column per reason found in any rule, 0
+#' where a rule never gives it. `what = "cells"` returns `x$drops` and
+#' `what = "agreement"` returns `x$agreement`, both unchanged. There is no
+#' `glance()` of a comparison.
 #'
 #' @seealso [rt_screen()] for a single rule, [r_contaminated()] to score the
 #'   comparison against known ground truth.
@@ -60,6 +82,17 @@
 #' )
 #' cmp
 #' cmp$agreement
+#'
+#' # one row per trial and rule
+#' head(as.data.frame(cmp))
+#'
+#' plot(cmp)
+#' if (requireNamespace("generics", quietly = TRUE)) {
+#'   generics::tidy(cmp)
+#' }
+#' if (requireNamespace("ggplot2", quietly = TRUE)) {
+#'   ggplot2::autoplot(cmp)
+#' }
 #'
 #' @export
 screen_compare <- function(rt, rules, response = NULL, .by = NULL,
@@ -319,43 +352,13 @@ print.rtprep_comparison_summary <- function(x, ...) {
 #' @rdname screen_compare
 #' @export
 plot.rtprep_comparison <- function(x, ...) {
-  drop_rate <- vapply(seq_along(x$rules), function(i) {
-    mean(!x$keep[, i])
-  }, numeric(1))
-  rule <- colnames(x$keep)
-
-  # ggplot2 is a Suggests, so this has to work without it rather than error:
-  # a plot method that stops on a missing optional package is a trap. The
-  # ggplot is drawn here rather than returned, so that the return value does
-  # not change class with the set of installed packages.
-  if (requireNamespace("ggplot2", quietly = TRUE)) {
-    dat <- data.frame(rule = rule, drop_rate = drop_rate)
-    print(
-      ggplot2::ggplot(
-        dat,
-        ggplot2::aes(
-          x = stats::reorder(.data_col(dat, "rule"), drop_rate),
-          y = drop_rate
-        )
-      ) +
-        ggplot2::geom_col() +
-        ggplot2::coord_flip() +
-        ggplot2::labs(x = NULL, y = "proportion of trials dropped")
-    )
-    return(invisible(x))
-  }
-
+  drop_rate <- colMeans(!x$keep)
   old <- graphics::par(mar = c(4, 12, 2, 2))
   on.exit(graphics::par(old), add = TRUE)
   graphics::barplot(
     rev(drop_rate),
-    names.arg = rev(rule), horiz = TRUE, las = 1,
+    names.arg = rev(colnames(x$keep)), horiz = TRUE, las = 1,
     xlab = "proportion of trials dropped"
   )
   invisible(x)
 }
-
-# ggplot2 needs the column, not the value, and rtprep cannot use .data without
-# depending on rlang. Indexing the column inside aes() draws a deprecation
-# warning from ggplot2; a call through this function does not.
-.data_col <- function(dat, name) dat[[name]]

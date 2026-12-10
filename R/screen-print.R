@@ -27,6 +27,52 @@
 #' `as.data.frame()` strips the class and the attributes, for when a plain frame
 #' is wanted.
 #'
+#' @section Tables, plots and other packages' generics:
+#' These methods work on the object [rt_screen()] returns when it is called on
+#' vectors; inside `mutate()` the class is gone, so count with
+#' [screen_counts()] there. Each refuses a screen whose per-group diagnostics
+#' no longer match its rows, as after `dplyr::filter()`, and says to call it
+#' before filtering.
+#'
+#' `summary()` returns a `summary.rtprep_screen`, a list of `overall` (the row
+#' `glance()` gives) and `reasons` (`reason`, `n`, `prop`, one row per reason
+#' present, largest first, `prop` being the share of the trials the rule saw
+#' and `NA` for `"missing"`). Its `print()` method writes the rule, the counts,
+#' the reasons and the range of the proportion dropped per cell.
+#'
+#' `tidy()` and `glance()` are registered on the `generics` package, which
+#' `broom` re-exports, so `broom::tidy(scr)` reaches them. `tidy()` returns one
+#' row per cell the rule was fitted on, in the order of [screen_fits()]: the
+#' key columns first, typed as the input and named as in [screen_counts()],
+#' then every column of the fits table except `.group`, whatever the rule
+#' reports. Without `.by` it is one row and no key column. A screen made
+#' before the cell index existed, or one whose rows were reordered, gives the
+#' fits table with `.group` instead. `glance()` returns one row: `rule`, then
+#' the columns of `screen_counts()` for the whole screen, then `n_cells`. Both
+#' follow the meaning of `screen_counts()`: `n_trials` is the trials the rule
+#' saw, not those missing.
+#'
+#' `plot()` draws, per cell, a histogram of the response times in which the
+#' excluded trials are stacked on the kept ones, so that the height of a bar is
+#' the number of trials, with the rule's bounds as dashed lines and the number
+#' kept and excluded in the legend. It uses base graphics only. The response
+#' times are the second argument, `plot(scr, rt)`, in seconds. The panel title
+#' is the cell's keys. A screen with more than `max_cells` cells is drawn as
+#' one pooled panel without bounds, with a message; `cells` chooses which to
+#' draw instead. The bounds are the finite `lower` and `upper` columns of the
+#' fits table, and in a composite rule the `r<k>_lower` and `r<k>_upper`
+#' columns, each stage's bound computed on the trials the stage before kept. A
+#' bound that is infinite or missing is not drawn, and a rule without bounds
+#' draws none. Trials with a missing response time are in no panel.
+#' `autoplot()` draws the same panels with ggplot2 and returns the plot, whose
+#' data hold one row per drawn trial (`rt`, `status`, `cell`).
+#'
+#' `performance::check_outliers()` on a screen reaches the method for data
+#' frames of the `performance` package, which tests the numeric `.prob` column
+#' and says "No outliers detected" whether or not the rule removed trials. It
+#' does not describe the screen. Read the screen with `summary()`, or call
+#' `check_outliers()` on the response times themselves.
+#'
 #' `rbind()` of screens returns a plain data frame, because a screen describes
 #' one rule and the stacked rows come from several. It says so, once, when the
 #' screens were made with different rules. `dplyr::bind_rows()` has no such
@@ -34,15 +80,18 @@
 #' result reports that screen's rule for all its rows. Use `rbind()` or
 #' `as.data.frame()` first.
 #'
-#' @param x A screening result from [rt_screen()].
+#' @param x,object A screening result from [rt_screen()], or for
+#'   `print()` of a summary a `summary.rtprep_screen`.
 #' @param n Number of trials to show. `print()` shows the screen summary in
 #'   full whatever this is.
 #' @param row.names,optional Passed to [base::as.data.frame()].
 #' @param ... Ignored.
 #'
 #' @return `print()` returns `x` invisibly. `format()` returns the summary as a
-#'   character vector. `as.data.frame()` and `rbind()` return a plain
-#'   `data.frame`.
+#'   character vector. `as.data.frame()`, `rbind()`, `tidy()` and `glance()`
+#'   return a plain `data.frame`. `summary()` returns a
+#'   `summary.rtprep_screen`. `plot()` returns `x` invisibly and `autoplot()`
+#'   returns a ggplot.
 #'
 #' @examples
 #' scr <- rt_screen(rt_example$rt, rule_mad(2.5), .by = rt_example$id)
@@ -50,6 +99,19 @@
 #'
 #' # the per-group diagnostics the summary points at
 #' head(attr(scr, "fits"))
+#'
+#' summary(scr)
+#'
+#' # the response times go in as the second argument
+#' plot(scr, rt_example$rt, cells = 1:4)
+#'
+#' if (requireNamespace("generics", quietly = TRUE)) {
+#'   by_cell <- rt_screen(
+#'     rt_example$rt, rule_mad(2.5), .by = rt_example[c("id", "condition")]
+#'   )
+#'   generics::tidy(by_cell)
+#'   generics::glance(by_cell)
+#' }
 #'
 #' @name rtprep_screen
 NULL
