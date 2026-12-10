@@ -587,3 +587,47 @@ test_that("an infinite upper bound is not printed as a number", {
   expect_match(txt, "lower bound 0.02 s; no upper bound", fixed = TRUE)
   expect_no_match(txt, "Inf")
 })
+
+test_that("an inverse criterion's remaining wording is pinned", {
+  shown <- function(rule) utils::capture.output(print(rule))[2]
+  expect_identical(
+    shown(rule_iqr(1.5, transform = "inverse")),
+    paste(
+      " Exclude trials outside Tukey's fences on 1/rt, Q1 - 1.5 x IQR and",
+      "Q3 + 1.5 x IQR, computed per group."
+    )
+  )
+  hier <- rule_hierarchical(2.5, n0 = 20, transform = "inverse")
+  expect_identical(hier$label, "hierarchical(2.5, n0 = 20, mean, sd, inverse)")
+  expect_identical(
+    shown(hier),
+    paste(
+      " Exclude trials more than 2.5 x sd from the mean of 1/rt, both shrunk",
+      "towards the pooled value at n0 = 20 (experimental)."
+    )
+  )
+})
+
+test_that("a rule without a transform element screens on seconds", {
+  # what a rule built before the argument existed looks like to apply_rule()
+  old <- rule_sd(2.5)
+  old$transform <- NULL
+  expect_identical(
+    apply_rule(old, x40)$fit, apply_rule(rule_sd(2.5), x40)$fit
+  )
+  old <- rule_iqr(1.5)
+  old$transform <- NULL
+  expect_identical(
+    apply_rule(old, x40)$prob, apply_rule(rule_iqr(1.5), x40)$prob
+  )
+  old <- rule_hierarchical(2.5, n0 = 20)
+  old$transform <- NULL
+  idx <- list(1:20, 21:40)
+  expect_identical(
+    apply_rule_grouped(old, x40, idx_by_group = idx)$fit,
+    apply_rule_grouped(
+      rule_hierarchical(2.5, n0 = 20), x40,
+      idx_by_group = idx
+    )$fit
+  )
+})

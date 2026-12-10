@@ -106,6 +106,8 @@ apply_rule_grouped.rtprep_rule_hierarchical <- function(rule, rt,
                                                         response = NULL,
                                                         idx_by_group) {
   n <- length(rt)
+  # a rule built before the argument existed screens on seconds
+  if (is.null(rule$transform)) rule$transform <- "none"
   # centres, spreads and the pooling are all on the scale of the criterion;
   # only the bounds and the decisions are in seconds
   y <- .to_scale(rt, rule$transform)

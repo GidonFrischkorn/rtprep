@@ -15,6 +15,8 @@ apply_rule.rtprep_rule_cutoff <- function(rule, rt, response = NULL) {
 
 #' @exportS3Method
 apply_rule.rtprep_rule_sd <- function(rule, rt, response = NULL) {
+  # a rule built before the argument existed screens on seconds
+  if (is.null(rule$transform)) rule$transform <- "none"
   y <- .to_scale(rt, rule$transform)
   centre <- if (rule$center == "mean") mean(y) else stats::median(y)
   spread <- if (rule$scale == "sd") stats::sd(y) else stats::mad(y)
@@ -69,6 +71,8 @@ apply_rule.rtprep_rule_oracle <- function(rule, rt, response = NULL) {
 #' @exportS3Method
 apply_rule.rtprep_rule_iqr <- function(rule, rt, response = NULL) {
   n <- length(rt)
+  # a rule built before the argument existed screens on seconds
+  if (is.null(rule$transform)) rule$transform <- "none"
   y <- .to_scale(rt, rule$transform)
   quartiles <- stats::quantile(y, c(0.25, 0.75), names = FALSE, type = 7)
   spread <- quartiles[2] - quartiles[1]
