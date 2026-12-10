@@ -99,7 +99,7 @@
 #' warning is shown once for calls less than
 #' `getOption("rtprep.unit_warning_interval")` seconds apart (5 by default).
 #' A call that is quiet for that reason is not evidence that the units are
-#' right. `options(rtprep.unit_warning_interval =
+#' right, and a warning you suppressed also restarts the period. `options(rtprep.unit_warning_interval =
 #' 0)` shows every one and `Inf` shows one per session. To silence it for one
 #' call, `suppressWarnings(rt_screen(...), classes = "rtprep_unit_warning")`;
 #' inside a dplyr verb the wrapper goes around the rtprep call, not the verb.

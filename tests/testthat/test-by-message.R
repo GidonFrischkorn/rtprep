@@ -108,3 +108,19 @@ test_that("a grouped dplyr verb forms the missing-key group, as addNA() does", {
   )
   expect_identical(piped$.keep, vector_call$.keep)
 })
+
+test_that("filter() with rt_keep(.by = pick()) keeps the kept rows", {
+  skip_if_not_installed("dplyr")
+  dat <- data.frame(id = id, cond = cond, rt = rt)
+  out <- dplyr::filter(
+    dat, rt_keep(rt, rule_cutoff(0.4, 0.6), .by = dplyr::pick(id, cond))
+  )
+  expect_identical(
+    nrow(out),
+    sum(rt_keep(rt, rule_cutoff(0.4, 0.6), .by = list(id, cond)))
+  )
+})
+
+test_that("the hint is singular for one trial", {
+  expect_error(rt_screen(1, rule_none(), .by = 1:3), "for 1 response time:")
+})

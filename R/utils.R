@@ -172,7 +172,8 @@
       bound <- if (low) cutoff$min else cutoff$max
       return(c(cutoff = paste0(
         "rule_cutoff(", if (low) "min" else "max", " = ", .fmt(bound),
-        ") flags all ", length(observed), " trials as too ",
+        ") flags all ", length(observed),
+        if (length(observed) == 1L) " trial" else " trials", " as too ",
         if (low) "fast" else "slow", ": the median response time is ",
         .fmt(med), ". The cutoff looks like ",
         if (low) "milliseconds and the response times like seconds"
@@ -215,8 +216,13 @@
           paste(show, collapse = " "),
           if (interval > 0) {
             paste0(
-              " This warning is shown once for calls within ", .fmt(interval),
-              " seconds of each other; set ",
+              " This warning is shown once for calls ",
+              if (is.finite(interval)) {
+                paste0("within ", .fmt(interval), " seconds of each other")
+              } else {
+                "in a session"
+              },
+              "; set ",
               "options(rtprep.unit_warning_interval = 0) to see every one."
             )
           }
@@ -290,7 +296,8 @@
   }
   paste0(
     base, ", but has ", length(.by), " values for ", n, " ",
-    if (identical(ref, "rt")) "response times" else "trials",
+    if (identical(ref, "rt")) "response time" else "trial",
+    if (n != 1L) "s",
     ": ", k, " times as many, which is what c() or cbind() of ", k,
     " grouping columns gives. To group by several columns pass them as a ",
     "list, `.by = list(a, b)`, or as a data frame (`dplyr::pick(a, b)` ",
