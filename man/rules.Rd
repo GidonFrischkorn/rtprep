@@ -16,11 +16,16 @@
 \usage{
 rule_cutoff(min = 0, max = Inf)
 
-rule_sd(n_sd = 2.5, center = c("mean", "median"), scale = c("sd", "mad"))
+rule_sd(
+  n_sd = 2.5,
+  center = c("mean", "median"),
+  scale = c("sd", "mad"),
+  transform = c("none", "log", "inverse")
+)
 
-rule_mad(n_mad = 2.5)
+rule_mad(n_mad = 2.5, transform = c("none", "log", "inverse"))
 
-rule_iqr(k = 1.5)
+rule_iqr(k = 1.5, transform = c("none", "log", "inverse"))
 
 rule_recursive(type = c("moving", "modified", "hybrid"), include_max = TRUE)
 
@@ -56,6 +61,12 @@ milliseconds is caught when it removes every trial; see "Units" in
 
 \item{scale}{Spread statistic, \code{"sd"} or \code{"mad"}. \code{"mad"} uses \code{\link[stats:mad]{stats::mad()}}
 and so carries the usual consistency constant of 1.4826.}
+
+\item{transform}{The scale a location and spread criterion is computed on:
+\code{"none"} (seconds, the default), \code{"log"} (\code{log(rt)}, the natural
+logarithm) or \code{"inverse"} (\code{1 / rt}, speed in responses per second).
+Response times are passed in seconds whatever the scale, and the bounds in
+\code{\link[=screen_fits]{screen_fits()}} are in seconds; see "Criteria on a transformed scale".}
 
 \item{k}{Multiplier applied to the interquartile range when placing Tukey's
 fences. 1.5 marks an outlier, 3 a far-out point.}
@@ -168,6 +179,31 @@ dependence is what \code{rule_recursive()} was designed to remove.
 When the spread statistic cannot be used, because a group holds fewer than
 two observed trials or because the spread is zero, nothing is flagged; see
 \link{extending} for the contract this follows from.
+}
+
+\section{Criteria on a transformed scale}{
+
+\code{rule_sd()}, \code{rule_mad()}, \code{rule_iqr()} and \code{\link[=rule_hierarchical]{rule_hierarchical()}} take
+\code{transform = "log"} or \code{"inverse"}, which places the criterion on
+\code{log(rt)} or on \code{1 / rt} instead of on seconds. Distribution-based criteria
+are often applied there, above all before a model of log response times
+(Cousineau & Chartier, 2010; Miller, 2023). The response times are still
+passed in seconds, so the units check and every other rule are unaffected,
+and a trial is judged in seconds against the bounds that \code{\link[=screen_fits]{screen_fits()}}
+reports: \code{lower} and \code{upper} are response times whatever the scale, so they
+compare across rules and transforms. The location and spread (\code{center},
+\code{scale}, \code{q1}, \code{q3}, \code{iqr}) stay on the scale of the criterion, and a
+\code{transform} column says which. \code{.reason} always describes the response
+time: a trial with a large speed is \code{"too_fast"}.
+
+A criterion that is symmetric on the transformed scale is not symmetric in
+seconds: on the log scale the upper bound lies further from the centre than
+the lower one, and on the inverse scale a lower speed bound at or below zero
+means that no response time is slow enough to be flagged, in which case
+\code{upper} is \code{Inf}.
+
+A group that cannot be evaluated on the transformed scale (too few trials,
+or no spread) keeps every trial, as on the raw scale.
 }
 
 \section{Quartile fences}{
@@ -385,8 +421,20 @@ rule_cutoff(0.18, 3)
 rule_sd(2.5)
 rule_mad(3)
 
+# the same criterion on seconds, on log response times and on speed
+screen_compare(
+  rt_example$rt,
+  list(
+    seconds = rule_sd(2.5),
+    log = rule_sd(2.5, transform = "log"),
+    inverse = rule_sd(2.5, transform = "inverse")
+  ),
+  .by = rt_example$id
+)
+
 rule_iqr()
 rule_iqr(3)
+rule_iqr(1.5, transform = "log")
 
 rule_recursive("modified")
 
@@ -417,6 +465,10 @@ Ulrich, R., & Miller, J. (1994). Effects of truncation on reaction time
 analysis. \emph{Journal of Experimental Psychology: General}, \emph{123}(1), 34–80.
 \doi{10.1037/0096-3445.123.1.34}
 
+Cousineau, D., & Chartier, S. (2010). Outliers detection and treatment: A
+review. \emph{International Journal of Psychological Research}, \emph{3}(1), 58–67.
+\doi{10.21500/20112084.844}
+
 Leys, C., Ley, C., Klein, O., Bernard, P., & Licata, L. (2013). Detecting
 outliers: Do not use standard deviation around the mean, use absolute
 deviation around the median. \emph{Journal of Experimental Social Psychology},
@@ -425,6 +477,10 @@ deviation around the median. \emph{Journal of Experimental Social Psychology},
 Miller, J. (1991). Reaction time analysis with outlier exclusion: Bias varies
 with sample size. \emph{The Quarterly Journal of Experimental Psychology Section
 A}, \emph{43}(4), 907–912. \doi{10.1080/14640749108400962}
+
+Miller, J. (2023). Outlier exclusion procedures for reaction time analysis:
+The cures are generally worse than the disease. \emph{Journal of Experimental
+Psychology: General}, \emph{152}(11), 3189–3217. \doi{10.1037/xge0001450}
 
 Tukey, J. W. (1977). \emph{Exploratory data analysis}. Addison-Wesley.
 

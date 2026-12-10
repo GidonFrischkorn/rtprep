@@ -227,8 +227,8 @@ as given; nothing checks its capitals or its full stop.
 
 \code{references} is a \code{bibentry}, or keys of the references \code{rtprep} holds:
 \code{ratcliff1993}, \code{ratcliff2002}, \code{ratcliffkang2021}, \code{cousineau2010},
-\code{leys2013}, \code{liu2020}, \code{miller1991}, \code{tukey1977}, \code{ulrich1994},
-\code{vandekerckhove2007} and \code{vanselst1994}. A key that is not on that list is an
+\code{leys2013}, \code{liu2020}, \code{miller1991}, \code{miller2023}, \code{tukey1977},
+\code{ulrich1994}, \code{vandekerckhove2007} and \code{vanselst1994}. A key that is not on that list is an
 error when the rule is built. When several rules in one screen name the same
 key, it is cited once.
 

@@ -15,8 +15,9 @@ apply_rule.rtprep_rule_cutoff <- function(rule, rt, response = NULL) {
 
 #' @exportS3Method
 apply_rule.rtprep_rule_sd <- function(rule, rt, response = NULL) {
-  centre <- if (rule$center == "mean") mean(rt) else stats::median(rt)
-  spread <- if (rule$scale == "sd") stats::sd(rt) else stats::mad(rt)
+  y <- .to_scale(rt, rule$transform)
+  centre <- if (rule$center == "mean") mean(y) else stats::median(y)
+  spread <- if (rule$scale == "sd") stats::sd(y) else stats::mad(y)
 
   # A rule that cannot be evaluated must not remove data: fewer than two trials
   # leaves sd undefined, and zero spread would flag nothing or everything
@@ -25,20 +26,28 @@ apply_rule.rtprep_rule_sd <- function(rule, rt, response = NULL) {
     return(list(
       prob = rep(1, length(rt)),
       reason = rep(NA_character_, length(rt)),
-      fit = data.frame(
-        center = centre, scale = spread,
-        lower = NA_real_, upper = NA_real_
+      fit = .scaled_fit(
+        data.frame(
+          center = centre, scale = spread,
+          lower = NA_real_, upper = NA_real_
+        ),
+        rule$transform
       )
     ))
   }
 
-  lower <- centre - rule$n_sd * spread
-  upper <- centre + rule$n_sd * spread
+  bounds <- .bounds_in_seconds(
+    centre - rule$n_sd * spread, centre + rule$n_sd * spread, rule$transform
+  )
   list(
-    prob = .prob_from_bounds(rt, lower, upper),
-    reason = .reason_from_bounds(rt, lower, upper),
-    fit = data.frame(
-      center = centre, scale = spread, lower = lower, upper = upper
+    prob = .prob_from_bounds(rt, bounds$lower, bounds$upper),
+    reason = .reason_from_bounds(rt, bounds$lower, bounds$upper),
+    fit = .scaled_fit(
+      data.frame(
+        center = centre, scale = spread,
+        lower = bounds$lower, upper = bounds$upper
+      ),
+      rule$transform
     )
   )
 }
@@ -60,7 +69,8 @@ apply_rule.rtprep_rule_oracle <- function(rule, rt, response = NULL) {
 #' @exportS3Method
 apply_rule.rtprep_rule_iqr <- function(rule, rt, response = NULL) {
   n <- length(rt)
-  quartiles <- stats::quantile(rt, c(0.25, 0.75), names = FALSE, type = 7)
+  y <- .to_scale(rt, rule$transform)
+  quartiles <- stats::quantile(y, c(0.25, 0.75), names = FALSE, type = 7)
   spread <- quartiles[2] - quartiles[1]
 
   # Below four trials the quartiles are interpolations between two order
@@ -70,21 +80,29 @@ apply_rule.rtprep_rule_iqr <- function(rule, rt, response = NULL) {
     return(list(
       prob = rep(1, n),
       reason = rep(NA_character_, n),
-      fit = data.frame(
-        q1 = quartiles[1], q3 = quartiles[2], iqr = spread,
-        lower = NA_real_, upper = NA_real_
+      fit = .scaled_fit(
+        data.frame(
+          q1 = quartiles[1], q3 = quartiles[2], iqr = spread,
+          lower = NA_real_, upper = NA_real_
+        ),
+        rule$transform
       )
     ))
   }
 
-  lower <- quartiles[1] - rule$k * spread
-  upper <- quartiles[2] + rule$k * spread
+  bounds <- .bounds_in_seconds(
+    quartiles[1] - rule$k * spread, quartiles[2] + rule$k * spread,
+    rule$transform
+  )
   list(
-    prob = .prob_from_bounds(rt, lower, upper),
-    reason = .reason_from_bounds(rt, lower, upper),
-    fit = data.frame(
-      q1 = quartiles[1], q3 = quartiles[2], iqr = spread,
-      lower = lower, upper = upper
+    prob = .prob_from_bounds(rt, bounds$lower, bounds$upper),
+    reason = .reason_from_bounds(rt, bounds$lower, bounds$upper),
+    fit = .scaled_fit(
+      data.frame(
+        q1 = quartiles[1], q3 = quartiles[2], iqr = spread,
+        lower = bounds$lower, upper = bounds$upper
+      ),
+      rule$transform
     )
   )
 }

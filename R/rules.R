@@ -34,6 +34,11 @@
 #'   milliseconds is caught when it removes every trial; see "Units" in
 #'   [rt_screen()].
 #' @param n_sd,n_mad Multiplier applied to the spread statistic.
+#' @param transform The scale a location and spread criterion is computed on:
+#'   `"none"` (seconds, the default), `"log"` (`log(rt)`, the natural
+#'   logarithm) or `"inverse"` (`1 / rt`, speed in responses per second).
+#'   Response times are passed in seconds whatever the scale, and the bounds in
+#'   [screen_fits()] are in seconds; see "Criteria on a transformed scale".
 #' @param center Location statistic, `"mean"` or `"median"`.
 #' @param scale Spread statistic, `"sd"` or `"mad"`. `"mad"` uses [stats::mad()]
 #'   and so carries the usual consistency constant of 1.4826.
@@ -162,7 +167,34 @@ rule_cutoff <- function(min = 0, max = Inf) {
 #' two observed trials or because the spread is zero, nothing is flagged; see
 #' [extending] for the contract this follows from.
 #'
+#' @section Criteria on a transformed scale:
+#' `rule_sd()`, `rule_mad()`, `rule_iqr()` and [rule_hierarchical()] take
+#' `transform = "log"` or `"inverse"`, which places the criterion on
+#' `log(rt)` or on `1 / rt` instead of on seconds. Distribution-based criteria
+#' are often applied there, above all before a model of log response times
+#' (Cousineau & Chartier, 2010; Miller, 2023). The response times are still
+#' passed in seconds, so the units check and every other rule are unaffected,
+#' and a trial is judged in seconds against the bounds that [screen_fits()]
+#' reports: `lower` and `upper` are response times whatever the scale, so they
+#' compare across rules and transforms. The location and spread (`center`,
+#' `scale`, `q1`, `q3`, `iqr`) stay on the scale of the criterion, and a
+#' `transform` column says which. `.reason` always describes the response
+#' time: a trial with a large speed is `"too_fast"`.
+#'
+#' A criterion that is symmetric on the transformed scale is not symmetric in
+#' seconds: on the log scale the upper bound lies further from the centre than
+#' the lower one, and on the inverse scale a lower speed bound at or below zero
+#' means that no response time is slow enough to be flagged, in which case
+#' `upper` is `Inf`.
+#'
+#' A group that cannot be evaluated on the transformed scale (too few trials,
+#' or no spread) keeps every trial, as on the raw scale.
+#'
 #' @references
+#' Cousineau, D., & Chartier, S. (2010). Outliers detection and treatment: A
+#' review. *International Journal of Psychological Research*, *3*(1), 58–67.
+#' \doi{10.21500/20112084.844}
+#'
 #' Leys, C., Ley, C., Klein, O., Bernard, P., & Licata, L. (2013). Detecting
 #' outliers: Do not use standard deviation around the mean, use absolute
 #' deviation around the median. *Journal of Experimental Social Psychology*,
@@ -172,50 +204,112 @@ rule_cutoff <- function(min = 0, max = Inf) {
 #' with sample size. *The Quarterly Journal of Experimental Psychology Section
 #' A*, *43*(4), 907–912. \doi{10.1080/14640749108400962}
 #'
+#' Miller, J. (2023). Outlier exclusion procedures for reaction time analysis:
+#' The cures are generally worse than the disease. *Journal of Experimental
+#' Psychology: General*, *152*(11), 3189–3217. \doi{10.1037/xge0001450}
+#'
 #' @examples
 #' rule_sd(2.5)
 #' rule_mad(3)
 #'
+#' # the same criterion on seconds, on log response times and on speed
+#' screen_compare(
+#'   rt_example$rt,
+#'   list(
+#'     seconds = rule_sd(2.5),
+#'     log = rule_sd(2.5, transform = "log"),
+#'     inverse = rule_sd(2.5, transform = "inverse")
+#'   ),
+#'   .by = rt_example$id
+#' )
+#'
 #' @export
 rule_sd <- function(n_sd = 2.5, center = c("mean", "median"),
-                    scale = c("sd", "mad")) {
+                    scale = c("sd", "mad"),
+                    transform = c("none", "log", "inverse")) {
   .check_scalar(n_sd, "n_sd", lower = 0, incl_lower = FALSE)
   center <- match.arg(center)
   scale <- match.arg(scale)
+  transform <- match.arg(transform)
 
   new_rule(
     "sd",
-    label = paste0("sd(", .fmt(n_sd), ", ", center, ", ", scale, ")"),
-    n_sd = n_sd, center = center, scale = scale,
+    label = paste0(
+      "sd(", .fmt(n_sd), ", ", center, ", ", scale, .label_transform(transform),
+      ")"
+    ),
+    n_sd = n_sd, center = center, scale = scale, transform = transform,
     description = paste0(
       "Exclude trials more than ", .fmt(n_sd), " x ", scale, " from the ",
-      center, ", computed per group."
+      center, .of_scale(transform), ", computed per group."
     ),
-    phrase = .spread_phrase(n_sd, center, scale),
+    phrase = .spread_phrase(n_sd, center, scale, transform),
     # Leys et al. (2013) is the reference *for* the MAD criterion: its argument
     # is that the mean and standard deviation are the wrong choice. Citing it
     # beside a mean/SD screen would hand the reader a paper arguing against
     # what was done. Miller (1991) is the sample-size bias, which applies to
     # both.
     references = c(
-      if (center == "median" && scale == "mad") "leys2013", "miller1991"
+      if (center == "median" && scale == "mad") "leys2013", "miller1991",
+      .transform_references(transform, center == "mean" && scale == "sd")
     )
   )
 }
 
-# Shared with the hierarchical rule, which takes the same two settings.
-.spread_phrase <- function(n_sd, center, scale) {
+# What the three rules that take `transform` say about the scale. "none" adds
+# nothing anywhere, so a rule at the default reads as it did before the
+# argument existed.
+.label_transform <- function(transform) {
+  if (transform == "none") "" else paste0(", ", transform)
+}
+
+.of_scale <- function(transform) {
+  switch(transform, none = "", log = " of log(rt)", inverse = " of 1/rt")
+}
+
+.in_scale <- function(transform) {
+  switch(transform,
+    none = "", log = " on log(rt)", inverse = " on 1/rt"
+  )
+}
+
+.scale_words <- function(transform) {
+  switch(transform,
+    none = "",
+    log = " of the log-transformed response times",
+    inverse = " of the inverse-transformed response times (1/RT)"
+  )
+}
+
+# The source for the approach and, for the mean and standard deviation on log
+# response times, the one that evaluates exactly that procedure. Nothing read
+# describes a criterion on 1/RT, so it adds nothing.
+.transform_references <- function(transform, mean_sd) {
+  if (transform != "log") {
+    return(NULL)
+  }
+  c("cousineau2010", if (mean_sd) "miller2023")
+}
+
+# Shared with the hierarchical rule, which takes the same settings.
+.spread_phrase <- function(n_sd, center, scale, transform = "none") {
   units <- switch(scale,
     sd = "standard deviations",
     mad = "median absolute deviations"
   )
-  paste0("a criterion of ", .fmt(n_sd), " ", units, " around the ", center)
+  paste0(
+    "a criterion of ", .fmt(n_sd), " ", units, " around the ", center,
+    .scale_words(transform)
+  )
 }
 
 #' @rdname rules
 #' @export
-rule_mad <- function(n_mad = 2.5) {
-  rule_sd(n_mad, center = "median", scale = "mad")
+rule_mad <- function(n_mad = 2.5, transform = c("none", "log", "inverse")) {
+  rule_sd(
+    n_mad,
+    center = "median", scale = "mad", transform = match.arg(transform)
+  )
 }
 
 #' @rdname rules
@@ -252,23 +346,26 @@ rule_mad <- function(n_mad = 2.5) {
 #' @examples
 #' rule_iqr()
 #' rule_iqr(3)
+#' rule_iqr(1.5, transform = "log")
 #'
 #' @export
-rule_iqr <- function(k = 1.5) {
+rule_iqr <- function(k = 1.5, transform = c("none", "log", "inverse")) {
   .check_scalar(k, "k", lower = 0, incl_lower = FALSE)
+  transform <- match.arg(transform)
 
   new_rule(
     "iqr",
-    label = paste0("iqr(", .fmt(k), ")"),
-    k = k,
+    label = paste0("iqr(", .fmt(k), .label_transform(transform), ")"),
+    k = k, transform = transform,
     description = paste0(
-      "Exclude trials outside Tukey's fences, Q1 - ", .fmt(k),
-      " x IQR and Q3 + ", .fmt(k), " x IQR, computed per group."
+      "Exclude trials outside Tukey's fences", .in_scale(transform), ", Q1 - ",
+      .fmt(k), " x IQR and Q3 + ", .fmt(k), " x IQR, computed per group."
     ),
     phrase = paste0(
-      "Tukey's fences at ", .fmt(k), " times the interquartile range"
+      "Tukey's fences at ", .fmt(k), " times the interquartile range",
+      .scale_words(transform)
     ),
-    references = "tukey1977"
+    references = c("tukey1977", .transform_references(transform, FALSE))
   )
 }
 

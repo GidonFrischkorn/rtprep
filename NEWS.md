@@ -1,5 +1,12 @@
 # rtprep (development version)
 
+* `rule_sd()`, `rule_mad()`, `rule_iqr()` and `rule_hierarchical()` gain
+  `transform = c("none", "log", "inverse")`, which places the criterion on log
+  response times or on 1/RT instead of on seconds. Response times are still
+  passed in seconds; `screen_fits()` reports the bounds in seconds and
+  `report_screening()` names the scale. The default leaves every result
+  unchanged.
+
 * The units check is sharper and quieter. Response times warn as milliseconds
   when their median is above 10 (a single slow trial no longer does), a
   `rule_cutoff()` in the wrong unit that removes every trial now warns too, and

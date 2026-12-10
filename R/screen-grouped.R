@@ -21,7 +21,8 @@
 #'
 #' Shrinkage sits between the two. Each group's centre is
 #' `w * centre_group + (1 - w) * centre_pooled` with `w = n / (n + n0)`, and its
-#' spread is shrunk the same way on the log scale, which keeps it positive.
+#' spread is shrunk the same way on the logarithm of the spread, which keeps it
+#' positive.
 #' `n0` is the number of trials at which a group is weighted equally between its
 #' own estimate and the pooled one: `n0 = 0` gives each group its own criterion,
 #' exactly as `rule_sd()` under the same grouping, and `n0 = Inf` gives every
@@ -41,6 +42,11 @@
 #'   criterion for every group.
 #' @param center Location statistic, `"mean"` or `"median"`.
 #' @param scale Spread statistic, `"sd"` or `"mad"`.
+#' @param transform The scale the criterion is computed on: `"none"` (seconds,
+#'   the default), `"log"` or `"inverse"` (`1 / rt`). Centres, spreads and the
+#'   pooling are on that scale; the bounds in [screen_fits()] are in seconds.
+#'   See "Criteria on a transformed scale" in [rules]. The experimental status
+#'   is unchanged.
 #'
 #' @return An object of class
 #'   `c("rtprep_rule_hierarchical", "rtprep_rule")`.
@@ -65,27 +71,30 @@
 #' @export
 rule_hierarchical <- function(n_sd = 2.5, n0 = 20,
                               center = c("mean", "median"),
-                              scale = c("sd", "mad")) {
+                              scale = c("sd", "mad"),
+                              transform = c("none", "log", "inverse")) {
   .check_scalar(n_sd, "n_sd", lower = 0, incl_lower = FALSE)
   .check_scalar(n0, "n0", lower = 0, allow_inf = TRUE)
   center <- match.arg(center)
   scale <- match.arg(scale)
+  transform <- match.arg(transform)
 
   new_rule(
     "hierarchical",
     label = paste0(
       "hierarchical(", .fmt(n_sd), ", n0 = ", .fmt(n0), ", ", center, ", ",
-      scale, ")"
+      scale, .label_transform(transform), ")"
     ),
     n_sd = n_sd, n0 = n0, center = center, scale = scale,
+    transform = transform,
     grouped = TRUE,
     description = paste0(
       "Exclude trials more than ", .fmt(n_sd), " x ", scale, " from the ",
-      center, ", both shrunk towards the pooled value at n0 = ", .fmt(n0),
-      " (experimental)."
+      center, .of_scale(transform), ", both shrunk towards the pooled value ",
+      "at n0 = ", .fmt(n0), " (experimental)."
     ),
     phrase = paste0(
-      .spread_phrase(n_sd, center, scale),
+      .spread_phrase(n_sd, center, scale, transform),
       ", with each group's centre and spread shrunk towards the values ",
       "pooled over groups (n0 = ", .fmt(n0), ")"
     )
@@ -97,23 +106,29 @@ apply_rule_grouped.rtprep_rule_hierarchical <- function(rule, rt,
                                                         response = NULL,
                                                         idx_by_group) {
   n <- length(rt)
+  # centres, spreads and the pooling are all on the scale of the criterion;
+  # only the bounds and the decisions are in seconds
+  y <- .to_scale(rt, rule$transform)
   centre_i <- vapply(idx_by_group, function(i) {
-    if (rule$center == "mean") mean(rt[i]) else stats::median(rt[i])
+    if (rule$center == "mean") mean(y[i]) else stats::median(y[i])
   }, numeric(1))
   scale_i <- vapply(idx_by_group, function(i) {
     if (rule$scale == "sd") {
-      if (length(i) > 1L) stats::sd(rt[i]) else NA_real_
+      if (length(i) > 1L) stats::sd(y[i]) else NA_real_
     } else {
-      stats::mad(rt[i])
+      stats::mad(y[i])
     }
   }, numeric(1))
   n_i <- lengths(idx_by_group)
 
   usable <- is.finite(scale_i) & scale_i > 0
   fit_row <- function(g, w, ctr, scl, lower, upper) {
-    data.frame(
-      center_group = centre_i[g], scale_group = scale_i[g], weight = w,
-      center = ctr, scale = scl, lower = lower, upper = upper
+    .scaled_fit(
+      data.frame(
+        center_group = centre_i[g], scale_group = scale_i[g], weight = w,
+        center = ctr, scale = scl, lower = lower, upper = upper
+      ),
+      rule$transform
     )
   }
 
@@ -150,13 +165,14 @@ apply_rule_grouped.rtprep_rule_hierarchical <- function(rule, rt,
     } else {
       exp(w * log(scale_i[g]) + (1 - w) * log_scale_pooled)
     }
-    lower <- ctr - rule$n_sd * scl
-    upper <- ctr + rule$n_sd * scl
+    bounds <- .bounds_in_seconds(
+      ctr - rule$n_sd * scl, ctr + rule$n_sd * scl, rule$transform
+    )
 
     i <- idx_by_group[[g]]
-    prob[i] <- .prob_from_bounds(rt[i], lower, upper)
-    reason[i] <- .reason_from_bounds(rt[i], lower, upper)
-    fits[[g]] <- fit_row(g, w, ctr, scl, lower, upper)
+    prob[i] <- .prob_from_bounds(rt[i], bounds$lower, bounds$upper)
+    reason[i] <- .reason_from_bounds(rt[i], bounds$lower, bounds$upper)
+    fits[[g]] <- fit_row(g, w, ctr, scl, bounds$lower, bounds$upper)
   }
 
   list(prob = prob, reason = reason, fit = fits)
