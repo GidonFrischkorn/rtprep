@@ -77,3 +77,38 @@ test_that("what the report already returned is unchanged", {
   expect_identical(rep$cells$n, 4L)
   expect_identical(nrow(rep$fits), 4L)
 })
+
+# --- a report never fails because of its counts -----------------------------
+
+test_that("a key named like a count column reports, without counts", {
+  for (name in c("n_trials", "prop_dropped", "n_missing")) {
+    key <- stats::setNames(data.frame(id), name)
+    scr <- rt_screen(rt, rule, .by = key)
+    rep <- expect_no_error(report_screening(scr))
+    expect_null(rep$counts, info = name)
+    expect_match(paste(rep$notes, collapse = " "), "'counts' is NULL",
+      info = name
+    )
+    expect_match(rep$text, "excluded", info = name)
+  }
+})
+
+test_that("two grouping columns with one name report, without counts", {
+  scr <- rt_screen(rt, rule, .by = list(a = id, a = cond))
+  rep <- expect_no_error(report_screening(scr))
+  expect_null(rep$counts)
+})
+
+test_that("the data frame method survives the same names", {
+  scr <- rt_screen(rt, rule, .by = by)
+  dat <- cbind(by, as.data.frame(scr))
+  names(dat)[1] <- "n_trials"
+  rep <- expect_no_error(report_screening(dat, rule, groups = "n_trials"))
+  expect_null(rep$counts)
+  expect_match(paste(rep$notes, collapse = " "), "'counts' is NULL")
+
+  dat <- as.data.frame(scr)
+  dat$.reason[!is.na(dat$.reason) & dat$.reason == "too_fast"] <- "dropped"
+  rep <- expect_no_error(report_screening(dat, rule))
+  expect_null(rep$counts)
+})

@@ -64,6 +64,8 @@ reason. With \code{groups} the key columns carry those names. \code{counts} is
 \code{NULL}, with a note, for a screen that predates the cell index or whose
 rows were changed after screening: the index is dropped by \code{[} with rows,
 by \code{\link[=as.data.frame]{as.data.frame()}} and by dplyr's row verbs.
+\code{counts} is also \code{NULL}, with a note, when a grouping column or a reason is
+named like one of its count columns.
 
 For the table of \code{\link[=screen_participants]{screen_participants()}} the numbers are
 \code{n_participants}, \code{n_participants_excluded}, \code{prop_participants_excluded},
