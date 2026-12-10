@@ -208,15 +208,16 @@ report_screening.rtprep_participants <- function(x, max_words = 300L, ...) {
           }
         )
       }
+      # the rule transforms what it is given, which here is one statistic per
+      # participant, and the phrase alone would read as a transformation of
+      # trials
+      moved <- !traits$composite && !is.null(cr$rule$transform) &&
+        cr$rule$transform != "none"
       paste0(
         n, " when the participants' ", cr$stat, " response times",
         if (cr$correct_only) " on correct trials",
         " were screened with ", traits$phrase,
-        # the rule transforms what it is given, which here is one statistic per
-        # participant, and the phrase alone would read as a transformation of
-        # trials
-        if (!traits$composite && !is.null(cr$rule$transform) &&
-          cr$rule$transform != "none") {
+        if (moved) {
           paste0(
             ", the transformation being applied to each participant's ",
             cr$stat, " and not to their trials"

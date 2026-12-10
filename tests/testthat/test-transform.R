@@ -76,7 +76,8 @@ test_that("the hierarchical criterion pools and shrinks on the log scale", {
   n <- lengths(y)
   # one common pair of bounds when n0 is infinite
   scr_inf <- rt_screen(
-    rt, rule_hierarchical(2.5, n0 = Inf, transform = "log"), .by = id
+    rt, rule_hierarchical(2.5, n0 = Inf, transform = "log"),
+    .by = id
   )
   common <- exp(mean(ctr) + c(-1, 1) * 2.5 * exp(mean(log(spr))))
   fits <- attr(scr_inf, "fits")
@@ -86,7 +87,8 @@ test_that("the hierarchical criterion pools and shrinks on the log scale", {
   # and a partial weight: shrinkage is linear in the centre, in the log of the
   # spread, on the log scale of the response times
   scr_20 <- rt_screen(
-    rt, rule_hierarchical(2.5, n0 = 20, transform = "log"), .by = id
+    rt, rule_hierarchical(2.5, n0 = 20, transform = "log"),
+    .by = id
   )
   w <- n / (n + 20)
   c_g <- w * ctr + (1 - w) * mean(ctr)
@@ -110,7 +112,8 @@ test_that("under the inverse transform the fast trial is too_fast", {
     expect_identical(scr$.keep, c(FALSE, rep(TRUE, 10), FALSE))
     fits <- attr(scr, "fits")
     expect_lt(fits$lower, fits$upper)
-    expect_true(all(x12[scr$.keep] >= fits$lower & x12[scr$.keep] <= fits$upper))
+    kept <- x12[scr$.keep]
+    expect_true(all(kept >= fits$lower & kept <= fits$upper))
     expect_lt(x12[1], fits$lower)
     expect_gt(x12[12], fits$upper)
   }
@@ -121,7 +124,10 @@ test_that("under the inverse transform the fast trial is too_fast", {
   fits <- screen_fits(x12, rule_mad(2.5, transform = "inverse"))
   expect_equal(fits$lower, 1 / hi)
   expect_equal(fits$upper, 1 / lo)
-  expect_equal(c(fits$lower, fits$upper), c(0.337546, 1.284195), tolerance = 1e-5)
+  expect_equal(
+    c(fits$lower, fits$upper), c(0.337546, 1.284195),
+    tolerance = 1e-5
+  )
   q <- quantile(sp, c(0.25, 0.75), type = 7, names = FALSE)
   fits <- screen_fits(x12, rule_iqr(1.5, transform = "inverse"))
   expect_equal(fits$lower, 1 / (q[2] + 1.5 * (q[2] - q[1])))
@@ -131,7 +137,7 @@ test_that("under the inverse transform the fast trial is too_fast", {
   expect_equal(fits$q3, q[2])
 })
 
-test_that("a scale changes which tail a criterion reads, and upper can be Inf", {
+test_that("the scale decides which tail is read, and upper can be Inf", {
   rule <- function(tr) rule_sd(2.5, transform = tr)
   raw <- rt_screen(x40, rule("none"))
   expect_identical(which(!raw$.keep), 40L)
@@ -142,7 +148,8 @@ test_that("a scale changes which tail a criterion reads, and upper can be Inf", 
   expect_identical(lg$.reason[c(1, 40)], c("too_fast", "too_slow"))
   expect_equal(
     unlist(attr(lg, "fits")[c("lower", "upper")]),
-    c(lower = 0.149910, upper = 1.688820), tolerance = 1e-5
+    c(lower = 0.149910, upper = 1.688820),
+    tolerance = 1e-5
   )
 
   inv <- rt_screen(x40, rule("inverse"))
@@ -159,7 +166,7 @@ test_that("a scale changes which tail a criterion reads, and upper can be Inf", 
   expect_lte(mean(sp) - 2.5 * sd(sp), 0)
 })
 
-test_that("a monotone transform keeps the ranks of Tukey's fences and moves them", {
+test_that("a monotone transform keeps ranks and moves Tukey's fences", {
   expect_identical(order(s12), order(log(s12)))
   raw <- rt_screen(s12, rule_iqr(1.5))
   lg <- rt_screen(s12, rule_iqr(1.5, transform = "log"))
@@ -198,7 +205,7 @@ test_that("degenerate cells keep everything on a transformed scale", {
   }
 })
 
-test_that("a missing or invalid transform behaves like the other match.arg() settings", {
+test_that("transform is matched like center and scale", {
   expect_error(rule_sd(transform = "sqrt"), "should be one of")
   expect_error(rule_iqr(transform = "sqrt"), "should be one of")
   expect_error(rule_hierarchical(transform = "sqrt"), "should be one of")
@@ -225,29 +232,37 @@ test_that("the fits keep the 0.1.0 columns and add the transform last", {
   base <- screen_fits(rt_example$rt, rule_sd(2.5), .by = id)
   expect_identical(
     names(base),
-    c(".group", "n_trials", "n_dropped", "prop_dropped", "center", "scale",
-      "lower", "upper")
+    c(
+      ".group", "n_trials", "n_dropped", "prop_dropped", "center", "scale",
+      "lower", "upper"
+    )
   )
   lg <- screen_fits(rt_example$rt, rule_sd(2.5, transform = "log"), .by = id)
   expect_identical(names(lg), c(names(base), "transform"))
   expect_identical(lg$transform, rep("log", 4L))
   # centre and spread are on the log scale, the bounds in seconds
-  expect_equal(lg$center, c(tapply(log(rt_example$rt), id, mean), use.names = FALSE))
+  by_id <- tapply(log(rt_example$rt), id, mean)
+  expect_equal(lg$center, c(by_id, use.names = FALSE))
   expect_true(all(lg$lower > 0 & lg$lower < lg$upper))
 
   iq <- screen_fits(rt_example$rt, rule_iqr(transform = "inverse"), .by = id)
   expect_identical(
     names(iq),
-    c(".group", "n_trials", "n_dropped", "prop_dropped", "q1", "q3", "iqr",
-      "lower", "upper", "transform")
+    c(
+      ".group", "n_trials", "n_dropped", "prop_dropped", "q1", "q3", "iqr",
+      "lower", "upper", "transform"
+    )
   )
   hi <- screen_fits(
-    rt_example$rt, rule_hierarchical(transform = "log"), .by = id
+    rt_example$rt, rule_hierarchical(transform = "log"),
+    .by = id
   )
   expect_identical(
     names(hi),
-    c(".group", "n_trials", "n_dropped", "prop_dropped", "center_group",
-      "scale_group", "weight", "center", "scale", "lower", "upper", "transform")
+    c(
+      ".group", "n_trials", "n_dropped", "prop_dropped", "center_group",
+      "scale_group", "weight", "center", "scale", "lower", "upper", "transform"
+    )
   )
   hi_none <- screen_fits(rt_example$rt, rule_hierarchical(), .by = id)
   expect_false("transform" %in% names(hi_none))
@@ -276,17 +291,28 @@ test_that("the label, the description and the report name the scale", {
   shown <- function(rule) utils::capture.output(print(rule))[2]
   expect_identical(
     shown(rule_sd(2.5, transform = "log")),
-    " Exclude trials more than 2.5 x sd from the mean of log(rt), computed per group."
+    paste(
+      " Exclude trials more than 2.5 x sd from the mean of log(rt),",
+      "computed per group."
+    )
   )
-  expect_match(shown(rule_mad(2.5, transform = "inverse")), "median of 1/rt, computed")
+  expect_match(
+    shown(rule_mad(2.5, transform = "inverse")), "median of 1/rt, computed"
+  )
   expect_match(
     shown(rule_iqr(1.5, transform = "log")),
-    "Tukey's fences on log(rt), Q1 - 1.5 x IQR and Q3 + 1.5 x IQR, computed per group.",
+    paste(
+      "Tukey's fences on log(rt), Q1 - 1.5 x IQR and Q3 + 1.5 x IQR,",
+      "computed per group."
+    ),
     fixed = TRUE
   )
   expect_match(
     shown(rule_hierarchical(2.5, n0 = 20, transform = "log")),
-    "mean of log(rt), both shrunk towards the pooled value at n0 = 20 (experimental).",
+    paste(
+      "mean of log(rt), both shrunk towards the pooled value at n0 = 20",
+      "(experimental)."
+    ),
     fixed = TRUE
   )
   # at the default nothing is added
@@ -375,7 +401,10 @@ test_that("the report writes the scale and cites the sources of the approach", {
   rep_log <- report_screening(
     rt_screen(rt_example$rt, rule_sd(2.5, transform = "log"), .by = by)
   )
-  expect_match(rep_log$text, phrase(rule_sd(2.5, transform = "log")), fixed = TRUE)
+  expect_match(
+    rep_log$text, phrase(rule_sd(2.5, transform = "log")),
+    fixed = TRUE
+  )
   expect_identical(
     rep_log$references, c("miller1991", "cousineau2010", "miller2023")
   )
@@ -386,10 +415,17 @@ test_that("the report writes the scale and cites the sources of the approach", {
   rep_inv <- report_screening(
     rt_screen(rt_example$rt, rule_iqr(1.5, transform = "inverse"), .by = by)
   )
-  expect_match(rep_inv$text, "of the inverse-transformed response times (1/RT)", fixed = TRUE)
+  expect_match(
+    rep_inv$text, "of the inverse-transformed response times (1/RT)",
+    fixed = TRUE
+  )
   # the rest of the paragraph is the paragraph of the raw rule
   rep_raw <- report_screening(rt_screen(rt_example$rt, rule_iqr(1.5), .by = by))
-  expect_match(rep_raw$text, "Tukey's fences at 1.5 times the interquartile range, computed", fixed = TRUE)
+  expect_match(
+    rep_raw$text,
+    "Tukey's fences at 1.5 times the interquartile range, computed",
+    fixed = TRUE
+  )
   expect_no_match(rep_raw$text, "transformed")
 })
 
@@ -398,10 +434,13 @@ test_that("a transformed rule composes like any rule", {
   id <- rt_example$id
   # staged: the log criterion sees only the trials the cutoff kept
   staged <- rt_screen(
-    rt, rule_then(rule_cutoff(0.2), rule_sd(2.5, transform = "log")), .by = id
+    rt, rule_then(rule_cutoff(0.2), rule_sd(2.5, transform = "log")),
+    .by = id
   )
-  expect_true(all(c("r2_lower", "r2_upper", "r2_transform") %in%
-    names(attr(staged, "fits"))))
+  staged_fits <- attr(staged, "fits")
+  expect_true(
+    all(c("r2_lower", "r2_upper", "r2_transform") %in% names(staged_fits))
+  )
   expect_true(all(attr(staged, "fits")$r2_transform == "log"))
   hand <- rep(FALSE, length(rt))
   hand[rt < 0.2] <- FALSE
@@ -415,7 +454,8 @@ test_that("a transformed rule composes like any rule", {
 
   # parallel: the union of what the components drop
   both <- rt_screen(
-    rt, rule_all(rule_sd(2.5, transform = "log"), rule_cutoff(0.15)), .by = id
+    rt, rule_all(rule_sd(2.5, transform = "log"), rule_cutoff(0.15)),
+    .by = id
   )
   a <- rt_screen(rt, rule_sd(2.5, transform = "log"), .by = id)$.keep
   b <- rt_screen(rt, rule_cutoff(0.15), .by = id)$.keep
@@ -483,12 +523,13 @@ test_that("a transformed rule in participant_rt() says what it transformed", {
     fixed = TRUE
   )
   raw <- screen_participants(
-    d$id, participant_rt(rule_mad(1), "mean"), rt = d$rt
+    d$id, participant_rt(rule_mad(1), "mean"),
+    rt = d$rt
   )
   expect_no_match(report_screening(raw)$text, "transformation being applied")
 })
 
-test_that("an inverse criterion without an upper bound is reported without a number for it", {
+test_that("an infinite upper bound is not printed as a number", {
   # one participant far faster than eleven others: the lower speed bound is
   # negative, so nobody can be too slow
   means <- c(rep(0.5, 11), 0.02)

@@ -135,9 +135,9 @@
 #' `references` is a `bibentry`, or keys of the references `rtprep` holds:
 #' `ratcliff1993`, `ratcliff2002`, `ratcliffkang2021`, `cousineau2010`,
 #' `leys2013`, `liu2020`, `miller1991`, `miller2023`, `tukey1977`,
-#' `ulrich1994`, `vandekerckhove2007` and `vanselst1994`. A key that is not on that list is an
-#' error when the rule is built. When several rules in one screen name the same
-#' key, it is cited once.
+#' `ulrich1994`, `vandekerckhove2007` and `vanselst1994`. A key that is not on
+#' that list is an error when the rule is built. When several rules in one
+#' screen name the same key, it is cited once.
 #'
 #' `estimates = FALSE` marks a criterion fixed in advance.
 #'
