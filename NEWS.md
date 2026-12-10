@@ -1,5 +1,13 @@
 # rtprep (development version)
 
+* The units check is sharper and quieter. Response times warn as milliseconds
+  when their median is above 10 (a single slow trial no longer does), a
+  `rule_cutoff()` in the wrong unit that removes every trial now warns too, and
+  `ez_ddm()` warns for a `mean_rt` above 10. A call raises one warning, and
+  calls less than 5 seconds apart share it, so a grouped pipeline shows one
+  instead of one per group; `options(rtprep.unit_warning_interval = 0)` brings
+  back every warning. The warning has class `rtprep_unit_warning`.
+
 * New `screen_counts()` counts, per cell, the trials a screen saw, dropped and
   could not use, with one column per reason, from the `.keep` and `.reason`
   columns alone. It works after `dplyr::mutate()` has removed the screen's

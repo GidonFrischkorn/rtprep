@@ -109,8 +109,9 @@
   )
 }
 
-# RTs are in seconds, positive, and possibly missing.
-.check_rt <- function(rt) {
+# RTs are in seconds, positive, and possibly missing. With `rule`, a
+# rule_cutoff() whose bound is a unit away from the data is reported too.
+.check_rt <- function(rt, rule = NULL) {
   .stopif(
     !is.numeric(rt) || !is.null(dim(rt)),
     paste0("'rt' must be a numeric vector, not ", class(rt)[1], ".")
@@ -121,10 +122,108 @@
   # an infinite RT would not be caught by the spread guards below: it makes the
   # sd non-finite, the rule bails out, and the offending trial survives
   .stopif(any(is.infinite(observed)), "Infinite RT values found.")
-  .warnif(
-    any(observed > 10),
-    "Some RT values > 10. Ensure RTs are in seconds, not milliseconds."
+  .warn_units(c(.finding_data(observed), .finding_cutoff(observed, rule)))
+  invisible(NULL)
+}
+
+# Quiet-period bookkeeping: when each finding was last made, so that a grouped
+# pipeline that calls rtprep once per cell warns once.
+.unit_state <- new.env(parent = emptyenv())
+
+.unit_interval <- function() {
+  interval <- getOption("rtprep.unit_warning_interval", 5)
+  .stopif(
+    !(is.numeric(interval) && length(interval) == 1L && !is.na(interval) &&
+      interval >= 0),
+    "Option 'rtprep.unit_warning_interval' must be a single non-negative number."
   )
+  interval
+}
+
+# Median above 10: milliseconds, unless a task has a few slow trials, which a
+# median does not mind.
+.finding_data <- function(observed) {
+  if (length(observed) == 0L || stats::median(observed) <= 10) {
+    return(NULL)
+  }
+  c(data = paste0(
+    "The response times look like milliseconds (median ",
+    .fmt(stats::median(observed)), ", maximum ", .fmt(max(observed)),
+    "). rtprep works in seconds: divide by 1000."
+  ))
+}
+
+# A cutoff that removes every observed trial while bound and data differ by
+# about three orders of magnitude (factor 100, so that a participant who held a
+# key down under a sensible cutoff does not trigger it).
+.finding_cutoff <- function(observed, rule) {
+  if (is.null(rule) || length(observed) == 0L) {
+    return(NULL)
+  }
+  cutoffs <- .cutoffs_of(rule)
+  med <- stats::median(observed)
+  for (cutoff in cutoffs) {
+    low <- cutoff$min > 0 && all(observed < cutoff$min) &&
+      cutoff$min >= 100 * med
+    high <- is.finite(cutoff$max) && all(observed > cutoff$max) &&
+      med >= 100 * cutoff$max
+    if (low || high) {
+      bound <- if (low) cutoff$min else cutoff$max
+      return(c(cutoff = paste0(
+        "rule_cutoff(", if (low) "min" else "max", " = ", .fmt(bound),
+        ") flags all ", length(observed), " trials as too ",
+        if (low) "fast" else "slow", ": the median response time is ",
+        .fmt(med), ". The cutoff looks like ",
+        if (low) "milliseconds and the response times like seconds"
+        else "seconds and the response times like milliseconds",
+        "; rtprep works in seconds, so the cutoff would be ",
+        .fmt(if (low) bound / 1000 else bound * 1000), "."
+      )))
+    }
+  }
+  NULL
+}
+
+.cutoffs_of <- function(rule) {
+  if (inherits(rule, "rtprep_rule_cutoff")) {
+    return(list(rule))
+  }
+  unlist(lapply(.components(rule), .cutoffs_of), recursive = FALSE)
+}
+
+# One warning per call, carrying the sentence of each finding not made in the
+# preceding interval; every occurrence restarts the interval.
+.warn_units <- function(findings) {
+  if (length(findings) == 0L) {
+    return(invisible(NULL))
+  }
+  interval <- .unit_interval()
+  now <- proc.time()[["elapsed"]]
+  last <- vapply(
+    names(findings),
+    function(name) .unit_state[[name]] %||% -Inf,
+    numeric(1)
+  )
+  for (name in names(findings)) .unit_state[[name]] <- now
+  show <- findings[(now - last) >= interval]
+  if (length(show) > 0L) {
+    warning(structure(
+      class = c("rtprep_unit_warning", "warning", "condition"),
+      list(
+        message = paste0(
+          paste(show, collapse = " "),
+          if (interval > 0) {
+            paste0(
+              " This warning is shown once for calls within ", .fmt(interval),
+              " seconds of each other; set ",
+              "options(rtprep.unit_warning_interval = 0) to see every one."
+            )
+          }
+        ),
+        call = NULL
+      )
+    ))
+  }
   invisible(NULL)
 }
 

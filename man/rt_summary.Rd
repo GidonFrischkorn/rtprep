@@ -19,8 +19,8 @@ rt_summary(
 }
 \arguments{
 \item{rt}{Numeric vector of response times \strong{in seconds}. \code{NA} is allowed;
-non-positive and infinite values are an error, and values above 10 warn
-that the times may be in milliseconds.}
+non-positive and infinite values are an error, and a median above 10 warns
+that the times may be in milliseconds; see "Units".}
 
 \item{response}{Optional response coding of the same length as \code{rt}, in any
 form \code{\link[=rt_screen]{rt_screen()}} accepts. Required for \code{version = "4par"}; without it

@@ -88,12 +88,23 @@ screen_compare <- function(rt, rules, response = NULL, .by = NULL,
   ))
 
   n <- length(rt)
-  screens <- lapply(rules, function(rule) {
-    rt_screen(
-      rt, rule, response,
-      .by = .by, policy = policy, threshold = threshold
-    )
-  })
+  # one unit warning for the call, not one per rule
+  if (is.numeric(rt)) {
+    observed <- rt[!is.na(rt) & is.finite(rt) & rt > 0]
+    .warn_units(c(
+      .finding_data(observed),
+      unlist(lapply(rules, function(rule) .finding_cutoff(observed, rule)))[1L]
+    ))
+  }
+  screens <- withCallingHandlers(
+    lapply(rules, function(rule) {
+      rt_screen(
+        rt, rule, response,
+        .by = .by, policy = policy, threshold = threshold
+      )
+    }),
+    rtprep_unit_warning = function(w) invokeRestart("muffleWarning")
+  )
   names(screens) <- labels
 
   as_matrix <- function(column) {

@@ -7,8 +7,8 @@
 #' rule changes one word and nothing around it.
 #'
 #' @param rt Numeric vector of response times **in seconds**. `NA` is allowed;
-#'   non-positive and infinite values are an error, and values above 10 warn
-#'   that the times may be in milliseconds.
+#'   non-positive and infinite values are an error, and a median above 10 warns
+#'   that the times may be in milliseconds; see "Units".
 #' @param rule A rule object; see [rules].
 #' @param response Optional response coding of the same length as `rt`, given as
 #'   numeric 0/1, logical, or a character or factor using labels such as
@@ -68,6 +68,31 @@
 #' rather than by name. When only the filter is needed, [rt_keep()] returns
 #' the logical vector directly.
 #'
+#' # Units
+#'
+#' Every time in rtprep is in seconds: `rt`, the bounds of [rule_cutoff()], a
+#' numeric `bound` of [rule_mixture()], an absolute `rt_threshold` of
+#' [check_guessing()], `mean_rt` and (in squared seconds) `var_rt` of
+#' [ez_ddm()], and the `ndt` it returns. There is no `unit` argument.
+#'
+#' Two mistakes are caught, each as a warning, never an error, because some
+#' tasks do have response times above 10 s. The first is data that look like
+#' milliseconds: the median of the observed response times is above 10 (in
+#' [ez_ddm()], any `mean_rt` above 10). The second is a [rule_cutoff()], alone
+#' or inside a combination, that removes every observed trial of the call while
+#' its bound is at least 100 times the median (or the median at least 100 times
+#' the bound): a cutoff of 200 on data in seconds. A call raises at most one
+#' warning, of class `rtprep_unit_warning`. A cutoff in milliseconds on data
+#' whose median is above `min / 100` seconds is not caught.
+#'
+#' Inside a grouped pipeline the function is called once per cell, so the
+#' warning is shown once for calls less than `getOption("rtprep.unit_warning_interval")`
+#' seconds apart (5 by default). A call that is quiet for that reason is not
+#' evidence that the units are right. `options(rtprep.unit_warning_interval =
+#' 0)` shows every one and `Inf` shows one per session. To silence it for one
+#' call, `suppressWarnings(rt_screen(...), classes = "rtprep_unit_warning")`;
+#' inside a dplyr verb the wrapper goes around the rtprep call, not the verb.
+#'
 #' @seealso [rules] for the rules themselves; [rt_keep()] for the keep vector
 #'   alone; [screen_fits()] for the per-group table alone; [screen_compare()]
 #'   to apply several rules at once; [rt_summary()] to aggregate what survives.
@@ -90,7 +115,7 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
                       policy = c("threshold", "probabilistic"),
                       threshold = 0.5) {
   policy <- match.arg(policy)
-  .check_rt(rt)
+  .check_rt(rt, rule)
   .stopif(
     !inherits(rule, "rtprep_rule"),
     paste0(
