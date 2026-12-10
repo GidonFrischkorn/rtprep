@@ -28,7 +28,10 @@ by \code{\link[=rule_mixture]{rule_mixture()}} with \code{use_accuracy = TRUE}.}
 
 \item{.by}{Optional grouping of the same length as \code{rt}: a vector, factor,
 list of vectors, or data frame. Rules are fitted separately within each
-group. \code{NULL} treats all trials as one group.}
+group. \code{NULL} treats all trials as one group. Several columns go in as a
+list or a data frame, which is what \code{dplyr::pick(id, condition)} returns
+inside a dplyr verb; \code{c(id, condition)} joins them into one vector twice
+as long and is an error.}
 
 \item{policy}{Exclusion policy. \code{"threshold"} keeps a trial when its
 probability of validity exceeds \code{threshold}. \code{"probabilistic"} keeps it

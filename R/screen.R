@@ -16,7 +16,10 @@
 #'   by [rule_mixture()] with `use_accuracy = TRUE`.
 #' @param .by Optional grouping of the same length as `rt`: a vector, factor,
 #'   list of vectors, or data frame. Rules are fitted separately within each
-#'   group. `NULL` treats all trials as one group.
+#'   group. `NULL` treats all trials as one group. Several columns go in as a
+#'   list or a data frame, which is what `dplyr::pick(id, condition)` returns
+#'   inside a dplyr verb; `c(id, condition)` joins them into one vector twice
+#'   as long and is an error.
 #' @param policy Exclusion policy. `"threshold"` keeps a trial when its
 #'   probability of validity exceeds `threshold`. `"probabilistic"` keeps it
 #'   with that probability, drawing once per trial.
