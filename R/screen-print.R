@@ -136,6 +136,8 @@ as.data.frame.rtprep_screen <- function(x, row.names = NULL, optional = FALSE,
   attr(x, "threshold") <- NULL
   attr(x, "rule") <- NULL
   attr(x, "group_names") <- NULL
+  attr(x, "group_id") <- NULL
+  attr(x, "group_keys") <- NULL
   class(x) <- "data.frame"
   x
 }
@@ -146,7 +148,8 @@ as.data.frame.rtprep_screen <- function(x, row.names = NULL, optional = FALSE,
 #' @export
 `[.rtprep_screen` <- function(x, i, j, drop = TRUE) {
   kept <- attributes(x)[c(
-    "fits", "policy", "threshold", "rule", "group_names"
+    "fits", "policy", "threshold", "rule", "group_names", "group_id",
+    "group_keys"
   )]
   out <- NextMethod()
   if (!is.data.frame(out)) {
@@ -158,6 +161,8 @@ as.data.frame.rtprep_screen <- function(x, row.names = NULL, optional = FALSE,
   attr(out, "threshold") <- NULL
   attr(out, "rule") <- NULL
   attr(out, "group_names") <- NULL
+  attr(out, "group_id") <- NULL
+  attr(out, "group_keys") <- NULL
 
   if (all(c(".keep", ".prob", ".rule", ".reason") %in% names(out))) {
     attr(out, "policy") <- kept$policy
@@ -170,6 +175,8 @@ as.data.frame.rtprep_screen <- function(x, row.names = NULL, optional = FALSE,
     # screen it was computed for
     if (missing(i)) {
       attr(out, "fits") <- kept$fits
+      attr(out, "group_id") <- kept$group_id
+      attr(out, "group_keys") <- kept$group_keys
     }
     class(out) <- c("rtprep_screen", "data.frame")
   } else {
@@ -210,11 +217,14 @@ rbind.rtprep_screen <- function(..., deparse.level = 1, make.row.names = TRUE,
 
 # dplyr's row verbs rebuild the frame from a template, attributes included, so
 # without this a filtered screen would carry the table of the unfiltered one.
-# Rows that are only reordered still have their counts, so those keep it.
+# Rows that are only reordered still have their counts, so those keep it; the
+# cell index says which trial is in which cell, so any row verb drops it.
 #' @exportS3Method dplyr::dplyr_row_slice
 #' @noRd
 dplyr_row_slice.rtprep_screen <- function(data, i, ...) {
   out <- NextMethod()
+  attr(out, "group_id") <- NULL
+  attr(out, "group_keys") <- NULL
   if (length(i) != nrow(data) || anyDuplicated(i) > 0L) {
     attr(out, "fits") <- NULL
   }

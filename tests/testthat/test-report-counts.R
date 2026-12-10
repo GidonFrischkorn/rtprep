@@ -1,0 +1,77 @@
+# The per-cell table of a report and the cell index a screen stores. Ten
+# trials in four cells and one trial whose key is missing, tallied by hand.
+
+id <- c(1, 1, 1, 1, 2, 2, 2, NA, 2, 1)
+cond <- c("a", "a", "b", "b", "a", "a", "a", "a", "b", "b")
+rt <- c(0.5, 0.05, 0.6, NA, 0.5, 2, 0.6, 0.5, 0.5, 0.5)
+rule <- rule_cutoff(0.2, 1)
+by <- data.frame(id = id, cond = cond)
+
+expected_counts <- function(names = c("id", "cond")) {
+  out <- data.frame(
+    id = c(1, 1, 2, 2, NA), cond = c("a", "b", "a", "b", NA),
+    n_trials = c(2L, 2L, 3L, 1L, 0L), n_dropped = c(1L, 0L, 1L, 0L, 0L),
+    prop_dropped = c(0.5, 0, 1 / 3, 0, NA), n_missing = c(0L, 1L, 0L, 0L, 1L),
+    n_too_fast = c(1L, 0L, 0L, 0L, 0L), n_too_slow = c(0L, 0L, 1L, 0L, 0L),
+    n_contaminant = 0L
+  )
+  names(out)[1:2] <- names
+  out
+}
+
+test_that("the report of a screen carries the per-cell counts", {
+  scr <- rt_screen(rt, rule, .by = by)
+  expect_equal(report_screening(scr)$counts, expected_counts())
+})
+
+test_that("the data frame method gives the same table through mutate()", {
+  scr <- rt_screen(rt, rule, .by = by)
+  dat <- cbind(by, as.data.frame(scr))
+  from_columns <- report_screening(dat, rule, groups = c("id", "cond"))$counts
+  expect_equal(from_columns, expected_counts())
+  expect_equal(from_columns, report_screening(scr)$counts)
+})
+
+test_that("the screen stores each trial's cell and the cells' keys", {
+  scr <- rt_screen(rt, rule, .by = by)
+  expect_identical(attr(scr, "group_id"), c(1L, 1L, 2L, 2L, 3L, 3L, 3L, NA, 4L, 2L))
+  keys <- attr(scr, "group_keys")
+  expect_identical(keys$id, c(1, 1, 2, 2))
+  expect_identical(keys$cond, c("a", "b", "a", "b"))
+  expect_null(attr(rt_screen(rt, rule), "group_keys"))
+})
+
+test_that("row subsetting and as.data.frame() drop the index, columns keep it", {
+  scr <- rt_screen(rt, rule, .by = by)
+  expect_null(attr(scr[scr$.keep, ], "group_id"))
+  expect_null(attr(as.data.frame(scr), "group_id"))
+  cols <- scr[, c(".keep", ".prob", ".rule", ".reason")]
+  expect_false(is.null(attr(cols, "group_id")))
+  expect_false(is.null(attr(cols, "group_keys")))
+})
+
+test_that("groups names the key columns of an unnamed grouping", {
+  scr <- rt_screen(rt, rule, .by = list(id, cond))
+  out <- report_screening(scr, groups = c("participant", "condition"))$counts
+  expect_named(out[1:2], c("participant", "condition"))
+  expect_equal(out, expected_counts(c("participant", "condition")))
+})
+
+test_that("a screen without the index has no counts and says so", {
+  scr <- rt_screen(rt, rule, .by = by)
+  attr(scr, "group_id") <- NULL
+  rep <- report_screening(scr)
+  expect_null(rep$counts)
+  expect_match(paste(rep$notes, collapse = " "), "cell index")
+
+  skip_if_not_installed("dplyr")
+  sorted <- dplyr::arrange(rt_screen(rt, rule, .by = by), .prob)
+  expect_null(report_screening(sorted)$counts)
+})
+
+test_that("what the report already returned is unchanged", {
+  rep <- report_screening(rt_screen(rt, rule, .by = by))
+  expect_named(rep$cells, c("n", "fitted", "min", "max"))
+  expect_identical(rep$cells$n, 4L)
+  expect_identical(nrow(rep$fits), 4L)
+})

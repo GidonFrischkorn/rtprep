@@ -298,6 +298,25 @@
   )
 }
 
+.by_components <- function(.by) {
+  if (is.data.frame(.by)) {
+    as.list(.by)
+  } else if (is.list(.by)) {
+    .by
+  } else {
+    list(.by)
+  }
+}
+
+# Names of the key columns: the names in `.by`, else `.group` or `.group1` to
+# `.groupk`.
+.key_names <- function(.by, key) {
+  if (!anyNA(key$names)) {
+    return(key$names)
+  }
+  if (!is.list(.by)) ".group" else paste0(".group", seq_along(key$names))
+}
+
 # The cells of a per-cell table and their key columns, for the functions that
 # return one row per cell of `.by` (rt_describe(), screen_counts()).
 #
@@ -311,21 +330,8 @@
     return(list(cells = list(seq_len(n)), keys = NULL))
   }
   key <- .group_key(.by, n, ref)
-  components <- if (is.data.frame(.by)) {
-    as.list(.by)
-  } else if (is.list(.by)) {
-    .by
-  } else {
-    list(.by)
-  }
-  key_names <- key$names
-  if (anyNA(key_names)) {
-    key_names <- if (!is.list(.by)) {
-      ".group"
-    } else {
-      paste0(".group", seq_along(components))
-    }
-  }
+  components <- .by_components(.by)
+  key_names <- .key_names(.by, key)
   clash <- c(key_names[duplicated(key_names)], intersect(key_names, reserved))
   .stopif(
     length(clash) > 0L,

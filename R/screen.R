@@ -259,6 +259,18 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
   # what report_screening() needs to describe the screen rather than count it.
   attr(out, "rule") <- rule
   attr(out, "group_names") <- key$names
+  # which cell each trial is in, so that report_screening() can count per cell
+  # without the grouping columns; row subsetting drops both, as it does `fits`
+  attr(out, "group_id") <- key$id
+  if (!is.null(.by)) {
+    first <- match(seq_along(key$labels), key$id)
+    keys <- lapply(.by_components(.by), function(component) component[first])
+    names(keys) <- .key_names(.by, key)
+    attr(out, "group_keys") <- structure(
+      keys,
+      class = "data.frame", row.names = seq_along(first)
+    )
+  }
   # a subclass of data.frame: every data-frame idiom still works, and the class
   # buys a print() that reports the screen instead of listing every trial
   class(out) <- c("rtprep_screen", "data.frame")

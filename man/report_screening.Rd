@@ -55,6 +55,16 @@ the paragraph, carrying alongside it every number the paragraph quotes
 \code{reasons}, \code{cells}, \code{words}), the \code{fits} table it read them from, the rule,
 the reference keys and their \code{bibliography}, and any \code{notes}.
 
+\code{cells} is one row, \code{n} (cells), \code{fitted} (cells with trials) and the
+\code{min} and \code{max} of the per-cell proportion dropped: the spread, not a
+table. The per-cell table the spread came from is \code{fits}, one row per cell
+with the rule's fitted values, and \code{counts} is the \code{\link[=screen_counts]{screen_counts()}} table
+of the same cells: key columns first, then trials, drops and one count per
+reason. With \code{groups} the key columns carry those names. \code{counts} is
+\code{NULL}, with a note, for a screen that predates the cell index or whose
+rows were changed after screening: the index is dropped by \code{[} with rows,
+by \code{\link[=as.data.frame]{as.data.frame()}} and by dplyr's row verbs.
+
 For the table of \code{\link[=screen_participants]{screen_participants()}} the numbers are
 \code{n_participants}, \code{n_participants_excluded}, \code{prop_participants_excluded},
 \code{n_participants_kept}, \code{criteria} (one row per criterion with

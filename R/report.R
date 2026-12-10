@@ -67,6 +67,16 @@
 #'   `reasons`, `cells`, `words`), the `fits` table it read them from, the rule,
 #'   the reference keys and their `bibliography`, and any `notes`.
 #'
+#'   `cells` is one row, `n` (cells), `fitted` (cells with trials) and the
+#'   `min` and `max` of the per-cell proportion dropped: the spread, not a
+#'   table. The per-cell table the spread came from is `fits`, one row per cell
+#'   with the rule's fitted values, and `counts` is the [screen_counts()] table
+#'   of the same cells: key columns first, then trials, drops and one count per
+#'   reason. With `groups` the key columns carry those names. `counts` is
+#'   `NULL`, with a note, for a screen that predates the cell index or whose
+#'   rows were changed after screening: the index is dropped by `[` with rows,
+#'   by [as.data.frame()] and by dplyr's row verbs.
+#'
 #'   For the table of [screen_participants()] the numbers are
 #'   `n_participants`, `n_participants_excluded`, `prop_participants_excluded`,
 #'   `n_participants_kept`, `criteria` (one row per criterion with
@@ -119,13 +129,36 @@ report_screening.rtprep_screen <- function(x, rule = NULL, groups = NULL,
   )
   groups <- .resolve_groups(groups, attr(x, "group_names"), nrow(fits))
 
-  .report_core(
+  # a screen from 0.1.0, or one whose rows dplyr has since reordered or
+  # filtered, no longer says which trial is in which cell
+  cell_id <- attr(x, "group_id")
+  indexed <- !is.null(cell_id) && length(cell_id) == nrow(x)
+  counts <- NULL
+  if (indexed) {
+    keys <- attr(x, "group_keys")
+    if (!is.null(keys) && !is.null(groups)) names(keys) <- groups
+    counts <- screen_counts(
+      x$.keep, x$.reason,
+      .by = if (is.null(keys)) NULL else keys[cell_id, , drop = FALSE]
+    )
+  }
+
+  rep <- .report_core(
     rule = rule, keep = x$.keep, reason = x$.reason, fits = fits,
     prob = x$.prob, groups = groups,
     policy = attr(x, "policy") %||% "threshold",
     threshold = attr(x, "threshold") %||% 0.5,
     max_words = max_words, staged = TRUE
   )
+  rep["counts"] <- list(counts)
+  if (!indexed) {
+    rep$notes <- c(rep$notes, paste0(
+      "The screen does not say which trial is in which cell (it predates the ",
+      "cell index, or its rows were changed after screening), so 'counts' is ",
+      "NULL."
+    ))
+  }
+  rep
 }
 
 #' @rdname report_screening
@@ -189,7 +222,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     key$labels, idx_by_group, x$.keep, vector("list", length(key$labels))
   )
 
-  .report_core(
+  rep <- .report_core(
     rule = rule, keep = x$.keep, reason = x$.reason, fits = fits,
     prob = x$.prob, groups = .resolve_groups(groups, key$names, nrow(fits)),
     policy = policy, threshold = threshold,
@@ -198,6 +231,11 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     # report its per-stage counts here
     staged = FALSE
   )
+  rep$counts <- screen_counts(
+    x$.keep, x$.reason,
+    .by = if (is.null(groups)) NULL else x[groups]
+  )
+  rep
 }
 
 # nolint end

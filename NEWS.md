@@ -12,6 +12,10 @@
   could not use, with one column per reason, from the `.keep` and `.reason`
   columns alone. It works after `dplyr::mutate()` has removed the screen's
   fits, with `.by` or inside `dplyr::reframe(.by = )`, and needs no refit.
+  `report_screening()` returns the same table as `$counts` (its `$cells` stays
+  the one-row range of the per-cell drop rate), and a screen now records which
+  cell each trial is in; a screen saved by an earlier version has no `$counts`
+  and says so in `$notes`.
 
 * `ez_ddm()` takes `n_upper`, the count of correct responses, as an
   alternative to `accuracy`, so the output of `rt_summary()` goes in without a

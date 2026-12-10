@@ -346,7 +346,13 @@ test_that("screens saved by 0.1.0 report as they did", {
     rep <- report_screening(o$screens[[nm]])
     expect_identical(rep$text, o$reports[[nm]]$text, info = nm)
     expect_identical(rep$references, o$reports[[nm]]$references, info = nm)
-    expect_identical(rep$notes, o$reports[[nm]]$notes, info = nm)
+    # the one addition: a saved screen has no cell index
+    expect_identical(
+      rep$notes[seq_along(o$reports[[nm]]$notes)], o$reports[[nm]]$notes,
+      info = nm
+    )
+    expect_match(rep$notes[length(rep$notes)], "cell index", info = nm)
+    expect_null(rep$counts, info = nm)
     expect_identical(
       unclass(utils::toBibtex(rep)), o$reports[[nm]]$bibtex,
       info = nm
