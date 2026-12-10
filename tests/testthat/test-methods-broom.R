@@ -10,7 +10,7 @@ dropped_by_cell <- function(scr) {
   as.vector(t(tab))
 }
 
-test_that("tidy() of a screen has one row per cell, keyed, with the cells' own counts", {
+test_that("tidy() of a screen has one keyed row per cell", {
   skip_if_not_installed("generics")
   scr <- methods_screen(d)
   out <- generics::tidy(scr)
@@ -19,8 +19,16 @@ test_that("tidy() of a screen has one row per cell, keyed, with the cells' own c
   expect_identical(nrow(out), 8L)
   expect_identical(names(out)[1:2], c("id", "condition"))
   expect_false(".group" %in% names(out))
-  expect_true(all(c("n_trials", "n_dropped", "prop_dropped", "center", "scale", "lower", "upper") %in% names(out)))
-  expect_identical(out$id, rep(c("p1", "p2", "p3", "p4"), each = 2L), ignore_attr = TRUE)
+  expect_true(all(
+    c(
+      "n_trials", "n_dropped", "prop_dropped", "center", "scale", "lower",
+      "upper"
+    ) %in% names(out)
+  ))
+  expect_identical(
+    out$id, rep(c("p1", "p2", "p3", "p4"), each = 2L),
+    ignore_attr = TRUE
+  )
   # condition is a factor with levels hard, easy: cells follow level order
   expect_identical(as.character(out$condition), rep(c("hard", "easy"), 4L))
   # the order of the cells is the order of tapply()'s sorted keys
@@ -49,7 +57,7 @@ test_that("tidy() of a screen without .by is one row and no key column", {
   expect_identical(out$n_dropped, sum(!scr$.keep) - 2L)
 })
 
-test_that("tidy() of a screen made without a cell index returns the fits table with .group", {
+test_that("tidy() of a screen without a cell index is the fits table", {
   skip_if_not_installed("generics")
   scr <- methods_screen(d)
   attr(scr, "group_id") <- NULL
@@ -73,7 +81,7 @@ test_that("tidy() takes extra fits columns and infinite bounds as they come", {
   expect_identical(nrow(out), 8L)
 })
 
-test_that("tidy(), glance(), summary() and plot() refuse a screen filtered after screening", {
+test_that("every method refuses a screen filtered after screening", {
   skip_if_not_installed("dplyr")
   skip_if_not_installed("generics")
   scr <- methods_screen(d)
@@ -94,14 +102,14 @@ test_that("a screen whose fits no longer match its trials is refused", {
   expect_error(generics::tidy(scr), "no longer here")
 })
 
-test_that("tidy() with a key named like a fits column is refused with a message", {
+test_that("tidy() refuses a key named like a fits column", {
   skip_if_not_installed("generics")
   clash <- data.frame(lower = d$id)
   scr <- rt_screen(d$rt, rule_mad(2.5), .by = clash)
   expect_error(generics::tidy(scr), "lower")
 })
 
-test_that("generics::tidy() and broom::tidy() reach the method without a warning", {
+test_that("generics::tidy() and broom::tidy() reach the method", {
   skip_if_not_installed("broom")
   scr <- methods_screen(d)
   expect_no_warning(a <- generics::tidy(scr))
@@ -110,7 +118,7 @@ test_that("generics::tidy() and broom::tidy() reach the method without a warning
   expect_identical(nrow(b), 8L)
 })
 
-test_that("glance() of a screen is one row of whole-screen counts plus rule and cells", {
+test_that("glance() of a screen is one row of whole-screen counts", {
   skip_if_not_installed("generics")
   scr <- methods_screen(d, methods_lapse_rule())
   out <- generics::glance(scr)
@@ -135,7 +143,7 @@ test_that("glance() without .by has one cell", {
   expect_identical(generics::glance(rt_screen(d$rt, rule_mad(2.5)))$n_cells, 1L)
 })
 
-test_that("tidy(comparison) gives one row per rule, counts from the decisions", {
+test_that("tidy(comparison) gives one row per rule", {
   skip_if_not_installed("generics")
   rules <- list(
     cutoff = rule_cutoff(0.18, 3), mad = rule_mad(2.5),
@@ -198,7 +206,7 @@ test_that("glance() of a subset participants table counts the rows present", {
   expect_identical(generics::glance(sub)$n_participants, 3L)
 })
 
-test_that("on a grouped tibble the class is gone and no rtprep method answers", {
+test_that("on a grouped tibble the class is gone", {
   skip_if_not_installed("dplyr")
   g <- dplyr::group_by(dplyr::as_tibble(methods_screen(d)), .keep)
   expect_false(inherits(g, "rtprep_screen"))

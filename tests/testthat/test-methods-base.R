@@ -21,10 +21,13 @@ test_that("as.data.frame() of a comparison is one row per trial and rule", {
   expect_identical(
     out$.keep[out$.rule == "cutoff"], seen & d$rt >= 0.18 & d$rt <= 3
   )
-  expect_identical(out$.keep[out$.rule == "lapse"], seen & d$rt <= 1.5, ignore_attr = TRUE)
+  expect_identical(
+    out$.keep[out$.rule == "lapse"], seen & d$rt <= 1.5,
+    ignore_attr = TRUE
+  )
 })
 
-test_that("as.data.frame() of a comparison equals each rule's own screen, reasons included", {
+test_that("a comparison's table equals each rule's own screen", {
   cmp <- screen_compare(d$rt, rules, .by = by)
   out <- as.data.frame(cmp)
   for (label in names(rules)) {
@@ -47,7 +50,7 @@ test_that("as_tibble() works on a comparison through as.data.frame()", {
   expect_identical(nrow(tibble::as_tibble(cmp)), nrow(d) * 3L)
 })
 
-test_that("as.data.frame() of a trial report is one row of the numbers, reasons tallied", {
+test_that("as.data.frame() of a trial report is one row of numbers", {
   scr <- methods_screen(d, methods_lapse_rule())
   rep <- report_screening(scr)
   out <- as.data.frame(rep)
@@ -59,7 +62,9 @@ test_that("as.data.frame() of a trial report is one row of the numbers, reasons 
   expect_identical(out$n_missing, sum(is.na(d$rt)))
   expect_identical(out$n_screened, sum(!is.na(d$rt)))
   expect_identical(out$n_excluded, sum(!scr$.keep) - sum(is.na(d$rt)))
-  expect_equal(out$prop_excluded, sum(d$rt > 1.5, na.rm = TRUE) / sum(!is.na(d$rt)))
+  expect_equal(
+    out$prop_excluded, sum(d$rt > 1.5, na.rm = TRUE) / sum(!is.na(d$rt))
+  )
   expect_identical(out$n_lapse, sum(d$rt > 1.5, na.rm = TRUE))
   expect_identical(out$n_cells, 8L)
   expect_false(any(vapply(out, is.list, logical(1))))
@@ -69,7 +74,7 @@ test_that("as.data.frame() of a trial report is one row of the numbers, reasons 
   expect_true("n_lapse" %in% reasons)
 })
 
-test_that("the per-cell range in a report row is the range of the cells' own drop rates", {
+test_that("a report row's per-cell range is the cells' own drop rates", {
   scr <- methods_screen(d)
   out <- as.data.frame(report_screening(scr))
   seen <- !is.na(d$rt)
@@ -94,7 +99,7 @@ test_that("as.data.frame() of a participant report is the scalar elements", {
   expect_false("n_excluded" %in% names(out))
 })
 
-test_that("as.data.frame() of a report with no elements to tabulate is refused", {
+test_that("as.data.frame() of a report without elements is refused", {
   expect_error(
     as.data.frame(structure(list(text = "x"), class = "rtprep_report")),
     "no elements to tabulate"

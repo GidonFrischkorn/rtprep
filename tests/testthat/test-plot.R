@@ -23,7 +23,7 @@ test_that("plot() of a screen runs on many cells without a message", {
   expect_no_message(draw(plot(scr, d$rt, cells = seq_len(8) %in% c(2, 5))))
 })
 
-test_that("plot() runs for a rule without bounds, all kept, all excluded and all missing", {
+test_that("plot() runs without bounds, all kept, all excluded, all missing", {
   rt <- c(0.5, 0.6, 0.7, 0.8)
   expect_no_error(draw(plot(rt_screen(rt, rule_none()), rt)))
   expect_no_error(draw(plot(rt_screen(rt, rule_cutoff(0, 5)), rt)))
@@ -32,7 +32,7 @@ test_that("plot() runs for a rule without bounds, all kept, all excluded and all
   expect_no_error(draw(plot(rt_screen(miss, rule_mad(2.5)), miss)))
 })
 
-test_that("plot() draws a rule whose bound is infinite, negative infinite or missing", {
+test_that("plot() draws a rule whose bound is infinite or missing", {
   scr <- methods_screen(d)
   fits <- attr(scr, "fits")
   fits$upper[1] <- Inf
@@ -65,7 +65,7 @@ test_that("plot() of many cells draws one pooled panel and says so once", {
   expect_identical(msgs, 1L)
 })
 
-test_that("plot() of a screen without a cell index is drawn pooled with a message", {
+test_that("plot() of a screen without a cell index is drawn pooled", {
   scr <- methods_screen(d)
   attr(scr, "group_id") <- NULL
   attr(scr, "group_keys") <- NULL
@@ -74,10 +74,16 @@ test_that("plot() of a screen without a cell index is drawn pooled with a messag
 
 test_that("plot() says what is wrong with its arguments", {
   scr <- methods_screen(d)
-  expect_error(plot(scr), "A screen holds no response times. Pass them: plot(x, rt).", fixed = TRUE)
+  expect_error(
+    plot(scr), "A screen holds no response times. Pass them: plot(x, rt).",
+    fixed = TRUE
+  )
   expect_error(
     plot(scr, d$rt[-1]),
-    "'rt' must be a numeric vector with one value per row of the screen (n = 800).",
+    paste0(
+      "'rt' must be a numeric vector with one value per row of the screen ",
+      "(n = 800)."
+    ),
     fixed = TRUE
   )
   expect_error(plot(scr, as.character(d$rt)), "numeric vector")
@@ -90,7 +96,7 @@ test_that("plot() says what is wrong with its arguments", {
   expect_error(plot(scr, d$rt, max_cells = 2L, cells = 1:3), "at most 2 cells")
 })
 
-test_that("autoplot() of a screen returns a ggplot with the drawn trials as rows", {
+test_that("autoplot() of a screen returns a ggplot of the drawn trials", {
   skip_if_not_installed("ggplot2")
   scr <- methods_screen(d)
   p <- ggplot2::autoplot(scr, d$rt)
@@ -105,13 +111,15 @@ test_that("autoplot() of a screen returns a ggplot with the drawn trials as rows
   expect_no_error(ggplot2::ggplot_build(p))
 })
 
-test_that("autoplot() draws the first cell's bounds at median +- 2.5 MAD of that cell", {
+test_that("autoplot() draws a cell's bounds at median +- 2.5 MAD", {
   skip_if_not_installed("ggplot2")
   scr <- methods_screen(d)
   p <- ggplot2::autoplot(scr, d$rt)
   rt1 <- d$rt[d$id == "p1" & d$condition == "easy" & !is.na(d$rt)]
-  expected <- stats::median(rt1) + c(-1, 1) * 2.5 * 1.4826 * stats::mad(rt1, constant = 1)
-  bound_layer <- Filter(function(l) inherits(l$geom, "GeomVline"), p$layers)[[1]]
+  expected <- stats::median(rt1) +
+    c(-1, 1) * 2.5 * 1.4826 * stats::mad(rt1, constant = 1)
+  is_bound <- function(l) inherits(l$geom, "GeomVline")
+  bound_layer <- Filter(is_bound, p$layers)[[1]]
   got <- bound_layer$data
   got <- got$bound[got$cell == "id = p1, condition = easy"]
   expect_equal(sort(got), sort(expected))
@@ -136,7 +144,10 @@ test_that("autoplot() runs on one cell, no bounds, all kept and all excluded", {
     expect_identical(nrow(p$data), 4L)
     expect_no_error(ggplot2::ggplot_build(p))
   }
-  expect_error(ggplot2::autoplot(rt_screen(rt, rule_none())), "autoplot(x, rt)", fixed = TRUE)
+  expect_error(
+    ggplot2::autoplot(rt_screen(rt, rule_none())), "autoplot(x, rt)",
+    fixed = TRUE
+  )
 })
 
 test_that("plot() of a comparison draws with base graphics and returns it", {
@@ -146,7 +157,7 @@ test_that("plot() of a comparison draws with base graphics and returns it", {
   expect_identical(draw(plot(cmp)), cmp)
 })
 
-test_that("plot() of a comparison does not use ggplot2 even when it is attached", {
+test_that("plot() of a comparison does not call ggplot2", {
   skip_if_not_installed("ggplot2")
   cmp <- screen_compare(d$rt, list(mad = rule_mad(2.5), sd = rule_sd(3)))
   called <- FALSE
@@ -163,17 +174,20 @@ test_that("plot() of a comparison does not use ggplot2 even when it is attached"
   expect_false(called)
 })
 
-test_that("autoplot() of a comparison has one row per rule with its drop rate", {
+test_that("autoplot() of a comparison has one row per rule", {
   skip_if_not_installed("ggplot2")
   cmp <- screen_compare(
-    d$rt, list(mad = rule_mad(2.5), cutoff = rule_cutoff(0.18, 3), sd = rule_sd(3))
+    d$rt,
+    list(mad = rule_mad(2.5), cutoff = rule_cutoff(0.18, 3), sd = rule_sd(3))
   )
   p <- ggplot2::autoplot(cmp)
   expect_s3_class(p, "ggplot")
   expect_identical(nrow(p$data), 3L)
   expect_named(p$data, c("rule", "drop_rate"))
   expect_equal(
-    p$data$drop_rate[match(c("mad", "cutoff", "sd"), as.character(p$data$rule))],
+    p$data$drop_rate[
+      match(c("mad", "cutoff", "sd"), as.character(p$data$rule))
+    ],
     unname(colMeans(!cmp$keep))
   )
   expect_no_error(ggplot2::ggplot_build(p))
