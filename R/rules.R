@@ -173,9 +173,9 @@ rule_cutoff <- function(min = 0, max = Inf) {
 #' `log(rt)` or on `1 / rt` instead of on seconds. Miller (2023) evaluates a Z
 #' criterion on log-transformed response times, and Cousineau and Chartier
 #' (2010) describe transforming the data before locating outliers. The
-#' response times are still passed in seconds, so the units check and every other rule are unaffected,
-#' and a trial is judged in seconds against the bounds that [screen_fits()]
-#' reports: `lower` and `upper` are response times whatever the scale, so they
+#' response times are still passed in seconds, so the units check and every
+#' other rule are unaffected, and a trial is judged in seconds against the
+#' bounds that [screen_fits()] reports: `lower` and `upper` are response times whatever the scale, so they
 #' compare across rules and transforms. The location and spread (`center`,
 #' `scale`, `q1`, `q3`, `iqr`) stay on the scale of the criterion, and a
 #' `transform` column says which. `.reason` always describes the response
