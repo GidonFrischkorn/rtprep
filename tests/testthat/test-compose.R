@@ -91,6 +91,34 @@ test_that("rule_then() fits each stage on the survivors of the last", {
   expect_equal(fits$r2_n_seen, length(survivors))
 })
 
+test_that("rule_then() survives a first stage that drops every trial", {
+  rule <- rule_then(rule_cutoff(0.2), rule_sd(2.5))
+
+  # the whole sample is below the floor, so stage 2 is shown no trial
+  rt <- c(0.05, 0.08, 0.1, 0.12, 0.15, 0.19)
+  scr <- rt_screen(rt, rule)
+  expect_false(any(scr$.keep))
+  expect_true(all(scr$.reason == "too_fast"))
+  fits <- screen_fits(rt, rule)
+  expect_equal(fits$r1_n_flagged, length(rt))
+  # stage 2 saw nothing, so it reports no diagnostics at all
+  expect_false(any(grepl("^r2_", names(fits))))
+
+  # one group entirely below the floor, one not: only the first is emptied
+  rt <- c(0.05, 0.1, 0.15, 0.19, 0.4, 0.5, 0.55, 0.6, 0.7, 3)
+  g <- rep(c("low", "mixed"), c(4, 6))
+  scr <- rt_screen(rt, rule, .by = g)
+  expect_false(any(scr$.keep[g == "low"]))
+  expect_true(all(scr$.reason[g == "low"] == "too_fast"))
+  expect_true(any(scr$.keep[g == "mixed"]))
+  fits <- screen_fits(rt, rule, .by = g)
+  low <- fits[fits$.group == "low", ]
+  mixed <- fits[fits$.group == "mixed", ]
+  expect_true(all(is.na(low[grep("^r2_", names(low))])))
+  expect_equal(low$n_dropped, 4)
+  expect_equal(mixed$r2_n_seen, 6)
+})
+
 test_that("a composite reports each stage's diagnostics under its own prefix", {
   fits <- screen_fits(
     rt_example$rt, rule_then(rule_cutoff(0.2), rule_sd(2.5)),
