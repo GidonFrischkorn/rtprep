@@ -101,6 +101,49 @@ test_that("the hierarchical criterion pools and shrinks on the log scale", {
   expect_equal(fits$center_group, unname(ctr))
 })
 
+test_that("the hierarchical criterion maps its bounds back under inverse", {
+  # hand computation on speed, with no package helper
+  hand <- function(rt, id, n0, k = 2.5) {
+    y <- split(1 / rt, id)
+    ctr <- vapply(y, mean, numeric(1))
+    spr <- vapply(y, sd, numeric(1))
+    w <- lengths(y) / (lengths(y) + n0)
+    c_g <- w * ctr + (1 - w) * mean(ctr)
+    s_g <- exp(w * log(spr) + (1 - w) * mean(log(spr)))
+    lo <- c_g - k * s_g
+    list(
+      center = c_g, lower = 1 / (c_g + k * s_g),
+      upper = ifelse(lo > 0, 1 / lo, Inf)
+    )
+  }
+  check <- function(rt, id, n0) {
+    scr <- rt_screen(
+      rt, rule_hierarchical(2.5, n0 = n0, transform = "inverse"), .by = id
+    )
+    fits <- attr(scr, "fits")
+    h <- hand(rt, id, n0)
+    expect_equal(fits$center, unname(h$center))
+    expect_equal(fits$lower, unname(h$lower))
+    expect_equal(fits$upper, unname(h$upper))
+    lower <- h$lower[as.character(id)]
+    upper <- h$upper[as.character(id)]
+    expect_identical(scr$.keep, unname(rt >= lower & rt <= upper))
+    slow <- ifelse(rt > upper, "too_slow", NA_character_)
+    expect_identical(scr$.reason, unname(ifelse(rt < lower, "too_fast", slow)))
+    scr
+  }
+  for (n0 in c(0, 20, Inf)) check(rt_example$rt, rt_example$id, n0)
+
+  # one fast trial among slow ones: the lower speed bound is negative, so the
+  # upper bound is Inf and the fast trial is the one flagged
+  rt <- c(rep(0.5, 30), 0.02, 0.55 + seq(-0.05, 0.05, length.out = 30))
+  id <- rep(c("a", "b"), c(31, 30))
+  scr <- check(rt, id, 0)
+  expect_identical(attr(scr, "fits")$upper[1], Inf)
+  expect_identical(scr$.reason[31], "too_fast")
+  expect_true(all(is.na(scr$.reason[-31])))
+})
+
 test_that("under the inverse transform the fast trial is too_fast", {
   # one very fast and one very slow trial; a large speed is a fast trial
   for (rule in list(
