@@ -74,6 +74,13 @@ Trials with a missing response time, or a missing value in any \code{.by}
 component, are excluded from every rule's computation and returned with
 \code{.keep = FALSE}, \code{.prob = NA}, and \code{.reason = "missing"}.
 
+A missing grouping key is treated differently on the two routes, because
+dplyr forms a group of the missing key before rtprep is called. Through
+\code{.by}, trials with a missing key come back as \code{.reason = "missing"}. Inside
+\code{dplyr::mutate(.by = )} they are a group of their own and are screened. To
+make the vector call do the second, wrap the key in \code{addNA(factor())}; to
+do the first in a grouped verb, \code{filter(!is.na(id))} beforehand.
+
 Under \code{policy = "probabilistic"} the decision is stochastic by design; see
 "Randomness" in \link{rtprep-package}.
 }
@@ -120,6 +127,12 @@ rt_screen(rt, rule_cutoff(0.18, 2.5))
 id <- rep(c("a", "b"), each = 4)
 scr <- rt_screen(rt, rule_sd(2), .by = id)
 attr(scr, "fits")
+
+# a missing key: left unscreened, or screened as a group of its own
+id <- c(1, 1, NA, 1, 2, 2, NA, 2)
+rt <- c(0.40, 0.45, 0.50, 0.42, 0.48, 0.46, 0.44, 0.52)
+rt_screen(rt, rule_sd(2), .by = id)$.reason
+rt_screen(rt, rule_sd(2), .by = addNA(factor(id)))$.reason
 
 # a rule that reads accuracy takes it by name
 correct <- c(0, 1, 1, 1, 0, 1, 1, 1)

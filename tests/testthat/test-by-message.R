@@ -77,3 +77,34 @@ test_that("dplyr::pick() is accepted and equals a list of the columns", {
   expect_identical(by_pick$keep, by_list$keep)
   expect_true(any(!by_pick$keep))
 })
+
+# --- missing group keys ------------------------------------------------------
+
+key_id <- c(1, 1, NA, 1, 2, 2, NA, 2)
+key_cond <- rep(c("a", "b"), 4)
+key_rt <- c(0.40, 0.45, 0.50, 0.42, 0.48, 0.46, 0.44, 5)
+
+test_that("an addNA() key makes the missing level a cell that is screened", {
+  plain <- rt_screen(key_rt, rule_cutoff(0.2, 1), .by = list(key_id, key_cond))
+  kept <- rt_screen(
+    key_rt, rule_cutoff(0.2, 1),
+    .by = list(addNA(factor(key_id)), key_cond)
+  )
+  expect_identical(plain$.reason[c(3, 7)], c("missing", "missing"))
+  expect_true(all(is.na(kept$.reason[c(3, 7)])))
+  expect_true(all(kept$.keep[c(3, 7)]))
+  expect_gt(nrow(attr(kept, "fits")), nrow(attr(plain, "fits")))
+})
+
+test_that("a grouped dplyr verb forms the missing-key group, as addNA() does", {
+  skip_if_not_installed("dplyr")
+  dat <- data.frame(id = key_id, cond = key_cond, rt = key_rt)
+  piped <- dplyr::mutate(
+    dat, rt_screen(rt, rule_cutoff(0.2, 1)), .by = c(id, cond)
+  )
+  vector_call <- rt_screen(
+    key_rt, rule_cutoff(0.2, 1),
+    .by = list(addNA(factor(key_id)), key_cond)
+  )
+  expect_identical(piped$.keep, vector_call$.keep)
+})

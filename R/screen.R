@@ -54,6 +54,13 @@
 #' component, are excluded from every rule's computation and returned with
 #' `.keep = FALSE`, `.prob = NA`, and `.reason = "missing"`.
 #'
+#' A missing grouping key is treated differently on the two routes, because
+#' dplyr forms a group of the missing key before rtprep is called. Through
+#' `.by`, trials with a missing key come back as `.reason = "missing"`. Inside
+#' `dplyr::mutate(.by = )` they are a group of their own and are screened. To
+#' make the vector call do the second, wrap the key in `addNA(factor())`; to
+#' do the first in a grouped verb, `filter(!is.na(id))` beforehand.
+#'
 #' Under `policy = "probabilistic"` the decision is stochastic by design; see
 #' "Randomness" in [rtprep-package].
 #'
@@ -105,6 +112,12 @@
 #' id <- rep(c("a", "b"), each = 4)
 #' scr <- rt_screen(rt, rule_sd(2), .by = id)
 #' attr(scr, "fits")
+#'
+#' # a missing key: left unscreened, or screened as a group of its own
+#' id <- c(1, 1, NA, 1, 2, 2, NA, 2)
+#' rt <- c(0.40, 0.45, 0.50, 0.42, 0.48, 0.46, 0.44, 0.52)
+#' rt_screen(rt, rule_sd(2), .by = id)$.reason
+#' rt_screen(rt, rule_sd(2), .by = addNA(factor(id)))$.reason
 #'
 #' # a rule that reads accuracy takes it by name
 #' correct <- c(0, 1, 1, 1, 0, 1, 1, 1)
