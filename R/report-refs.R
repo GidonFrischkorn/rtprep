@@ -43,6 +43,16 @@
     year = "1991", volume = "43", number = "4", pages = "907--912",
     doi = "10.1080/14640749108400962"
   ),
+  miller2023 = list(
+    bibtype = "Article", author = "Miller, Jeff",
+    title = paste(
+      "Outlier exclusion procedures for reaction time analysis:",
+      "The cures are generally worse than the disease"
+    ),
+    journal = "Journal of Experimental Psychology: General",
+    year = "2023", volume = "152", number = "11", pages = "3189--3217",
+    doi = "10.1037/xge0001450"
+  ),
   tukey1977 = list(
     bibtype = "Book", author = "Tukey, John W.",
     title = "Exploratory data analysis",

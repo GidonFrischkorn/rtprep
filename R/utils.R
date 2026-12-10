@@ -368,6 +368,34 @@
   split(x, factor(id, levels = seq_len(n_groups)))
 }
 
+# The scale a location and spread criterion is computed on. The response times
+# reaching a rule are positive and finite (the engine checks), so both are
+# defined for every value.
+.to_scale <- function(rt, transform) {
+  switch(transform, none = rt, log = log(rt), inverse = 1 / rt)
+}
+
+# The bounds of a criterion placed on a transformed scale, as response times,
+# in response-time order. A large speed is a fast trial, so the upper speed
+# bound is the lower bound in seconds; a lower speed bound at or below zero
+# bounds nothing, because no response time has such a speed.
+.bounds_in_seconds <- function(lo, hi, transform) {
+  switch(transform,
+    none = list(lower = lo, upper = hi),
+    log = list(lower = exp(lo), upper = exp(hi)),
+    inverse = list(
+      lower = 1 / hi, upper = if (lo > 0) 1 / lo else Inf
+    )
+  )
+}
+
+# A rule's fit with the scale named, and only when it is not seconds, so a rule
+# at the default returns the columns it always did.
+.scaled_fit <- function(fit, transform) {
+  if (transform != "none") fit$transform <- transform
+  fit
+}
+
 # Inclusive bounds: a trial is flagged only when strictly outside.
 .reason_from_bounds <- function(rt, lower, upper) {
   reason <- rep(NA_character_, length(rt))

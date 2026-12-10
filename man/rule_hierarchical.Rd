@@ -8,7 +8,8 @@ rule_hierarchical(
   n_sd = 2.5,
   n0 = 20,
   center = c("mean", "median"),
-  scale = c("sd", "mad")
+  scale = c("sd", "mad"),
+  transform = c("none", "log", "inverse")
 )
 }
 \arguments{
@@ -21,6 +22,12 @@ criterion for every group.}
 \item{center}{Location statistic, \code{"mean"} or \code{"median"}.}
 
 \item{scale}{Spread statistic, \code{"sd"} or \code{"mad"}.}
+
+\item{transform}{The scale the criterion is computed on: \code{"none"} (seconds,
+the default), \code{"log"} or \code{"inverse"} (\code{1 / rt}). Centres, spreads and the
+pooling are on that scale; the bounds in \code{\link[=screen_fits]{screen_fits()}} are in seconds.
+See "Criteria on a transformed scale" in \link{rules}. The experimental status
+is unchanged.}
 }
 \value{
 An object of class
@@ -45,7 +52,8 @@ variability.
 
 Shrinkage sits between the two. Each group's centre is
 \code{w * centre_group + (1 - w) * centre_pooled} with \code{w = n / (n + n0)}, and its
-spread is shrunk the same way on the log scale, which keeps it positive.
+spread is shrunk the same way on the logarithm of the spread, which keeps it
+positive.
 \code{n0} is the number of trials at which a group is weighted equally between its
 own estimate and the pooled one: \code{n0 = 0} gives each group its own criterion,
 exactly as \code{rule_sd()} under the same grouping, and \code{n0 = Inf} gives every

@@ -414,6 +414,7 @@ test_that("the DOIs on the rule help pages are those of the references", {
   # every reference a rule can cite, read from what the report lists
   every_rule <- rule_all(
     rule_cutoff(0.2, 2), rule_mad(2.5), rule_sd(2.5), rule_iqr(),
+    rule_sd(2.5, transform = "log"),
     rule_recursive("moving"), rule_ewma(),
     rule_mixture("lognormal", use_accuracy = TRUE)
   )
