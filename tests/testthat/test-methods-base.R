@@ -136,3 +136,17 @@ test_that("summary() ignores the four columns' statistics", {
   expect_false(inherits(summary(scr), "table"))
   expect_false("N.unique" %in% names(unclass(summary(scr))))
 })
+
+test_that("a report with nothing excluded tabulates without reasons", {
+  for (rule in list(rule_none(), rule_cutoff(0, Inf), rule_mad(100))) {
+    scr <- rt_screen(d$rt, rule, .by = by)
+    expect_identical(sum(!scr$.keep & !is.na(d$rt)), 0L)
+    out <- as.data.frame(report_screening(scr))
+    expect_identical(nrow(out), 1L)
+    expect_identical(out$n_excluded, 0L)
+    expect_equal(out$prop_excluded, 0)
+    expect_identical(out$n_missing, 2L)
+    expect_identical(out$n_trials, nrow(d))
+    expect_false(any(grepl("^n_(too_|contaminant)", names(out))))
+  }
+})

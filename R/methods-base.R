@@ -37,7 +37,9 @@ as.data.frame.rtprep_report <- function(x, row.names = NULL, optional = FALSE,
     "This report has no elements to tabulate."
   )
   reasons <- x$reasons
-  reasons <- reasons[order(names(reasons))]
+  if (length(reasons) > 0L) {
+    reasons <- reasons[order(names(reasons))]
+  }
   out <- data.frame(
     rule = x$rule_label %||% NA_character_,
     n_trials = as.integer(x$n_trials),
@@ -123,10 +125,10 @@ print.summary.rtprep_screen <- function(x, ...) {
   .stopif(
     stale,
     paste0(
-      "This screen lost its per-group diagnostics to row subsetting, or its ",
-      "rows changed after screening, so the counts would describe rows that ",
-      "are no longer here. Use ", method, "() on the screen before filtering ",
-      "it."
+      "This screen lost its per-group diagnostics to row subsetting or to a ",
+      "column added with mutate(), or its rows changed after screening, so ",
+      "the counts would describe rows that are no longer here. Use ", method,
+      "() on the screen before filtering it or adding columns."
     )
   )
   invisible(x)

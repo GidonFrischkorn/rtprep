@@ -47,7 +47,10 @@
 #' then every column of the fits table except `.group`, whatever the rule
 #' reports. Without `.by` it is one row and no key column. A screen made
 #' before the cell index existed, or one whose rows were reordered, gives the
-#' fits table with `.group` instead. `glance()` returns one row: `rule`, then
+#' fits table with `.group` instead. A `.by` column named like a column of that
+#' table (`center`, `lower`, `n_trials`, ...) makes `tidy()` stop, with a
+#' message naming it; rename the column in `.by`. `glance()` returns one row:
+#' `rule`, then
 #' the columns of `screen_counts()` for the whole screen, then `n_cells`. Both
 #' follow the meaning of `screen_counts()`: `n_trials` is the trials the rule
 #' saw, not those missing.
@@ -63,7 +66,8 @@
 #' fits table, and in a composite rule the `r<k>_lower` and `r<k>_upper`
 #' columns, each stage's bound computed on the trials the stage before kept. A
 #' bound that is infinite or missing is not drawn, and a rule without bounds
-#' draws none. Trials with a missing response time are in no panel.
+#' draws none. Trials with a missing response time or a missing grouping key
+#' are in no panel, so the counts in the legend equal `n_dropped` in `tidy()`.
 #' `autoplot()` draws the same panels with ggplot2 and returns the plot, whose
 #' data hold one row per drawn trial (`rt`, `status`, `cell`).
 #'

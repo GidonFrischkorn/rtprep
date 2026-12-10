@@ -198,3 +198,32 @@ test_that("plot() on a grouped tibble is not the screen method", {
   g <- dplyr::group_by(dplyr::as_tibble(methods_screen(d)), .keep)
   expect_false(inherits(g, "rtprep_screen"))
 })
+
+test_that("plot() with no cell chosen gives the cells message", {
+  scr <- methods_screen(d)
+  msg <- "'cells' must name at most 12 cells of the screen (it has 8)."
+  expect_error(plot(scr, d$rt, cells = integer(0)), msg, fixed = TRUE)
+  expect_error(plot(scr, d$rt, cells = rep(FALSE, 8)), msg, fixed = TRUE)
+})
+
+test_that("plot() says that y is positional when rt is named", {
+  scr <- methods_screen(d)
+  expect_error(plot(scr, rt = d$rt), "positional")
+})
+
+test_that("autoplot() with nothing to draw builds one empty panel", {
+  skip_if_not_installed("ggplot2")
+  miss <- rep(NA_real_, 20)
+  p <- ggplot2::autoplot(rt_screen(miss, rule_mad(2.5)), miss)
+  expect_identical(nrow(p$data), 0L)
+  expect_no_error(ggplot2::ggplot_build(p))
+  scr <- methods_screen(d)
+  p0 <- ggplot2::autoplot(scr, d$rt, cells = 1)
+  expect_no_error(ggplot2::ggplot_build(p0))
+})
+
+test_that("a screen refused after mutate() names mutate()", {
+  skip_if_not_installed("dplyr")
+  scr <- dplyr::mutate(methods_screen(d), z = 1)
+  expect_error(summary(scr), "mutate()", fixed = TRUE)
+})

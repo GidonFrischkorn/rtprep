@@ -145,7 +145,10 @@ key columns first, typed as the input and named as in \code{\link[=screen_counts
 then every column of the fits table except \code{.group}, whatever the rule
 reports. Without \code{.by} it is one row and no key column. A screen made
 before the cell index existed, or one whose rows were reordered, gives the
-fits table with \code{.group} instead. \code{glance()} returns one row: \code{rule}, then
+fits table with \code{.group} instead. A \code{.by} column named like a column of that
+table (\code{center}, \code{lower}, \code{n_trials}, ...) makes \code{tidy()} stop, with a
+message naming it; rename the column in \code{.by}. \code{glance()} returns one row:
+\code{rule}, then
 the columns of \code{screen_counts()} for the whole screen, then \code{n_cells}. Both
 follow the meaning of \code{screen_counts()}: \code{n_trials} is the trials the rule
 saw, not those missing.
@@ -161,7 +164,8 @@ draw instead. The bounds are the finite \code{lower} and \code{upper} columns of
 fits table, and in a composite rule the \verb{r<k>_lower} and \verb{r<k>_upper}
 columns, each stage's bound computed on the trials the stage before kept. A
 bound that is infinite or missing is not drawn, and a rule without bounds
-draws none. Trials with a missing response time are in no panel.
+draws none. Trials with a missing response time or a missing grouping key
+are in no panel, so the counts in the legend equal \code{n_dropped} in \code{tidy()}.
 \code{autoplot()} draws the same panels with ggplot2 and returns the plot, whose
 data hold one row per drawn trial (\code{rt}, \code{status}, \code{cell}).
 

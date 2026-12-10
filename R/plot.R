@@ -20,7 +20,12 @@ plot.rtprep_screen <- function(x, y, bounds = TRUE, cells = NULL,
                                col = c("grey70", "#D55E00"), ...) {
   .stopif(
     missing(y),
-    "A screen holds no response times. Pass them: plot(x, rt)."
+    paste0(
+      "A screen holds no response times. Pass them: plot(x, rt).",
+      if (!is.null(list(...)$rt)) {
+        " The argument is 'y' and is positional; autoplot() takes 'rt'."
+      }
+    )
   )
   .check_count(breaks, "breaks")
   .stopif(
@@ -81,11 +86,17 @@ autoplot.rtprep_screen <- function(object, rt, bounds = TRUE, cells = NULL,
 
   out <- ggplot2::ggplot(dat, ggplot2::aes(x = rt, fill = status)) +
     ggplot2::geom_histogram(bins = bins) +
-    ggplot2::scale_fill_manual(
-      values = c(kept = "grey70", excluded = "#D55E00"), drop = FALSE
-    ) +
-    ggplot2::facet_wrap(ggplot2::vars(cell)) +
     ggplot2::labs(x = "response time (s)", y = "trials", fill = NULL)
+  # faceting by a variable with no values cannot be built, so a screen with
+  # nothing to draw is one empty panel titled with its cell
+  out <- if (nrow(dat) > 0L) {
+    out + ggplot2::facet_wrap(ggplot2::vars(cell)) +
+      ggplot2::scale_fill_manual(
+        values = c(kept = "grey70", excluded = "#D55E00"), drop = FALSE
+      )
+  } else {
+    out + ggplot2::labs(title = paste(titles, collapse = "; "))
+  }
   if (bounds && nrow(edges) > 0L) {
     out <- out + ggplot2::geom_vline(
       data = edges, mapping = ggplot2::aes(xintercept = bound),
@@ -181,7 +192,8 @@ autoplot.rtprep_comparison <- function(object, ...) {
     cells <- which(cells)
   }
   .stopif(
-    !is.numeric(cells) || anyNA(cells) || length(cells) > max_cells ||
+    !is.numeric(cells) || anyNA(cells) || length(cells) == 0L ||
+      length(cells) > max_cells ||
       any(cells < 1 | cells > n_cells | cells != round(cells)) ||
       anyDuplicated(cells) > 0L,
     paste0(
