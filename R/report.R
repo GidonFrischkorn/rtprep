@@ -267,34 +267,68 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 
 # The per-cell table of a report. A report must not fail because of it: a key
 # or a reason named like a count column is an error in screen_counts() but was
-# a valid screen before the table existed, so it gives NULL and a note. With
-# the fits of a screen, the table must also agree with them cell by cell; an
-# index that disagrees (rows replaced by a join that kept their number)
-# describes other trials.
+# a valid screen before the table existed, so it gives NULL and a note. Any
+# other error is passed on in the note rather than explained as a name clash.
+# With the fits of a screen, the table must also agree with them cell by cell,
+# matched by key and not by position; an index that disagrees (rows replaced by
+# a join that kept their number) describes other trials.
 .report_counts <- function(keep, reason, by, fits = NULL) {
+  failure <- NULL
   counts <- tryCatch(screen_counts(keep, reason, .by = by),
-    error = function(e) NULL
+    rtprep_name_clash = function(e) {
+      failure <<- paste0(
+        "'counts' is NULL because a grouping column or a reason is named ",
+        "like one of its count columns (n_trials, n_dropped, prop_dropped, ",
+        "n_missing, n_<reason>), or two grouping columns share a name."
+      )
+      NULL
+    },
+    error = function(e) {
+      failure <<- paste0(
+        "'counts' is NULL because screen_counts() failed: ",
+        conditionMessage(e)
+      )
+      NULL
+    }
   )
   if (is.null(counts)) {
+    return(list(counts = NULL, note = failure))
+  }
+  if (!is.null(fits) && !.counts_match_fits(counts, fits)) {
     return(list(counts = NULL, note = paste0(
-      "'counts' is NULL because a grouping column or a reason is named like ",
-      "one of its count columns (n_trials, n_dropped, prop_dropped, ",
-      "n_missing, n_<reason>), or two grouping columns share a name."
+      "The cell index does not agree with the screen's per-cell counts, so ",
+      "the rows were changed after screening and 'counts' is NULL."
     )))
   }
-  if (!is.null(fits)) {
-    cells <- counts[seq_len(min(nrow(counts), nrow(fits))), , drop = FALSE]
-    agrees <- nrow(counts) >= nrow(fits) &&
-      identical(as.integer(cells$n_trials), as.integer(fits$n_trials)) &&
-      identical(as.integer(cells$n_dropped), as.integer(fits$n_dropped))
-    if (!agrees) {
-      return(list(counts = NULL, note = paste0(
-        "The cell index does not agree with the screen's per-cell counts, so ",
-        "the rows were changed after screening and 'counts' is NULL."
-      )))
-    }
-  }
   list(counts = counts, note = NULL)
+}
+
+# Every cell of the fits has exactly one row in the counts with the same trials
+# and drops, and nothing else is in the counts but the cell of trials with a
+# missing key, which holds no trial a rule saw. Cells are matched by their
+# label, so the order of the two tables does not matter.
+.counts_match_fits <- function(counts, fits) {
+  n_keys <- match("n_trials", names(counts)) - 1L
+  if (n_keys == 0L) {
+    return(nrow(counts) == 1L && nrow(fits) == 1L &&
+      counts$n_trials == fits$n_trials && counts$n_dropped == fits$n_dropped)
+  }
+  keys <- counts[seq_len(n_keys)]
+  unkeyed <- !stats::complete.cases(keys)
+  seen <- counts[!unkeyed, , drop = FALSE]
+  if (any(counts$n_trials[unkeyed] != 0L) ||
+    any(counts$n_dropped[unkeyed] != 0L)) {
+    return(FALSE)
+  }
+  if (nrow(seen) != nrow(fits)) {
+    return(FALSE)
+  }
+  grouping <- .group_key(keys[!unkeyed, , drop = FALSE], nrow(seen))
+  labels <- grouping$labels[grouping$id]
+  at <- match(fits$.group, labels)
+  !anyNA(at) && !anyDuplicated(at) &&
+    identical(as.integer(seen$n_trials[at]), as.integer(fits$n_trials)) &&
+    identical(as.integer(seen$n_dropped[at]), as.integer(fits$n_dropped))
 }
 
 # nolint end

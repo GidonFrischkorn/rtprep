@@ -101,13 +101,12 @@ screen_counts <- function(keep, reason, .by = NULL) {
   builtin <- c("too_fast", "too_slow", "contaminant")
   custom <- sort(setdiff(unique(reason[!is.na(reason)]), c("missing", builtin)))
   taken <- custom[custom %in% c("trials", "dropped")]
-  .stopif(
-    length(taken) > 0L,
-    paste0(
+  if (length(taken) > 0L) {
+    .stop_name_clash(paste0(
       "The reason '", taken[1L], "' would give a column named like a count ",
       "column. Rename the reason."
-    )
-  )
+    ))
+  }
   reasons <- c(builtin, custom)
   columns <- c(
     "n_trials", "n_dropped", "prop_dropped", "n_missing",

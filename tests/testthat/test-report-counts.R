@@ -133,3 +133,47 @@ test_that("an index that a join left in place on other rows gives no counts", {
   # the untouched screen still has its counts
   expect_false(is.null(report_screening(scr)$counts))
 })
+
+# --- the note says what actually went wrong ---------------------------------
+
+test_that("a screen that screen_counts() cannot tabulate is not blamed on a name", {
+  dat <- as.data.frame(rt_screen(rt, rule, .by = by))
+  dat$.reason[dat$.keep & is.na(dat$.reason)][1] <- "too_slow"
+  rep <- expect_no_error(report_screening(dat, rule))
+  expect_null(rep$counts)
+  note <- paste(rep$notes, collapse = " ")
+  expect_match(note, "'counts' is NULL")
+  expect_match(note, "do not come from the same screen")
+  expect_no_match(note, "named like")
+})
+
+test_that("a name clash is still explained as one", {
+  scr <- rt_screen(rt, rule, .by = stats::setNames(data.frame(id), "n_trials"))
+  note <- paste(report_screening(scr)$notes, collapse = " ")
+  expect_match(note, "named like one of its count columns")
+})
+
+# --- the counts and the fits are compared cell by cell, not row by row -------
+
+test_that("the table is kept when the stored fits are in another order", {
+  scr <- rt_screen(rt, rule, .by = by)
+  fits <- attr(scr, "fits")
+  attr(scr, "fits") <- fits[rev(seq_len(nrow(fits))), , drop = FALSE]
+  rep <- report_screening(scr)
+  expect_equal(rep$counts, expected_counts())
+})
+
+test_that("a cell the fits do not have is not accepted as an extra row", {
+  scr <- rt_screen(rt, rule, .by = by)
+  keys <- attr(scr, "group_keys")
+  ids <- attr(scr, "group_id")
+  # trial 4 has no response time; move it into a cell of its own
+  attr(scr, "group_keys") <- rbind(
+    keys, data.frame(id = 3, cond = "z")
+  )
+  ids[4] <- 5L
+  attr(scr, "group_id") <- ids
+  rep <- report_screening(scr)
+  expect_null(rep$counts)
+  expect_match(paste(rep$notes, collapse = " "), "does not agree")
+})
