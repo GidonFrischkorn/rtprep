@@ -234,8 +234,6 @@ rule_residual <- function(x, n_sd = 2.5, keep = NULL,
   )
 
   is_model <- !is.numeric(x)
-  fam <- NULL
-  model_formula <- NULL
   if (is_model) {
     .stopif(
       !is.null(source) || standardised,
@@ -245,64 +243,7 @@ rule_residual <- function(x, n_sd = 2.5, keep = NULL,
         "by rule_residual()."
       )
     )
-    cls <- class(x)[1L]
-    as_vector <- " as a vector, with 'source'."
-    fam <- tryCatch(stats::family(x)$family, error = function(e) NULL)
-    .stopif(
-      !is.character(fam) || length(fam) != 1L || is.na(fam),
-      paste0(
-        "rule_residual() cannot tell the family of a model of class ", cls,
-        ". Pass residuals(x)", as_vector
-      )
-    )
-    # the response residual is the default, and the same as the deviance
-    # residual, for a Gaussian family only
-    .stopif(
-      fam != "gaussian",
-      paste0(
-        "rule_residual() standardises the residuals of Gaussian models only, ",
-        "and this model's family is ", fam,
-        ". Pass the values you want screened", as_vector
-      )
-    )
-    values <- tryCatch(stats::residuals(x), error = function(e) NULL)
-    .stopif(
-      !is.numeric(values),
-      paste0(
-        "residuals() gave no numeric residuals for a model of class ", cls,
-        ". Pass the values you want screened", as_vector
-      )
-    )
-    if (length(dim(values)) > 1L) {
-      # posterior summaries per trial, as brms returns them; any other shape
-      # would have to be guessed at
-      .stopif(
-        length(dim(values)) > 2L,
-        paste0(
-          "residuals() of a model of class ", cls, " returned an array of ",
-          length(dim(values)), " dimensions. Pass the values you want ",
-          "screened", as_vector
-        )
-      )
-      .stopif(
-        !"Estimate" %in% colnames(values),
-        paste0(
-          "residuals() of a model of class ", cls, " returned a matrix ",
-          "without an 'Estimate' column. Pass the values you want screened",
-          as_vector
-        )
-      )
-      values <- values[, "Estimate"]
-    }
-    model_formula <- tryCatch(
-      {
-        form <- stats::formula(x)
-        if (inherits(form, "formula")) {
-          paste(trimws(deparse(form, width.cutoff = 500L)), collapse = " ")
-        }
-      },
-      error = function(e) NULL
-    )
+    from <- .model_residuals(x)
   } else {
     .stopif(
       !is.character(source) || length(source) != 1L || is.na(source) ||
@@ -313,11 +254,103 @@ rule_residual <- function(x, n_sd = 2.5, keep = NULL,
         "standardised residuals\"."
       )
     )
-    values <- x
+    from <- list(values = x, class = "numeric")
   }
-  values <- as.numeric(values)
   noun <- if (is_model) "residuals" else "values"
+  z <- .standardise_residuals(as.numeric(from$values), standardised, noun)
+  placed <- .place_residuals(z, keep, is_model, noun)
+  n_model <- sum(!is.na(placed$z))
+  words <- .residual_wording(
+    n_sd, n_model, unfitted, standardised, source,
+    model = if (is_model) from
+  )
 
+  out <- new_rule(
+    "residual",
+    label = paste0(
+      "residual(", .fmt(n_sd), if (standardised) ", as given", ")"
+    ),
+    z = placed$z, in_keep = placed$in_keep, n_sd = n_sd, unfitted = unfitted,
+    standardised = standardised, source = source,
+    model_class = from$class, model_family = from$family,
+    model_formula = from$formula, n_model = n_model,
+    per_trial = c("z", "in_keep"),
+    description = words$description, phrase = words$phrase,
+    estimates = FALSE
+  )
+  # read by the wording of a staged screen, which must not say that a stage
+  # holding this rule was estimated on what the earlier stages left
+  attr(out, "fitted_outside") <- TRUE
+  out
+}
+
+# The residuals of a fitted model and what the wording says of the model. A
+# model is read through family(), residuals() and formula() only.
+.model_residuals <- function(x) {
+  cls <- class(x)[1L]
+  as_vector <- " as a vector, with 'source'."
+  fam <- tryCatch(stats::family(x)$family, error = function(e) NULL)
+  .stopif(
+    !is.character(fam) || length(fam) != 1L || is.na(fam),
+    paste0(
+      "rule_residual() cannot tell the family of a model of class ", cls,
+      ". Pass residuals(x)", as_vector
+    )
+  )
+  # the response residual is the default, and the same as the deviance
+  # residual, for a Gaussian family only
+  .stopif(
+    fam != "gaussian",
+    paste0(
+      "rule_residual() standardises the residuals of Gaussian models only, ",
+      "and this model's family is ", fam,
+      ". Pass the values you want screened", as_vector
+    )
+  )
+  values <- tryCatch(stats::residuals(x), error = function(e) NULL)
+  .stopif(
+    !is.numeric(values),
+    paste0(
+      "residuals() gave no numeric residuals for a model of class ", cls,
+      ". Pass the values you want screened", as_vector
+    )
+  )
+  if (length(dim(values)) > 1L) {
+    # posterior summaries per trial, as brms returns them; any other shape
+    # would have to be guessed at
+    .stopif(
+      length(dim(values)) > 2L,
+      paste0(
+        "residuals() of a model of class ", cls, " returned an array of ",
+        length(dim(values)), " dimensions. Pass the values you want ",
+        "screened", as_vector
+      )
+    )
+    .stopif(
+      !"Estimate" %in% colnames(values),
+      paste0(
+        "residuals() of a model of class ", cls, " returned a matrix ",
+        "without an 'Estimate' column. Pass the values you want screened",
+        as_vector
+      )
+    )
+    values <- values[, "Estimate"]
+  }
+  model_formula <- tryCatch(
+    {
+      form <- stats::formula(x)
+      if (inherits(form, "formula")) {
+        paste(trimws(deparse(form, width.cutoff = 500L)), collapse = " ")
+      }
+    },
+    error = function(e) NULL
+  )
+  list(values = values, class = cls, family = fam, formula = model_formula)
+}
+
+# One mean and one standard deviation over all the values; or the values as
+# they are, when they were declared standardised and their spread agrees.
+.standardise_residuals <- function(values, standardised, noun) {
   have <- !is.na(values)
   n_infinite <- sum(is.infinite(values))
   .stopif(
@@ -365,52 +398,60 @@ rule_residual <- function(x, n_sd = 2.5, keep = NULL,
     )
     z <- (values - mean(values[have])) / spread
   }
+  z
+}
 
+# The values at the positions of the trials they belong to, NA elsewhere
+.place_residuals <- function(z, keep, is_model, noun) {
   if (is.null(keep)) {
-    in_keep <- rep(TRUE, length(z))
-  } else {
-    .stopif(
-      !is.logical(keep) || anyNA(keep),
-      paste0(
-        "'keep' must be a logical vector without NA, one value per trial of ",
-        "the data passed to rt_screen(): TRUE for the trials the ", noun,
-        " belong to."
-      )
-    )
-    .stopif(
-      sum(keep) != length(z),
-      paste0(
-        if (is_model) "The model has " else "'x' has ", length(z), " ", noun,
-        " but 'keep' marks ", sum(keep), " of ", length(keep),
-        " trials. They must be the same number."
-      )
-    )
-    in_keep <- as.logical(keep)
-    placed <- rep(NA_real_, length(in_keep))
-    placed[in_keep] <- z
-    z <- placed
+    return(list(z = z, in_keep = rep(TRUE, length(z))))
   }
-  n_model <- sum(!is.na(z))
+  .stopif(
+    !is.logical(keep) || anyNA(keep),
+    paste0(
+      "'keep' must be a logical vector without NA, one value per trial of ",
+      "the data passed to rt_screen(): TRUE for the trials the ", noun,
+      " belong to."
+    )
+  )
+  .stopif(
+    sum(keep) != length(z),
+    paste0(
+      if (is_model) "The model has " else "'x' has ", length(z), " ", noun,
+      " but 'keep' marks ", sum(keep), " of ", length(keep),
+      " trials. They must be the same number."
+    )
+  )
+  in_keep <- as.logical(keep)
+  placed <- rep(NA_real_, length(in_keep))
+  placed[in_keep] <- z
+  list(z = placed, in_keep = in_keep)
+}
 
+# What print() and report_screening() say of the rule: of a model ('model'
+# holds its class and formula), of values used as given, or of values the
+# rule standardised.
+.residual_wording <- function(n_sd, n_model, unfitted, standardised, source,
+                              model = NULL) {
   ending <- if (unfitted == "drop") {
     "are excluded."
   } else {
     "are kept and not screened."
   }
-  if (is_model) {
-    model <- paste0("a Gaussian model of class ", cls)
+  n_trials <- format(n_model, big.mark = ",")
+  if (!is.null(model)) {
+    named <- paste0("a Gaussian model of class ", model$class)
     description <- paste0(
-      "Exclude trials whose residual from ", model, " is more than ",
+      "Exclude trials whose residual from ", named, " is more than ",
       .fmt(n_sd), " standard deviations from the mean residual of the ",
       n_model, " trials it was fitted to. Trials without a residual ", ending
     )
     phrase <- paste0(
       "a criterion of ", .fmt(n_sd), " standard deviations on the residuals ",
-      "of ", model,
-      if (!is.null(model_formula)) paste0(" (", model_formula, ")"),
-      " fitted to ", format(n_model, big.mark = ","), " trials, standardised ",
-      "with one mean and one standard deviation over all its residuals, not ",
-      "within groups"
+      "of ", named,
+      if (!is.null(model$formula)) paste0(" (", model$formula, ")"),
+      " fitted to ", n_trials, " trials, standardised with one mean and one ",
+      "standard deviation over all its residuals, not within groups"
     )
   } else if (standardised) {
     description <- paste0(
@@ -420,7 +461,7 @@ rule_residual <- function(x, n_sd = 2.5, keep = NULL,
     )
     phrase <- paste0(
       "a criterion of ", .fmt(n_sd), " on ", source, ", supplied for ",
-      format(n_model, big.mark = ","), " trials and used as given"
+      n_trials, " trials and used as given"
     )
   } else {
     description <- paste0(
@@ -430,29 +471,11 @@ rule_residual <- function(x, n_sd = 2.5, keep = NULL,
     )
     phrase <- paste0(
       "a criterion of ", .fmt(n_sd), " standard deviations on ", source,
-      ", supplied for ", format(n_model, big.mark = ","), " trials and ",
-      "standardised with one mean and one standard deviation over all of ",
-      "them, not within groups"
+      ", supplied for ", n_trials, " trials and standardised with one mean ",
+      "and one standard deviation over all of them, not within groups"
     )
   }
-
-  out <- new_rule(
-    "residual",
-    label = paste0(
-      "residual(", .fmt(n_sd), if (standardised) ", as given", ")"
-    ),
-    z = z, in_keep = in_keep, n_sd = n_sd, unfitted = unfitted,
-    standardised = standardised, source = source,
-    model_class = if (is_model) cls else "numeric",
-    model_family = fam, model_formula = model_formula, n_model = n_model,
-    per_trial = c("z", "in_keep"),
-    description = description, phrase = phrase,
-    estimates = FALSE
-  )
-  # read by the wording of a staged screen, which must not say that a stage
-  # holding this rule was estimated on what the earlier stages left
-  attr(out, "fitted_outside") <- TRUE
-  out
+  list(description = description, phrase = phrase)
 }
 
 # rule$z has already been cut to the trials of this group, and of this stage
