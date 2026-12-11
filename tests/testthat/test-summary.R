@@ -816,7 +816,10 @@ test_that("a cell whose weights are all zero gives NA moments, not an error", {
 
   msg <- "'weights' must include at least one positive value."
   expect_error(
-    rt_summary(by_rt[7:9], by_correct[7:9], weights = c(0, 0, 0), min_trials = 2),
+    rt_summary(
+      by_rt[7:9], by_correct[7:9],
+      weights = c(0, 0, 0), min_trials = 2
+    ),
     msg,
     fixed = TRUE
   )
@@ -1016,9 +1019,9 @@ test_that("without .by the fallback warns as before, once per boundary", {
     )
   )
   expect_length(res$warnings, 2L)
-  expect_true(all(
-    res$warnings == "The mixture fit did not converge; using robust moments instead."
-  ))
+  expect_true(all(res$warnings == paste(
+    "The mixture fit did not converge;", "using robust moments instead."
+  )))
 })
 
 test_that("the units warning is given once per call with .by", {
