@@ -712,3 +712,401 @@ test_that("4par trims within each response boundary", {
   expect_equal(out$mean_rt_upper, mean(x[resp == 1], trim = 0.1))
   expect_equal(out$mean_rt_lower, mean(x[resp == 0], trim = 0.1))
 })
+
+# --- .by --------------------------------------------------------------------
+# One row per cell of `.by`, each the call on that cell's trials. Expected
+# values are arithmetic on the literals below, not rt_summary() of the same
+# trials.
+
+by_cell <- c("A", "A", "A", "A", "A", "A", "B", "B", "B")
+by_half <- c(1, 1, 2, 2, 1, 2, 1, 2, 2)
+by_rt <- c(0.40, 0.50, 0.60, 1.30, 0.30, 0.50, 0.45, 0.55, 0.80)
+by_correct <- c(1, 1, 1, 1, 0, 0, 1, 1, 1)
+
+test_that("rt_summary(.by = ) returns keys and the documented 3par columns", {
+  out <- rt_summary(by_rt, by_correct, .by = by_cell, min_trials = 2)
+
+  expect_identical(class(out), "data.frame")
+  expect_equal(nrow(out), 2L)
+  expect_equal(
+    names(out),
+    c(".group", "mean_rt", "var_rt", "n_upper", "n_trials", "contaminant_prop")
+  )
+  expect_type(out$mean_rt, "double")
+  expect_type(out$var_rt, "double")
+  expect_type(out$contaminant_prop, "double")
+  expect_type(out$n_upper, "integer")
+  expect_type(out$n_trials, "integer")
+  expect_equal(out$.group, c("A", "B"))
+  expect_equal(out$mean_rt, c(3.6 / 6, 1.8 / 3))
+  expect_equal(out$var_rt, c(0.64 / 5, 0.065 / 2))
+  expect_equal(out$n_upper, c(4L, 3L))
+  expect_equal(out$n_trials, c(6L, 3L))
+  expect_equal(out$contaminant_prop, c(NA_real_, NA_real_))
+})
+
+test_that("rt_summary(.by = ) returns the documented 4par columns", {
+  out <- rt_summary(by_rt, by_correct,
+    version = "4par", .by = by_cell, min_trials = 2
+  )
+
+  expect_equal(
+    names(out),
+    c(
+      ".group", "mean_rt_upper", "mean_rt_lower", "var_rt_upper",
+      "var_rt_lower", "n_upper", "n_trials", "contaminant_prop_upper",
+      "contaminant_prop_lower"
+    )
+  )
+  expect_equal(out$mean_rt_upper, c(0.7, 0.6))
+  expect_equal(out$mean_rt_lower, c(0.4, NA_real_))
+  expect_equal(out$var_rt_upper, c(0.5 / 3, 0.065 / 2))
+  expect_equal(out$var_rt_lower, c(0.02, NA_real_))
+  expect_equal(out$n_upper, c(4L, 3L))
+  expect_equal(out$n_trials, c(6L, 3L))
+  expect_type(out$n_upper, "integer")
+})
+
+test_that("rt_summary(.by = ) computes a non-default method per cell", {
+  out <- rt_summary(by_rt, by_correct,
+    method = "robust", .by = by_cell, min_trials = 2
+  )
+  expect_equal(out$mean_rt, c(0.5, 0.55))
+  expect_equal(out$var_rt, c((0.15 / 1.349)^2, (0.175 / 1.349)^2))
+
+  mad_out <- rt_summary(by_rt, by_correct,
+    method = "robust", robust_scale = "mad", .by = by_cell, min_trials = 2
+  )
+  expect_equal(mad_out$var_rt[1], (1.4826 * 0.1)^2)
+})
+
+test_that("rt_summary(.by = ) without response leaves n_upper NA", {
+  out <- rt_summary(by_rt, .by = by_cell, min_trials = 2)
+  expect_identical(out$n_upper, c(NA_integer_, NA_integer_))
+  expect_equal(out$mean_rt, c(3.6 / 6, 1.8 / 3))
+  expect_equal(out$n_trials, c(6L, 3L))
+})
+
+test_that("rt_summary(.by = ) applies min_trials within each cell", {
+  out <- rt_summary(by_rt, by_correct, .by = by_cell, min_trials = 4)
+  expect_equal(out$mean_rt, c(3.6 / 6, NA_real_))
+  expect_equal(out$var_rt, c(0.64 / 5, NA_real_))
+  expect_equal(out$n_trials, c(6L, 3L))
+  expect_equal(out$n_upper, c(4L, 3L))
+})
+
+test_that("rt_summary(.by = ) takes weights per cell and counts every trial", {
+  out <- rt_summary(by_rt, by_correct,
+    weights = c(1, 1, 1, 0, 0, 1, 1, 1, 1), .by = by_cell, min_trials = 2
+  )
+  expect_equal(out$mean_rt, c(0.5, 1.8 / 3))
+  expect_equal(out$var_rt, c(0.02 / 3, 0.065 / 2))
+  expect_equal(out$n_upper, c(4L, 3L))
+  expect_equal(out$n_trials, c(6L, 3L))
+})
+
+test_that("a cell whose weights are all zero gives NA moments, not an error", {
+  out <- rt_summary(by_rt, by_correct,
+    weights = c(1, 1, 1, 1, 1, 1, 0, 0, 0), .by = by_cell, min_trials = 2
+  )
+  expect_equal(out$mean_rt, c(3.6 / 6, NA_real_))
+  expect_equal(out$var_rt, c(0.64 / 5, NA_real_))
+  expect_equal(out$n_upper, c(4L, 3L))
+  expect_equal(out$n_trials, c(6L, 3L))
+
+  msg <- "'weights' must include at least one positive value."
+  expect_error(
+    rt_summary(
+      by_rt[7:9], by_correct[7:9],
+      weights = c(0, 0, 0), min_trials = 2
+    ),
+    msg,
+    fixed = TRUE
+  )
+  expect_error(
+    rt_summary(by_rt, by_correct, weights = rep(0, 9), .by = by_cell),
+    msg,
+    fixed = TRUE
+  )
+})
+
+test_that("trials with a missing key form one last row, without a warning", {
+  key <- by_cell
+  key[c(1, 7)] <- NA
+  expect_no_warning(
+    out <- rt_summary(by_rt, by_correct, .by = key, min_trials = 2)
+  )
+  expect_equal(nrow(out), 3L)
+  expect_equal(out$.group, c("A", "B", NA))
+  expect_equal(out$mean_rt, c(0.64, 0.675, 0.425))
+  expect_equal(out$var_rt, c(0.148, 0.03125, 0.00125))
+  expect_equal(out$n_upper, c(3L, 2L, 2L))
+  expect_equal(out$n_trials, c(5L, 2L, 2L))
+  expect_equal(sum(out$n_trials), 9L)
+})
+
+test_that("rt_summary(.by = ) takes a list and a data frame of keys", {
+  as_list <- rt_summary(by_rt, by_correct,
+    .by = list(by_cell, by_half), min_trials = 1
+  )
+  expect_equal(names(as_list)[1:2], c(".group1", ".group2"))
+  expect_equal(nrow(as_list), 4L)
+  expect_equal(as_list$.group1, c("A", "A", "B", "B"))
+  expect_equal(as_list$.group2, c(1, 2, 1, 2))
+  expect_equal(as_list$mean_rt, c(0.4, 0.8, 0.45, 0.675))
+  expect_equal(as_list$var_rt, c(0.01, 0.19, NA, 0.03125))
+  expect_equal(as_list$n_trials, c(3L, 3L, 1L, 2L))
+  expect_equal(as_list$n_upper, c(2L, 2L, 1L, 2L))
+
+  cell <- by_cell
+  half <- by_half
+  as_frame <- rt_summary(by_rt, by_correct,
+    .by = data.frame(cell, half), min_trials = 1
+  )
+  expect_equal(names(as_frame)[1:2], c("cell", "half"))
+  expect_equal(as_frame$mean_rt, as_list$mean_rt)
+})
+
+test_that("rt_summary(.by = ) names unnamed keys .group and .group1", {
+  expect_equal(
+    names(rt_summary(by_rt, .by = by_cell, min_trials = 2))[1],
+    ".group"
+  )
+  expect_equal(
+    names(rt_summary(by_rt, .by = list(by_cell), min_trials = 2))[1],
+    ".group1"
+  )
+})
+
+test_that("rows follow factor levels, and a level without trials has no row", {
+  key <- factor(by_cell, levels = c("B", "A", "C"))
+  out <- rt_summary(by_rt, by_correct, .by = key, min_trials = 2)
+  expect_equal(nrow(out), 2L)
+  expect_equal(as.character(out$.group), c("B", "A"))
+  expect_equal(levels(out$.group), c("B", "A", "C"))
+  expect_equal(out$n_trials, c(3L, 6L))
+})
+
+test_that("a numeric key keeps its type and sorts numerically", {
+  key <- c(10, 10, 10, 10, 10, 10, 2, 2, 2)
+  out <- rt_summary(by_rt, by_correct, .by = key, min_trials = 2)
+  expect_type(out$.group, "double")
+  expect_equal(out$.group, c(2, 10))
+  expect_equal(out$n_trials, c(3L, 6L))
+})
+
+test_that("a cell without a response time has a row with NA moments", {
+  rt <- by_rt
+  rt[7:9] <- NA
+  out <- rt_summary(rt, by_correct, .by = by_cell, min_trials = 2)
+  expect_equal(nrow(out), 2L)
+  expect_identical(out$n_trials, c(6L, 0L))
+  expect_identical(out$n_upper, c(4L, 0L))
+  expect_identical(out$mean_rt[2], NA_real_)
+  expect_identical(out$var_rt[2], NA_real_)
+  expect_equal(out$mean_rt[1], 3.6 / 6)
+})
+
+test_that("rt_summary(.by = ) refuses key names that clash", {
+  cell <- by_cell
+  expect_error(
+    rt_summary(by_rt, by_correct, .by = data.frame(n_trials = cell)),
+    "n_trials"
+  )
+  expect_error(
+    rt_summary(by_rt, by_correct, .by = list(a = cell, a = cell)),
+    "'a'"
+  )
+  expect_error(
+    rt_summary(by_rt, by_correct,
+      version = "4par", .by = data.frame(mean_rt_upper = cell)
+    ),
+    "mean_rt_upper"
+  )
+  expect_no_error(
+    rt_summary(by_rt, by_correct,
+      version = "4par", .by = data.frame(mean_rt = cell), min_trials = 2
+    )
+  )
+})
+
+test_that("rt_summary(.by = ) errors on a .by of the wrong shape", {
+  expect_error(rt_summary(by_rt, by_correct, .by = list()))
+  expect_error(rt_summary(by_rt, by_correct, .by = by_cell[1:8]))
+})
+
+test_that("without .by the call and its signature are as before", {
+  expect_identical(
+    rt_summary(by_rt, by_correct, min_trials = 2),
+    rt_summary(by_rt, by_correct, .by = NULL, min_trials = 2)
+  )
+  expect_equal(
+    utils::tail(names(formals(rt_summary)), 4),
+    c("weights", "min_trials", ".by", "...")
+  )
+  expect_false(".group" %in% names(rt_summary(by_rt, min_trials = 2)))
+})
+
+by_mix <- list(
+  a = c(
+    0.21, 0.301, 0.342, 0.367, 0.319, 0.321, 0.49, 0.395, 0.422, 0.703,
+    0.445, 0.802, 0.719, 0.441, 0.653, 0.457, 0.325, 0.377, 0.406, 0.521,
+    0.502, 0.485, 0.564, 0.287, 0.559, 0.426, 0.491, 0.471, 0.318, 0.379
+  ),
+  b = c(
+    0.546, 0.953, 0.77, 0.721, 0.639, 0.609, 1.05, 0.503, 0.705, 0.827,
+    1.135, 0.58, 0.67, 0.468, 0.646, 0.644, 1.188, 0.911, 0.767, 1.026,
+    0.676, 0.739, 0.842, 1.346, 0.954, 0.877, 0.428, 0.828, 0.785, 3.9
+  ),
+  c = c(
+    0.562, 0.576, 0.646, 0.678, 0.604, 0.766, 0.691, 0.776, 0.801, 0.677,
+    0.625, 0.416, 0.456, 0.423, 0.336, 0.369, 0.42, 0.464, 0.539, 1.135,
+    0.608, 0.55, 0.554, 0.488, 0.433, 0.5, 0.495, 0.501, 0.321, 0.655
+  )
+)
+
+test_that("the mixture's contaminant bounds are resolved per cell", {
+  skip_on_cran()
+  rt <- unlist(by_mix, use.names = FALSE)
+  g <- rep(c("a", "b", "c"), each = 30)
+  out <- rt_summary(rt, method = "mixture", .by = g, min_trials = 10)
+
+  for (k in seq_along(by_mix)) {
+    alone <- rt_summary(by_mix[[k]], method = "mixture", min_trials = 10)
+    expect_equal(out$mean_rt[k], alone$mean_rt)
+    expect_equal(out$var_rt[k], alone$var_rt)
+    expect_equal(out$contaminant_prop[k], alone$contaminant_prop)
+  }
+
+  pooled <- rt_summary(by_mix$b,
+    method = "mixture", bound = c(min(rt), max(rt)), min_trials = 10
+  )
+  expect_gt(abs(out$contaminant_prop[2] - pooled$contaminant_prop), 1e-3)
+})
+
+count_warnings <- function(expr) {
+  seen <- character()
+  value <- withCallingHandlers(expr, warning = function(w) {
+    seen <<- c(seen, conditionMessage(w))
+    invokeRestart("muffleWarning")
+  })
+  list(value = value, warnings = seen)
+}
+
+test_that("the mixture's fallback is one warning per call with .by", {
+  skip_on_cran()
+  rt <- c(by_mix$a, by_mix$b, by_mix$c[1:5])
+  g <- rep(c("a", "b", "c"), c(30, 30, 5))
+  res <- count_warnings(
+    rt_summary(rt, method = "mixture", maxit = 1, .by = g, min_trials = 10)
+  )
+  expect_length(res$warnings, 1L)
+  expect_match(res$warnings, "in 2 of 3 cells", fixed = TRUE)
+
+  alone <- rt_summary(by_mix$a, method = "robust", min_trials = 10)
+  expect_equal(res$value$mean_rt[1], alone$mean_rt)
+  expect_equal(res$value$var_rt[1], alone$var_rt)
+  expect_identical(res$value$mean_rt[3], NA_real_)
+})
+
+test_that("without .by the fallback warns as before, once per boundary", {
+  skip_on_cran()
+  rt <- c(by_mix$a, by_mix$b)
+  response <- rep(c(1, 0), 30)
+  res <- count_warnings(
+    rt_summary(rt, response,
+      method = "mixture", version = "4par", maxit = 1, min_trials = 10
+    )
+  )
+  expect_length(res$warnings, 2L)
+  expect_true(all(res$warnings == paste(
+    "The mixture fit did not converge;", "using robust moments instead."
+  )))
+})
+
+test_that("the units warning is given once per call with .by", {
+  withr::local_options(rtprep.unit_warning_interval = 0)
+  rt <- by_rt * 1000
+  res <- count_warnings(
+    rt_summary(rt, by_correct, .by = by_cell, min_trials = 2)
+  )
+  expect_length(res$warnings, 1L)
+})
+
+test_that("rt_summary(.by = ) agrees with reframe() over the same cells", {
+  skip_if_not_installed("dplyr")
+  skip_on_cran()
+  keys <- rt_example[c("id", "condition")]
+  methods <- c("simple", "robust", "trimmed", "winsorized", "mixture")
+  for (m in methods) {
+    for (v in c("3par", "4par")) {
+      via_by <- rt_summary(rt_example$rt, rt_example$response,
+        method = m, version = v, min_trials = 5, .by = keys
+      )
+      via_reframe <- dplyr::reframe(
+        rt_example,
+        rt_summary(rt, response, method = m, version = v, min_trials = 5),
+        .by = c(id, condition)
+      )
+      via_reframe <- dplyr::arrange(via_reframe, id, condition)
+      expect_equal(
+        as.data.frame(via_by), as.data.frame(via_reframe),
+        ignore_attr = TRUE, info = paste(m, v)
+      )
+    }
+  }
+})
+
+test_that("a dplyr::pick() of the keys works inside reframe()", {
+  skip_if_not_installed("dplyr")
+  out <- dplyr::reframe(
+    rt_example,
+    rt_summary(rt, response, .by = dplyr::pick(id, condition), min_trials = 5)
+  )
+  expect_equal(names(out)[1:2], c("id", "condition"))
+})
+
+test_that("a 4par .by call warns once, counting cells", {
+  skip_on_cran()
+  rt <- c(by_mix$a, by_mix$b)
+  response <- rep(c(1, 0), 30)
+  g <- rep(c("a", "b"), each = 30)
+  res <- count_warnings(
+    rt_summary(rt, response,
+      method = "mixture", version = "4par", maxit = 1, .by = g,
+      min_trials = 10
+    )
+  )
+  expect_length(res$warnings, 1L)
+  expect_match(res$warnings, "in 2 of 2 cells", fixed = TRUE)
+  expect_type(res$value$n_trials, "integer")
+  expect_type(res$value$n_upper, "integer")
+})
+
+test_that("weights positive only on trials without a time still error", {
+  msg <- "'weights' must include at least one positive value."
+  expect_error(
+    rt_summary(c(NA, 0.5, 0.6), weights = c(1, 0, 0), min_trials = 1),
+    msg,
+    fixed = TRUE
+  )
+  expect_error(
+    rt_summary(c(NA, 0.5, 0.6),
+      weights = c(1, 0, 0), .by = c("a", "a", "b"), min_trials = 1
+    ),
+    msg,
+    fixed = TRUE
+  )
+})
+
+test_that("trim is applied within each cell with .by", {
+  rt <- c(0.1, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 2.0, 0.5, 0.6, 0.7, 0.8)
+  g <- rep(c("a", "b"), c(10, 4))
+  out <- rt_summary(rt,
+    method = "trimmed", trim = 0.1, .by = g, min_trials = 4
+  )
+  # cell a drops one trial from each end (0.1 and 2.0); cell b, with four
+  # trials, drops none
+  expect_equal(out$mean_rt, c(5.2 / 8, 0.65))
+  expect_gt(abs(out$mean_rt[1] - 7.3 / 10), 0.05)
+})

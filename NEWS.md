@@ -1,5 +1,10 @@
 # rtprep (development version)
 
+* `rt_summary()` gains `.by`, which returns the EZ-diffusion inputs per cell,
+  one row for each combination of grouping values, with the grouping columns
+  first. A cell whose weights are all zero gives `NA` moments instead of
+  stopping the call, and the mixture's fallback warning is given once for all
+  cells. Calls without `.by` return what they returned before.
 * `rule_sd()`, `rule_mad()`, `rule_iqr()` and `rule_hierarchical()` gain
   `transform = c("none", "log", "inverse")`, which places the criterion on log
   response times or on 1/RT instead of on seconds. Response times are still
