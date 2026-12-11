@@ -78,9 +78,9 @@ list of vectors or a data frame, each as long as \code{rt}. The result then has
 one row per cell, with the grouping columns first, and each row is the call
 on that cell's trials: \code{min_trials}, \code{trim}, the split of
 \code{version = "4par"} and the mixture's contaminant bounds are all per cell.
-See \code{\link[=rt_describe]{rt_describe()}} for how the key columns are named and ordered. A cell whose weights are all
-zero gives \code{NA} moments rather than an error, and the mixture's fallback
-warning is given once for all cells.}
+See \code{\link[=rt_describe]{rt_describe()}} for how the key columns are named and ordered. A cell
+whose weights are all zero gives \code{NA} moments rather than an error, and the
+mixture's fallback warning is given once for all cells.}
 
 \item{...}{Passed to the mixture fit: \code{bound}, \code{init}, \code{max_prop}, \code{maxit},
 \code{tol}, as documented in \code{\link[=rule_mixture]{rule_mixture()}} and with the same defaults,
