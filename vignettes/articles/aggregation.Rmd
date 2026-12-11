@@ -52,6 +52,11 @@ p3_hard <- rt_example |>
   filter(id == "p3", condition == "hard")
 
 rt_summary(p3_hard$rt, p3_hard$response)
+
+head(rt_summary(
+  rt_example$rt, rt_example$response,
+  .by = rt_example[c("id", "condition")]
+))
 ```
 
 `contaminant_prop` is `NA` for every method but `"mixture"`, which is the
