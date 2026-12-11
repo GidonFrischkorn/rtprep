@@ -1,0 +1,484 @@
+---
+title: "rtprep next to easystats and trimr"
+---
+
+```{r, include = FALSE}
+has <- function(pkg) requireNamespace(pkg, quietly = TRUE)
+can_run <- has("dplyr")
+has_performance <- can_run && has("performance")
+has_datawizard <- can_run && has("datawizard")
+has_trimr <- can_run && has("trimr")
+has_report <- can_run && has("report")
+has_generics <- can_run && has("generics")
+# an inline value that depends on a guarded chunk reads "n/a" without it
+maybe <- function(ok, value) if (ok) value else "n/a"
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = can_run)
+# CI must fail rather than publish a page whose chunks silently did not run;
+# a local build without one of the packages says so on the page instead.
+if (nzchar(Sys.getenv("CI"))) {
+  stopifnot(
+    has_performance, has_datawizard, has_trimr, has_report, has_generics
+  )
+}
+```
+
+```{r missing-notice, eval = !(has_performance && has_datawizard && has_trimr && has_report && has_generics), echo = FALSE, results = "asis"}
+missing_pkgs <- c(
+  "performance", "datawizard", "trimr", "report", "generics"
+)[!c(
+  has_performance, has_datawizard, has_trimr, has_report, has_generics
+)]
+cat(
+  "*This page was built without", paste(missing_pkgs, collapse = ", "),
+  "installed, so the comparisons that need",
+  if (length(missing_pkgs) == 1) "it" else "them",
+  "are not shown.*"
+)
+```
+
+If you already screen response times with `performance::check_outliers()` or
+with `trimr`, part of what `rtprep` does is something you have already done,
+under another name. This page lines the calls up, computes each equivalence on
+one data set so that you can see the same trials flagged, and shows where the
+two disagree. It then lists what `rtprep` adds, and how a screened data set
+moves on into `datawizard`, `report` and `tidy()`.
+
+```{r setup, message = FALSE}
+library(rtprep)
+library(dplyr)
+
+set.seed(2026127)
+study <- r_contaminated_simulation(
+  n_participants = 24, n_trials = 80,
+  conditions = list(easy = list(drift = 0.5), hard = list()),
+  rate = 0.12, process = "mixed"
+)
+cells <- study[c("id", "condition")]
+```
+
+The data are generated, so that every trial carries a label that real data
+cannot: `contaminant` says whether the trial came from the decision process,
+and `process` says which contaminant process produced it. There are
+`r nrow(study)` trials in `r nrow(unique(cells))` cells, a cell being one
+participant in one condition, and `r sum(study$contaminant)` of the trials
+(`r round(100 * mean(study$contaminant), 1)`%) are contaminants.
+
+## Which call equals which rule
+
+| `performance::check_outliers()` | `rtprep` |
+|---|---|
+| `method = "zscore_robust", threshold = 2.5` | `rule_mad(2.5)` |
+| `method = "zscore", threshold = 2.5` | `rule_sd(2.5)` |
+| `method = "iqr", threshold = 1.5` | `rule_iqr(1.5)` |
+
+| `trimr` | `rtprep` |
+|---|---|
+| `absoluteRT(minRT =, maxRT =)` | `rule_cutoff(min, max)` |
+| `sdTrim(minRT =, sd =)` | `rule_then(rule_cutoff(minRT), rule_sd(sd))` |
+| `nonRecursive(minRT =)` | `rule_then(rule_cutoff(minRT), rule_recursive("moving"))` |
+| `modifiedRecursive(minRT =)` | `rule_then(rule_cutoff(minRT), rule_recursive("modified"))` |
+| `hybridRecursive(minRT =)` | no per-trial equivalent; see `?rule_recursive` |
+
+Every comparison below passes the same vector of response times and puts the
+trials the two sides remove side by side in a cross-table. An equivalence
+that holds shows up as zeros off the diagonal.
+
+```{r cross}
+# The two sides are logical vectors, TRUE where a trial is removed.
+cross <- function(rtprep, other, other_name) {
+  table(
+    rtprep = c("kept", "removed")[rtprep + 1],
+    other = c("kept", "removed")[other + 1],
+    dnn = c("rtprep", other_name)
+  )
+}
+dropped <- function(rule, rt = study$rt, by = cells) {
+  !rt_screen(rt, rule, .by = by)$.keep
+}
+```
+
+## `performance::check_outliers()`
+
+`check_outliers()` takes a vector and has no argument for cells. To flag
+within participant and condition, as `rtprep`'s `.by` does, the call goes
+inside a grouped operation. Base R's `ave()` does it without more packages:
+
+```{r performance-cells, eval = has_performance}
+flag_cells <- function(method, threshold) {
+  as.logical(ave(
+    study$rt, study$id, study$condition,
+    FUN = function(rt) {
+      as.logical(performance::check_outliers(
+        rt, method = method, threshold = threshold
+      ))
+    }
+  ))
+}
+
+pairs <- list(
+  list(dropped(rule_mad(2.5)), flag_cells("zscore_robust", 2.5)),
+  list(dropped(rule_sd(2.5)), flag_cells("zscore", 2.5)),
+  list(dropped(rule_iqr(1.5)), flag_cells("iqr", 1.5))
+)
+cross(
+  pairs[[1]][[1]], pairs[[1]][[2]], "check_outliers(zscore_robust, 2.5)"
+)
+cross(pairs[[2]][[1]], pairs[[2]][[2]], "check_outliers(zscore, 2.5)")
+cross(pairs[[3]][[1]], pairs[[3]][[2]], "check_outliers(iqr, 1.5)")
+```
+
+The three pairs disagree on `r maybe(has_performance, sum(sapply(pairs, function(p) sum(p[[1]] != p[[2]]))))`
+of `r as.integer(3 * nrow(study))` decisions. `method = "zscore_robust"` is the median and
+the median absolute deviation, which `rule_mad()` also uses, and the threshold
+is read in the same units.
+
+Where the two sides do part ways, it is not in the criterion but around it:
+
+* **Cells.** An ungrouped `check_outliers(rt)` is one pooled screen. On these
+  data it flags a different set of trials than the per-cell screen:
+
+  ```{r performance-pooled, eval = has_performance}
+  pooled <- as.logical(performance::check_outliers(
+    study$rt, method = "zscore_robust", threshold = 2.5
+  ))
+  cross(dropped(rule_mad(2.5)), pooled, "check_outliers(), pooled")
+  ```
+
+  A slow participant is then judged against everybody's median, and the
+  differences between cells are screened instead of the trials within them.
+* **Which tail.** `check_outliers()` says that a trial is an outlier and not
+  on which side. `rtprep` keeps the reason, so that the removal of slow trials
+  can be told apart from the removal of fast ones:
+
+  ```{r reasons}
+  table(
+    reason = rt_screen(study$rt, rule_mad(2.5), .by = cells)$.reason,
+    useNA = "ifany"
+  )
+  ```
+* **Sample size.** None of the three calls above changes its multiplier with
+  the number of trials in a cell. `rule_recursive()` is the criterion that
+  does, which is why it appears in the `trimr` table below and not in this
+  one.
+
+## The trap: `check_outliers()` on a screen
+
+A screened object is a data frame, and `check_outliers()` has a method for
+data frames. It runs, prints something that reads like an answer, and
+answers a different question: it tests the numeric column `.prob`, which
+holds the screen's decisions as zeros and ones, and not the response times.
+
+```{r screen-mad}
+screen_mad <- rt_screen(study$rt, rule_mad(2.5), .by = cells)
+```
+
+```{r trap-print, eval = has_performance}
+performance::check_outliers(screen_mad)
+```
+
+That screen removed `r sum(!screen_mad$.keep)` of `r nrow(screen_mad)`
+trials (`r round(100 * mean(!screen_mad$.keep), 1)`%), and `check_outliers()`
+reported no outliers. Whether it does depends on how much the screen removed,
+not on whether the removal was sensible:
+
+```{r trap-table, eval = has_performance}
+trap <- bind_rows(lapply(c(2, 2.5, 3, 4, 5), function(n_mad) {
+  scr <- rt_screen(study$rt, rule_mad(n_mad), .by = cells)
+  flagged <- as.logical(performance::check_outliers(scr))
+  tibble(
+    rule = paste0("rule_mad(", n_mad, ")"),
+    removed = sum(!scr$.keep),
+    share_removed = round(mean(!scr$.keep), 3),
+    flagged_by_check_outliers = sum(flagged)
+  )
+}))
+trap
+```
+
+Where the screen removed up to
+`r maybe(has_performance, 100 * max(trap$share_removed[trap$flagged_by_check_outliers > 0]))`% of the trials,
+`check_outliers()` flagged exactly the removed trials, because they are the
+rare value in a column of zeros and ones; from
+`r maybe(has_performance, 100 * min(trap$share_removed[trap$flagged_by_check_outliers == 0]))`% of the trials
+upwards it flagged none. The column cannot tell a sensible removal from a
+careless one, and a screen that removes a tenth of the trials is the case
+where the answer matters. `rtprep` registers no `check_outliers()` method, so
+the call runs `performance`'s data-frame method on whatever it is given. What
+to call instead:
+
+```{r trap-instead}
+summary(screen_mad)
+```
+
+`summary()` of a screen reports the rule, the trials seen, those removed and
+the reasons. To check the response times themselves, call `check_outliers()`
+on the vector, per cell, as above.
+
+## `trimr`
+
+`trimr`'s functions return per-cell means or the trimmed data, not a decision
+per trial. With `returnType = "raw"` and `omitErrors = FALSE` they return the
+rows they keep, and a row number added to the data identifies which trials
+those are.
+
+```{r trimr-setup, eval = has_trimr}
+trimr_data <- transform(
+  study[c("id", "condition", "rt", "response")],
+  row = seq_len(nrow(study))
+)
+
+# TRUE where trimr removed the trial
+trimr_removed <- function(fun, ...) {
+  kept <- fun(
+    trimr_data,
+    pptVar = "id", condVar = "condition", rtVar = "rt", accVar = "response",
+    omitErrors = FALSE, returnType = "raw", ...
+  )
+  !(trimr_data$row %in% kept$row)
+}
+
+floor_rt <- 0.25
+```
+
+```{r trimr-cross, eval = has_trimr}
+cross(
+  dropped(rule_cutoff(floor_rt, 1.5)),
+  trimr_removed(trimr::absoluteRT, minRT = floor_rt, maxRT = 1.5),
+  "absoluteRT"
+)
+cross(
+  dropped(rule_then(rule_cutoff(floor_rt), rule_sd(2.5))),
+  trimr_removed(trimr::sdTrim, minRT = floor_rt, sd = 2.5),
+  "sdTrim"
+)
+cross(
+  dropped(rule_then(rule_cutoff(floor_rt), rule_recursive("moving"))),
+  trimr_removed(trimr::nonRecursive, minRT = floor_rt),
+  "nonRecursive"
+)
+cross(
+  dropped(rule_then(rule_cutoff(floor_rt), rule_recursive("modified"))),
+  trimr_removed(trimr::modifiedRecursive, minRT = floor_rt),
+  "modifiedRecursive"
+)
+```
+
+All four agree on every trial. The `rule_then()` in the second to fourth row
+is the point: `trimr` applies `minRT` first and computes the criterion on the
+trials that survive. Writing the two criteria in parallel, with `rule_all()`,
+estimates the criterion with the fast trials still in it. How far the two
+readings part depends on how many trials the floor removes:
+
+```{r then-vs-all}
+then_vs_all <- bind_rows(lapply(c(0.2, 0.3, 0.35), function(floor) {
+  two_stage <- dropped(rule_then(rule_cutoff(floor), rule_sd(2.5)))
+  parallel <- dropped(rule_all(rule_cutoff(floor), rule_sd(2.5)))
+  tibble(
+    floor = floor,
+    removed_two_stage = sum(two_stage),
+    removed_parallel = sum(parallel),
+    trials_that_differ = sum(two_stage != parallel)
+  )
+}))
+then_vs_all
+```
+
+At a floor of `r then_vs_all$floor[1] * 1000` ms the two readings differ on
+`r then_vs_all$trials_that_differ[1]` trials, at
+`r then_vs_all$floor[3] * 1000` ms on `r then_vs_all$trials_that_differ[3]`.
+A published sentence that says "trials faster than 200 ms were removed, then
+trials beyond 2.5 SD" describes the two-stage version.
+
+Three differences remain, all of them in what surrounds the criterion:
+
+```{r trimr-differences, eval = has_trimr}
+# 1. trimr drops error trials unless told not to
+with_errors <- trimr::sdTrim(
+  trimr_data, minRT = floor_rt, sd = 2.5,
+  pptVar = "id", condVar = "condition", rtVar = "rt", accVar = "response",
+  returnType = "raw"
+)
+
+# 2. a trial exactly on a bound
+bound <- min(study$rt)
+kept_by_trimr <- trimr::absoluteRT(
+  trimr_data, minRT = bound, maxRT = 10,
+  pptVar = "id", condVar = "condition", rtVar = "rt", accVar = "response",
+  omitErrors = FALSE, returnType = "raw"
+)
+
+c(
+  trials = nrow(trimr_data),
+  errors = sum(study$response == 0),
+  kept_by_trimr_default = nrow(with_errors),
+  kept_by_trimr_on_the_bound = nrow(kept_by_trimr),
+  kept_by_rtprep_on_the_bound = sum(rt_screen(study$rt, rule_cutoff(bound, 10))$.keep)
+)
+```
+
+* `trimr`'s default `omitErrors = TRUE` removes the `r sum(study$response == 0)`
+  error trials before it trims anything, so that its default call keeps
+  `r maybe(has_trimr, nrow(with_errors))` of `r nrow(study)`. `rtprep` screens on response
+  times and reads accuracy only when you pass `response` to a rule that uses
+  it; filtering errors is a step of its own.
+* `rtprep`'s bounds are inclusive and `trimr`'s are strict, so a trial
+  sitting exactly on `minRT` is kept by one and removed by the other. The
+  fastest trial of these data, `r maybe(has_trimr, format(bound, digits = 4))` s, is the example: `rtprep` keeps it
+  and `trimr` removes it.
+* `trimr` returns the means or the rows, and a mean of the trials it kept is
+  what a reader of its output usually wants. With `rtprep`, the decision per
+  trial comes first and the aggregation is a step of its own (`rt_summary()`,
+  `rt_describe()`), so a different aggregation after the same screen does not
+  need a second run of the screen.
+
+## What `rtprep` adds
+
+**One return shape.** Whichever rule is applied, the result has the same four
+columns, per trial and in the order of the data: `.keep`, `.prob`, `.rule` and
+`.reason`. A recursive criterion, a mixture and an absolute cutoff are
+exchangeable in a pipeline without changing what follows them.
+
+```{r shape}
+head(rt_screen(study$rt, rule_recursive("modified"), .by = cells), 3)
+```
+
+**Ground truth.** The study generator labels the contaminants, so a screen can
+be scored on what it was meant to remove. Without labels the same table is
+impossible, because the contaminants are what you do not know. The share of
+each process a rule removes, the clean trials in the first column:
+
+```{r truth, warning = FALSE}
+rules <- list(
+  mad = rule_mad(2.5),
+  mad_and_floor = rule_all(rule_mad(2.5), rule_cutoff(0.3)),
+  mixture = rule_mixture("lognormal")
+)
+mixture_fits <- screen_fits(study$rt, rules$mixture, .by = cells)
+mixture_prob <- rt_screen(study$rt, rules$mixture, .by = cells)$.prob
+round(sapply(rules, function(rule) {
+  tapply(dropped(rule), study$process, mean)
+}), 3)
+```
+
+The MAD criterion removes slow trials and almost none of the leading-edge
+anticipations: its share for `leading_edge` is
+`r round(mean(dropped(rules$mad)[study$process == "leading_edge"]), 3)`.
+Adding a floor with `rule_all()` reaches
+`r round(mean(dropped(rules$mad_and_floor)[study$process == "leading_edge"]), 3)`
+of them and removes
+`r sum(dropped(rules$mad_and_floor)[!study$contaminant]) - sum(dropped(rules$mad)[!study$contaminant])`
+more clean trials than the MAD criterion alone. The mixture fits one model per
+cell; `r sum(!mixture_fits$converged)` of the `r nrow(mixture_fits)` did not
+converge, and the trials of such a cell are all kept.
+
+**Composition.** `rule_all()`, `rule_any()` and `rule_then()` combine rules into
+a rule. A composite goes wherever a rule goes, in `rt_screen()`,
+`screen_fits()` and `screen_compare()`, and it reports and compares like any
+other. `rule_then()` has no counterpart in a combination of logical vectors,
+because the later stage is estimated on what the earlier stage left, as the
+table above shows.
+
+**Probabilities.** `rule_mixture()` fits a uniform-contaminant mixture per
+cell and returns the probability that each trial came from the decision
+process in `.prob`, where the deterministic rules return zero and one. Of the
+`r nrow(study)` trials, `r sum(mixture_prob > 0.05 & mixture_prob < 0.95)`
+get a probability strictly between 0.05 and 0.95; the rest are decided.
+
+**Comparison.** `screen_compare()` runs several rules on the same trials and
+reports what each removes and how far they agree, so the choice among rules
+is one table:
+
+```{r compare}
+screen_compare(
+  study$rt,
+  list(
+    mad = rule_mad(2.5), sd = rule_sd(2.5), recursive = rule_recursive("modified"),
+    oracle = rule_oracle(study$contaminant)
+  ),
+  .by = cells
+)
+```
+
+`rule_oracle()` is perfect exclusion: it removes the labelled contaminants
+and nothing else, the reference a generated data set allows.
+
+**The report.** `report_screening()` writes the Methods paragraph from the
+screen, so that the rule, the cells and the counts in the text are the ones
+that were used:
+
+```{r report}
+report_screening(screen_mad)
+```
+
+## Handing a screened data set on
+
+`datawizard` verbs work on a screened data frame, because it is one. A
+screen put into the data with `mutate()` carries `.keep` like any other
+column:
+
+```{r screened}
+screened <- study |>
+  mutate(rt_screen(rt, rule_mad(2.5)), .by = c(id, condition))
+```
+
+```{r datawizard, eval = has_datawizard}
+kept <- datawizard::data_filter(screened, .keep)
+c(before = nrow(screened), after = nrow(kept))
+
+datawizard::describe_distribution(kept$rt)
+```
+
+`mutate()` hands back a plain data frame, without the screen's class and the
+per-cell fits that went with it. The methods that need those belong to the
+screen object itself, so keep the call that returned it:
+
+```{r screen-cells}
+screen_cells <- rt_screen(
+  study$rt, rule_mad(2.5), .by = study[c("id", "condition")]
+)
+```
+
+```{r tidy, eval = has_generics}
+head(generics::tidy(screen_cells), 3)
+generics::glance(screen_cells)
+```
+
+`tidy()` gives one row per cell with the counts, the centre, the scale and
+the bounds the rule used there; `glance()` gives the screen in one row. Both
+come from `generics`, so `broom::tidy()` finds them as well.
+
+`report::report()` on the screen returns the same Methods paragraph as
+`report_screening()`:
+
+```{r easystats-report, eval = has_report}
+report::report(screen_cells)
+```
+
+On the data frame that `mutate()` returned, `report()` has no screen to
+describe and falls back to describing the data frame's columns, which is
+true and not what you wanted:
+
+```{r report-frame, eval = has_report}
+head(capture.output(print(report::report(screened))), 1)
+```
+
+For that case `report_screening()` takes the data frame, the rule and the
+names of the cells, which is the price of the data frame having lost them:
+
+```{r report-frame-fix}
+report_screening(
+  screened, rule_mad(2.5), groups = c("id", "condition")
+)
+```
+
+## Versions this page was built against
+
+```{r versions}
+pkg_version <- function(pkg) {
+  if (has(pkg)) as.character(packageVersion(pkg)) else "not installed"
+}
+vapply(
+  c("rtprep", "performance", "datawizard", "trimr", "report", "generics"),
+  pkg_version, character(1)
+)
+```
