@@ -317,9 +317,10 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   same_cells <- function() {
     n_keys <- match("n_trials", names(counts)) - 1L
     if (n_keys == 0L) {
-      return(nrow(counts) == 1L && nrow(fits) == 1L &&
-        isTRUE(counts$n_trials == fits$n_trials) &&
-        isTRUE(counts$n_dropped == fits$n_dropped))
+      one_cell <- nrow(counts) == 1L && nrow(fits) == 1L
+      return(one_cell && isTRUE(
+        counts$n_trials == fits$n_trials && counts$n_dropped == fits$n_dropped
+      ))
     }
     keys <- counts[seq_len(n_keys)]
     unkeyed <- !stats::complete.cases(keys)
