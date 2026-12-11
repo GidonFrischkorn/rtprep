@@ -1065,3 +1065,46 @@ test_that("a dplyr::pick() of the keys works inside reframe()", {
   )
   expect_equal(names(out)[1:2], c("id", "condition"))
 })
+
+test_that("a 4par .by call warns once for the cells whose boundaries fall back", {
+  skip_on_cran()
+  rt <- c(by_mix$a, by_mix$b)
+  response <- rep(c(1, 0), 30)
+  g <- rep(c("a", "b"), each = 30)
+  res <- count_warnings(
+    rt_summary(rt, response,
+      method = "mixture", version = "4par", maxit = 1, .by = g,
+      min_trials = 10
+    )
+  )
+  expect_length(res$warnings, 1L)
+  expect_match(res$warnings, "in 2 of 2 cells", fixed = TRUE)
+  expect_type(res$value$n_trials, "integer")
+  expect_type(res$value$n_upper, "integer")
+})
+
+test_that("weights that are positive only on trials without a time still error", {
+  msg <- "'weights' must include at least one positive value."
+  expect_error(
+    rt_summary(c(NA, 0.5, 0.6), weights = c(1, 0, 0), min_trials = 1),
+    msg,
+    fixed = TRUE
+  )
+  expect_error(
+    rt_summary(c(NA, 0.5, 0.6),
+      weights = c(1, 0, 0), .by = c("a", "a", "b"), min_trials = 1
+    ),
+    msg,
+    fixed = TRUE
+  )
+})
+
+test_that("trim is applied within each cell with .by", {
+  rt <- c(0.1, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 2.0, 0.5, 0.6, 0.7, 0.8)
+  g <- rep(c("a", "b"), c(10, 4))
+  out <- rt_summary(rt, method = "trimmed", trim = 0.1, .by = g, min_trials = 4)
+  # cell a drops one trial from each end (0.1 and 2.0); cell b, with four
+  # trials, drops none
+  expect_equal(out$mean_rt, c(5.2 / 8, 0.65))
+  expect_gt(abs(out$mean_rt[1] - 7.3 / 10), 0.05)
+})

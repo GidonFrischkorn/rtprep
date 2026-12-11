@@ -43,7 +43,9 @@ library(ggplot2)
 The EZ-diffusion equations need three things per cell: the mean response
 time, its variance, and the proportion correct. `rt_summary()` returns the
 first two and the counts behind the third, one row per call, so it fits
-inside `reframe()` the way `rt_screen()` fits inside `mutate()`:
+inside `reframe()` the way `rt_screen()` fits inside `mutate()`. Passing the
+cells as `.by = rt_example[c("id", "condition")]` returns one row per cell, with
+the grouping columns first, in one call:
 
 ```{r summary}
 p3_hard <- rt_example |>

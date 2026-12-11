@@ -52,7 +52,8 @@ reference:
   - title: Aggregation and estimation
     desc: >
       From surviving trials to descriptive statistics per cell, and to
-      EZ-diffusion inputs and parameters.
+      EZ-diffusion inputs and parameters; `rt_summary()` returns the inputs
+      for every cell at once with `.by`.
     contents:
       - rt_describe
       - rt_summary
