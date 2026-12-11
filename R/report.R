@@ -267,34 +267,73 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 
 # The per-cell table of a report. A report must not fail because of it: a key
 # or a reason named like a count column is an error in screen_counts() but was
-# a valid screen before the table existed, so it gives NULL and a note. With
-# the fits of a screen, the table must also agree with them cell by cell; an
-# index that disagrees (rows replaced by a join that kept their number)
-# describes other trials.
+# a valid screen before the table existed, so it gives NULL and a note. Any
+# other error is passed on in the note rather than explained as a name clash.
+# With the fits of a screen, the table must also agree with them cell by cell,
+# matched by key and not by position; an index that disagrees (rows replaced by
+# a join that kept their number) describes other trials.
 .report_counts <- function(keep, reason, by, fits = NULL) {
+  failure <- NULL
   counts <- tryCatch(screen_counts(keep, reason, .by = by),
-    error = function(e) NULL
+    rtprep_name_clash = function(e) {
+      failure <<- paste0(
+        "'counts' is NULL because a grouping column or a reason is named ",
+        "like one of its count columns (n_trials, n_dropped, prop_dropped, ",
+        "n_missing, n_<reason>), or two grouping columns share a name."
+      )
+      NULL
+    },
+    error = function(e) {
+      failure <<- paste0(
+        "'counts' is NULL because screen_counts() failed: ",
+        conditionMessage(e)
+      )
+      NULL
+    }
   )
   if (is.null(counts)) {
+    return(list(counts = NULL, note = failure))
+  }
+  if (!is.null(fits) && !.counts_match_fits(counts, fits)) {
     return(list(counts = NULL, note = paste0(
-      "'counts' is NULL because a grouping column or a reason is named like ",
-      "one of its count columns (n_trials, n_dropped, prop_dropped, ",
-      "n_missing, n_<reason>), or two grouping columns share a name."
+      "The cell index does not agree with the screen's per-cell counts, so ",
+      "the rows were changed after screening and 'counts' is NULL."
     )))
   }
-  if (!is.null(fits)) {
-    cells <- counts[seq_len(min(nrow(counts), nrow(fits))), , drop = FALSE]
-    agrees <- nrow(counts) >= nrow(fits) &&
-      identical(as.integer(cells$n_trials), as.integer(fits$n_trials)) &&
-      identical(as.integer(cells$n_dropped), as.integer(fits$n_dropped))
-    if (!agrees) {
-      return(list(counts = NULL, note = paste0(
-        "The cell index does not agree with the screen's per-cell counts, so ",
-        "the rows were changed after screening and 'counts' is NULL."
-      )))
-    }
-  }
   list(counts = counts, note = NULL)
+}
+
+# The counts and the fits describe the same cells when, taken as a set of
+# (label, trials, drops), they are equal: the order of the two tables does not
+# matter, and a cell on one side only, or a different tally, is a mismatch.
+# The cell of trials with a missing key is the one extra row allowed in the
+# counts, and only while it holds no trial a rule saw. Labels may collide (the
+# fits join key values with "."), so cells are compared as sorted tuples and
+# not looked up by label. Anything unexpected is a mismatch, not an error.
+.counts_match_fits <- function(counts, fits) {
+  tuple <- function(label, n_trials, n_dropped) {
+    sort(paste(label, as.integer(n_trials), as.integer(n_dropped), sep = "\r"))
+  }
+  same_cells <- function() {
+    n_keys <- match("n_trials", names(counts)) - 1L
+    if (n_keys == 0L) {
+      one_cell <- nrow(counts) == 1L && nrow(fits) == 1L
+      return(one_cell && isTRUE(
+        counts$n_trials == fits$n_trials && counts$n_dropped == fits$n_dropped
+      ))
+    }
+    keys <- counts[seq_len(n_keys)]
+    unkeyed <- !stats::complete.cases(keys)
+    nothing_seen <- all(counts$n_trials[unkeyed] == 0L) &&
+      all(counts$n_dropped[unkeyed] == 0L)
+    seen <- counts[!unkeyed, , drop = FALSE]
+    grouping <- .group_key(keys[!unkeyed, , drop = FALSE], nrow(seen))
+    nothing_seen && identical(
+      tuple(grouping$labels[grouping$id], seen$n_trials, seen$n_dropped),
+      tuple(fits$.group, fits$n_trials, fits$n_dropped)
+    )
+  }
+  tryCatch(same_cells(), error = function(e) FALSE)
 }
 
 # nolint end

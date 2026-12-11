@@ -12,6 +12,11 @@
   `report_screening()` names the scale. The default leaves every result
   unchanged.
 
+* `report_screening()` no longer blames a name clash when `$counts` is `NULL`
+  for another reason: the note now gives the error `screen_counts()` raised. A
+  screen whose stored cell index does not match its per-cell counts is now
+  detected whatever order the two are in, and an extra cell no longer passes.
+
 * `plot()` of a comparison now draws with base graphics whether or not ggplot2
   is installed; use `autoplot()` for the ggplot2 version. Before, a user with
   ggplot2 saw a ggplot2 bar chart and one without saw a base one.
