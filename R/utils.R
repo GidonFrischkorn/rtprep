@@ -7,6 +7,15 @@
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
 
+# An error that report_screening() tells apart from other failures of
+# screen_counts().
+.stop_name_clash <- function(msg) {
+  stop(structure(
+    class = c("rtprep_name_clash", "error", "condition"),
+    list(message = msg, call = NULL)
+  ))
+}
+
 .stopif <- function(cond, msg) {
   if (isTRUE(cond)) stop(msg, call. = FALSE)
   invisible(NULL)
@@ -341,13 +350,12 @@
   components <- .by_components(.by)
   key_names <- .key_names(.by, key)
   clash <- c(key_names[duplicated(key_names)], intersect(key_names, reserved))
-  .stopif(
-    length(clash) > 0L,
-    paste0(
+  if (length(clash) > 0L) {
+    .stop_name_clash(paste0(
       "'.by' has a key named '", clash[1L], "', which is repeated or is ",
       "a column of the result. Rename it."
-    )
-  )
+    ))
+  }
 
   cells <- split(seq_len(n), factor(key$id, levels = seq_along(key$labels)))
   first <- vapply(cells, function(i) i[1L], integer(1))
