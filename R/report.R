@@ -314,27 +314,25 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   tuple <- function(label, n_trials, n_dropped) {
     sort(paste(label, as.integer(n_trials), as.integer(n_dropped), sep = "\r"))
   }
-  tryCatch(
-    {
-      n_keys <- match("n_trials", names(counts)) - 1L
-      if (n_keys == 0L) {
-        return(nrow(counts) == 1L && nrow(fits) == 1L &&
-          isTRUE(counts$n_trials == fits$n_trials) &&
-          isTRUE(counts$n_dropped == fits$n_dropped))
-      }
-      keys <- counts[seq_len(n_keys)]
-      unkeyed <- !stats::complete.cases(keys)
-      nothing_seen <- all(counts$n_trials[unkeyed] == 0L) &&
-        all(counts$n_dropped[unkeyed] == 0L)
-      seen <- counts[!unkeyed, , drop = FALSE]
-      grouping <- .group_key(keys[!unkeyed, , drop = FALSE], nrow(seen))
-      nothing_seen && identical(
-        tuple(grouping$labels[grouping$id], seen$n_trials, seen$n_dropped),
-        tuple(fits$.group, fits$n_trials, fits$n_dropped)
-      )
-    },
-    error = function(e) FALSE
-  )
+  same_cells <- function() {
+    n_keys <- match("n_trials", names(counts)) - 1L
+    if (n_keys == 0L) {
+      return(nrow(counts) == 1L && nrow(fits) == 1L &&
+        isTRUE(counts$n_trials == fits$n_trials) &&
+        isTRUE(counts$n_dropped == fits$n_dropped))
+    }
+    keys <- counts[seq_len(n_keys)]
+    unkeyed <- !stats::complete.cases(keys)
+    nothing_seen <- all(counts$n_trials[unkeyed] == 0L) &&
+      all(counts$n_dropped[unkeyed] == 0L)
+    seen <- counts[!unkeyed, , drop = FALSE]
+    grouping <- .group_key(keys[!unkeyed, , drop = FALSE], nrow(seen))
+    nothing_seen && identical(
+      tuple(grouping$labels[grouping$id], seen$n_trials, seen$n_dropped),
+      tuple(fits$.group, fits$n_trials, fits$n_dropped)
+    )
+  }
+  tryCatch(same_cells(), error = function(e) FALSE)
 }
 
 # nolint end
