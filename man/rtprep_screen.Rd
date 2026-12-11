@@ -172,16 +172,18 @@ data hold one row per drawn trial (\code{rt}, \code{status}, \code{cell}).
 \code{performance::check_outliers()} on a screen reaches the method for data
 frames of the \code{performance} package, which tests the numeric \code{.prob} column
 for extreme values, by default with a Mahalanobis distance. When a rule
-gives \code{.prob} only the values 0 and 1, the distance of a removed trial is
-(1 - p) / p for the share p removed, so the method flags exactly the
+gives \code{.prob} only the values 0 (removed) and 1 (kept), the distance of a
+removed trial is (1 - p) / p for the share p removed, so the method flags exactly the
 removed trials when p is small and none when p is large; the switch lies
 where that distance equals the 0.999 quantile of a chi-squared distribution
 with one degree of freedom, at p = 1 / (1 + 10.83), about 8.5\%. When \code{.prob}
 is fractional, as for a mixture rule, it flags the trials whose \code{.prob} is
 extreme in the column, which need not be the removed ones, and may flag
 trials of a screen that removed none. Its answer follows the distribution of
-\code{.prob} and does not describe what the rule did. Read the screen with
-\code{summary()}, or call \code{check_outliers()} on the response times themselves.
+\code{.prob} and does not describe what the rule did. When \code{.prob} is constant,
+as for \code{rule_none()} or a cutoff that removed nothing, the method stops
+with an error about a singular matrix. Read the screen with \code{summary()}, or
+call \code{check_outliers()} on the response times themselves.
 
 \code{rbind()} of screens returns a plain data frame, because a screen describes
 one rule and the stacked rows come from several. It says so, once, when the
