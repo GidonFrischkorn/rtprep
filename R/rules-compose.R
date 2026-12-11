@@ -44,6 +44,14 @@
 #' or from the last stage to see it if none did. `.reason` comes from the first
 #' component to flag, in the order given.
 #'
+#' @section A stage whose criterion was fixed beforehand:
+#' [rule_residual()] takes its criterion from a model fitted before the screen,
+#' so as a stage of `rule_then()` it is applied to the trials the earlier
+#' stages left and not estimated on them, and neither `print()` nor
+#' [report_screening()] says that it was. The stage checks that the model was
+#' not fitted to a trial an earlier stage removed; see "Trials without a
+#' residual" in [rule_residual()].
+#'
 #' @section What `screen_fits()` reports:
 #' One row per group, as always, with each component's diagnostics prefixed by
 #' its position: `r1_lower`, `r2_criterion`, and so on. `rule_then()` adds
@@ -152,8 +160,10 @@ rule_then <- function(..., threshold = 0.5) {
     all = "Exclude a trial that any of these rules excludes:",
     any = "Exclude a trial that all of these rules exclude:",
     then = paste0(
-      "Apply in order, each estimated on the trials the last one left ",
-      "(stage threshold ", .fmt(x$threshold), "):"
+      "Apply in order, each ",
+      if (.fitted_outside(x)) "to" else "estimated on",
+      " the trials the last one left (stage threshold ", .fmt(x$threshold),
+      "):"
     )
   )
   parts <- vapply(

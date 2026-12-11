@@ -513,6 +513,7 @@ variability. \emph{Psychonomic Bulletin & Review}, \emph{9}(3), 438–481.
 \seealso{
 \code{\link[=rt_screen]{rt_screen()}} to apply a rule; \code{\link[=screen_compare]{screen_compare()}} to apply several;
 \code{\link[=rule_all]{rule_all()}} to combine them; \code{\link[=rule_hierarchical]{rule_hierarchical()}} for a criterion pooled
-across groups. Two further, experimental rules are unexported and
+across groups; \code{\link[=rule_residual]{rule_residual()}} for a criterion on the residuals of a
+model you have fitted. Two further, experimental rules are unexported and
 documented in \code{?rules_experimental}.
 }

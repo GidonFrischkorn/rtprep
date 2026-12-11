@@ -27,6 +27,7 @@ reference:
       - screen_fits
       - screen_counts
       - rules
+      - rule_residual
       - rtprep_screen
   - title: Combining rules
     desc: >

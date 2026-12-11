@@ -257,6 +257,7 @@ test_that("every exported rule constructor describes and cites itself", {
   # a constructor that forgets a field is read by its label, which this catches
   args <- list(
     rule_oracle = list(contaminant = rt_example$contaminant),
+    rule_residual = list(stats::lm(log(rt) ~ condition, data = rt_example)),
     rule_all = list(rule_mad(2.5), rule_iqr()),
     rule_any = list(rule_mad(2.5), rule_iqr()),
     rule_then = list(rule_mad(2.5), rule_iqr())

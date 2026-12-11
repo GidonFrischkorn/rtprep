@@ -27,8 +27,10 @@ expect_errors_table <- function(cases, env = parent.frame()) {
 
 # Register an S3 method for the duration of one test and take it out again, so
 # that a method registered in one block cannot answer a call in another.
-local_s3_method <- function(generic, class, method, envir = parent.frame()) {
-  ns <- asNamespace("rtprep")
+# `package` is where the generic lives, since that is where R keeps the method.
+local_s3_method <- function(generic, class, method, envir = parent.frame(),
+                            package = "rtprep") {
+  ns <- asNamespace(package)
   registerS3method(generic, class, method, envir = ns)
   table <- get(".__S3MethodsTable__.", envir = ns)
   withr::defer(

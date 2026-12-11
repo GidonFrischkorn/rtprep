@@ -24,7 +24,8 @@ another is a one-word change and the difference between them can be measured.
 decision, the probability behind it, and the reason. \code{\link[=rt_keep]{rt_keep()}} gives
 the decision alone for \code{filter()}; \code{\link[=screen_fits]{screen_fits()}} gives the per-group
 diagnostics. The rules are in \link{rules}, and \code{\link[=rule_all]{rule_all()}} and its
-companions combine them.}
+companions combine them. \code{\link[=rule_residual]{rule_residual()}} screens on the residuals of
+a model you have fitted.}
 \item{Aggregation}{\code{\link[=rt_summary]{rt_summary()}} turns surviving trials into the mean,
 variance and accuracy the EZ-diffusion equations take, by sample moments,
 robust moments, trimming, or a fitted mixture. \code{\link[=ez_ddm]{ez_ddm()}} inverts them
@@ -52,7 +53,9 @@ threshold being chosen.
 
 A rule that cannot be evaluated removes nothing: too few trials, zero spread
 or a fit that did not converge keeps every trial in the group and records why
-in \code{\link[=screen_fits]{screen_fits()}}. \link{extending} states the contract that follows from.
+in \code{\link[=screen_fits]{screen_fits()}}. \link{extending} states the contract that follows from. The
+one exception is chosen and visible: \code{\link[=rule_residual]{rule_residual()}} excludes a trial its
+model has no residual for, with a reason of its own, unless told to keep it.
 }
 
 \section{Randomness}{

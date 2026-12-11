@@ -1,5 +1,12 @@
 # rtprep (development version)
 
+* New `rule_residual()` screens trials on the standardised residuals of a
+  Gaussian model you have fitted, or on a vector of values you supply. It
+  takes `keep` when the model was fitted to a subset of the trials, excludes
+  trials the model has no residual for unless `unfitted = "keep"`, and
+  composes with `rule_then()`. `report_screening()` names the model's family,
+  class and formula, the criterion, and that one standard deviation was used
+  for all trials. It does not refit.
 * `rt_summary()` gains `.by`, which returns the EZ-diffusion inputs per cell,
   one row for each combination of grouping values, with the grouping columns
   first. A cell whose weights are all zero gives `NA` moments instead of

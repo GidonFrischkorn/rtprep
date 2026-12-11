@@ -43,6 +43,7 @@ Suggests:
     ggplot2,
     generics,
     knitr,
+    lme4,
     report,
     rmarkdown,
     spelling,

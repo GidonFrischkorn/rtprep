@@ -147,9 +147,10 @@
 #' wording it was built with.
 #'
 #' `reason` is worded by the report for the three reasons `rtprep` uses
-#' (`"too_fast"`, `"too_slow"` and `"contaminant"`); any other reason appears
-#' as written, so a plural noun reads best: `reason = "anticipations"` gives
-#' "All the exclusions were anticipations."
+#' (`"too_fast"`, `"too_slow"` and `"contaminant"`) and for `"not_fitted"`,
+#' which [rule_residual()] gives a trial without a residual; any other reason
+#' appears as written, so a plural noun reads best: `reason = "anticipations"`
+#' gives "All the exclusions were anticipations."
 #'
 #' @section Saving a rule:
 #' The function travels with the rule, and a screen carries the rule that made

@@ -74,6 +74,16 @@ or from the last stage to see it if none did. \code{.reason} comes from the firs
 component to flag, in the order given.
 }
 
+\section{A stage whose criterion was fixed beforehand}{
+
+\code{\link[=rule_residual]{rule_residual()}} takes its criterion from a model fitted before the screen,
+so as a stage of \code{rule_then()} it is applied to the trials the earlier
+stages left and not estimated on them, and neither \code{print()} nor
+\code{\link[=report_screening]{report_screening()}} says that it was. The stage checks that the model was
+not fitted to a trial an earlier stage removed; see "Trials without a
+residual" in \code{\link[=rule_residual]{rule_residual()}}.
+}
+
 \section{What \code{screen_fits()} reports}{
 
 One row per group, as always, with each component's diagnostics prefixed by
