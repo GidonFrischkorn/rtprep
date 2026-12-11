@@ -744,11 +744,24 @@ print.rtprep_participant_criterion <- function(x, ...) {
 #'   [rt_screen()]. Needed by `participant_trials(per = "cell")`.
 #' @param quiet If `FALSE` (the default), `keep_participants()` states how many
 #'   participants and trials it removed, once.
+#' @param x A table from `screen_participants()`, for `tidy()` and `glance()`.
+#' @param ... Ignored.
 #'
 #' @return `screen_participants()` returns the table described above.
 #'   `keep_participants()` returns a logical vector the length of `id`: `TRUE`
 #'   for the trials of kept participants, `FALSE` for those of excluded
 #'   participants and for trials with a missing `id`.
+#'
+#' @section Methods:
+#' `tidy()` and `glance()` are registered on the `generics` package, which
+#' `broom` re-exports. `tidy()` returns the table as a plain data frame.
+#' `glance()` returns one row: `n_participants`, `n_kept`, `n_excluded`,
+#' `prop_excluded`, then `n_failed_<name>` for each criterion, counted from the
+#' `.keep_<name>` columns. Counts come from the columns, so they are true of
+#' whatever rows the table holds. Without these methods `broom::tidy()` would
+#' treat the table as any data frame and return the statistics of its columns.
+#' These methods work on the table [screen_participants()] returns; inside
+#' `mutate()` the class is gone.
 #'
 #' @seealso [participant_criteria] for the criteria, [report_screening()] for
 #'   the sentences with their counts, [rt_screen()] and [rt_keep()] for the

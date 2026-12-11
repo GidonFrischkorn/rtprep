@@ -33,6 +33,7 @@ Imports:
 Suggests:
     testthat (>= 3.0.0),
     bmm,
+    broom,
     trimr,
     rtdists,
     SimDesign,
@@ -40,7 +41,9 @@ Suggests:
     dplyr (>= 1.1.0),
     tibble,
     ggplot2,
+    generics,
     knitr,
+    report,
     rmarkdown,
     spelling,
     withr

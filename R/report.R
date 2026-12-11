@@ -91,12 +91,29 @@
 #'   trials of excluded participants) and `n_missing_id`. Nothing is cited, so
 #'   `references` is empty.
 #'
+#' @section With the report package:
+#' `report::report()` has methods for a screen, a report and a participants
+#' table. They return the same paragraph as `report_screening()`, as the
+#' object the `report` package prints: `as.character()` gives the text, and
+#' the one-line summary (`91 of 800 trials excluded (11.4%)`) and the counts
+#' table are attributes. `max_words` and `groups` pass through `...`; the
+#' arguments of `report()` that other methods take are ignored, the
+#' bibliography is not attached (`toBibtex()` of `report_screening()`'s value
+#' gives it), and `report::report_text()` and `report::report_table()` are not
+#' extended. These methods work on the object `rt_screen()` returns when it is
+#' called on vectors; inside `mutate()` the class is gone, so count with
+#' [screen_counts()] there, or call `report_screening()` with the rule.
+#'
 #' @seealso [rt_screen()] for the screen, [screen_fits()] for the per-cell table
 #'   the counts come from, and [rtprep_report] for the print and BibTeX methods.
 #'
 #' @examples
 #' scr <- rt_screen(rt_example$rt, rule_mad(2.5), .by = rt_example$id)
 #' report_screening(scr, groups = "participant")
+#'
+#' if (requireNamespace("report", quietly = TRUE)) {
+#'   report::report(scr)
+#' }
 #'
 #' # every number in the paragraph, for a sentence written by hand
 #' rep <- report_screening(scr)
@@ -697,13 +714,31 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 #' inline `r` chunk.
 #'
 #' @param x,object A report from [report_screening()].
+#' @param row.names,optional Ignored.
 #' @param width Wrapping width for `print()`.
 #' @param ... Ignored.
 #'
 #' @return `format()` returns the wrapped paragraph as a character vector,
 #'   `print()` returns `x` invisibly, `as.character()` returns the paragraph as
 #'   a single string, and `toBibtex()` returns the BibTeX entries for the
-#'   references cited.
+#'   references cited. `as.data.frame()` returns a plain `data.frame` of one
+#'   row, the numbers the paragraph quotes; it never holds a list column. For a
+#'   report of a trial screen the columns are `rule`, `n_trials`, `n_missing`,
+#'   `n_screened`, `n_excluded`, `prop_excluded`, one `n_<reason>` column per
+#'   reason present in alphabetical order (none when nothing was excluded),
+#'   `n_cells`, and `prop_dropped_min` and `prop_dropped_max`, the range of the
+#'   proportion dropped per cell. For a report of a participants table they are
+#'   the scalar elements under their own names (`n_participants`,
+#'   `n_participants_excluded`, `prop_participants_excluded`,
+#'   `n_participants_kept`, `n_overlap`, `n_trials`, `n_trials_excluded`,
+#'   `n_missing_id`); the per-criterion table is `x$criteria` and the per-cell
+#'   table of a trial report is `x$counts`. A report with neither set of
+#'   elements is an error. The words, the text and the references are not
+#'   tabulated.
+#'
+#' These methods work on the object [report_screening()] returns; inside
+#' `mutate()` the screen's class is gone, so count with [screen_counts()]
+#' there.
 #'
 #' @examples
 #' scr <- rt_screen(rt_example$rt, rule_mad(2.5), .by = rt_example$id)
