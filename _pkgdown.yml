@@ -103,3 +103,7 @@ articles:
     navbar: Ecosystem
     contents:
       - articles/rtprep-and-bmm
+  - title: Workflows
+    navbar: Workflows
+    contents:
+      - articles/rtprep-and-easystats
