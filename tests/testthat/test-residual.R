@@ -409,7 +409,7 @@ test_that("the clause follows the route, the stage and the count", {
     text_of(single),
     paste0(
       "The values were supplied for ", n - 1L, " of the ", n, " trials; the ",
-      "other trial had no residual and was excluded."
+      "other trial had no value and was excluded."
     ),
     fixed = TRUE
   )
@@ -455,6 +455,101 @@ test_that("the clause follows the route, the stage and the count", {
   )
 })
 
+test_that("the clause counts the trials of every group", {
+  by_id <- list(id = d$id)
+  keep_c <- d$rt >= 0.35 & d$rt <= 3
+  fit_c <- stats::lm(log_rt ~ condition + id, data = d[keep_c, ])
+  # the groups differ, so one group's counts cannot stand for all of them
+  first <- d$id == d$id[1]
+  expect_gt(length(unique(tapply(!keep1, d$id, sum))), 1L)
+  expect_lt(sum(!keep1 & first), sum(!keep1))
+  expect_lt(sum(keep1 & !keep_c & first), sum(keep1 & !keep_c))
+
+  alone <- rt_screen(
+    d$rt, rule_residual(fit1, keep = keep1),
+    .by = by_id
+  )
+  expect_identical(nrow(attr(alone, "fits")), length(unique(d$id)))
+  expect_match(
+    text_of(alone),
+    paste0(
+      "The model was fitted to ", sum(keep1), " of the ", nrow(d),
+      " trials; the other ", sum(!keep1), " had no residual and were ",
+      "excluded."
+    ),
+    fixed = TRUE
+  )
+
+  staged <- rt_screen(
+    d$rt, rule_then(stage1, rule_residual(fit_c, keep = keep_c)),
+    .by = by_id
+  )
+  expect_match(
+    text_of(staged),
+    paste0(
+      "The model was fitted to ", sum(keep_c), " of the ", sum(keep1),
+      " trials the first stage left; the other ", sum(keep1 & !keep_c),
+      " had no residual and were excluded."
+    ),
+    fixed = TRUE
+  )
+})
+
+test_that("values without a model are not called a model's", {
+  n <- nrow(d)
+  some <- rep(TRUE, n)
+  some[c(7, 300, 512)] <- FALSE
+  values <- stats::residuals(fit_all)[some]
+  of_mine <- rule_residual(values, keep = some, source = "values of mine")
+  txt <- text_of(rt_screen(d$rt, of_mine))
+  expect_match(
+    txt,
+    paste0(
+      "The values were supplied for ", n - 3L, " of the ", n,
+      " trials; the other 3 had no value and were excluded."
+    ),
+    fixed = TRUE
+  )
+  expect_match(txt, " and 3 were trials without a value.", fixed = TRUE)
+  expect_no_match(txt, "model")
+  expect_no_match(txt, "no residual")
+
+  # a model and values in one screen: the reason covers both
+  both <- rt_screen(
+    d$rt, rule_all(rule_residual(fit1, keep = keep1), of_mine)
+  )
+  expect_match(
+    text_of(both), " were trials without a residual or a value.",
+    fixed = TRUE
+  )
+  expect_match(text_of(both), " had no residual and were ", fixed = TRUE)
+  expect_match(text_of(both), " had no value and were ", fixed = TRUE)
+})
+
+test_that("counts in the wording are plain digits", {
+  twice <- rbind(d, d)
+  fit_twice <- stats::lm(log_rt ~ condition + id, data = twice)
+  values <- stats::residuals(fit_twice)
+  expect_identical(length(values), 1600L)
+  expect_match(
+    attr(rule_residual(fit_twice), "phrase"), " fitted to 1600 trials, ",
+    fixed = TRUE
+  )
+  expect_match(
+    attr(rule_residual(values, source = "s"), "phrase"),
+    "on s, supplied for 1600 trials and standardised",
+    fixed = TRUE
+  )
+  as_given <- rule_residual(
+    as.numeric(scale(values)),
+    source = "s", standardised = TRUE
+  )
+  expect_identical(
+    attr(as_given, "phrase"),
+    "a criterion of 2.5 on s, supplied for 1600 trials and used as given"
+  )
+})
+
 test_that("a rule that was not the screen's is refused by the report", {
   # one model per participant, the four screens stacked into one data frame
   parts <- lapply(split(d, d$id), function(part) {
@@ -486,6 +581,21 @@ test_that("a rule that was not the screen's is refused by the report", {
 })
 
 # --- the two routes ----------------------------------------------------------
+
+test_that("a weighted Gaussian glm is screened on what residuals() returns", {
+  w <- rep(c(0.5, 1, 2, 4), length.out = nrow(d))
+  fit_w <- stats::glm(log_rt ~ condition + id, data = d, weights = w)
+  difference <- d$log_rt - unname(stats::fitted(fit_w))
+  rule <- rule_residual(fit_w)
+  # glm() returns the difference times the square root of the prior weight
+  expect_equal(rule$z, z_on(sqrt(w) * difference))
+  expect_false(
+    identical(abs(rule$z) > 2.5, abs(z_on(difference)) > 2.5)
+  )
+  expect_identical(
+    rt_screen(d$rt, rule)$.keep, abs(z_on(sqrt(w) * difference)) <= 2.5
+  )
+})
 
 test_that("a model and its residuals as a vector give the same screen", {
   by_model <- rt_screen(d$rt, rule_residual(fit_all))

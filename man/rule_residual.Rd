@@ -119,8 +119,10 @@ are close and can differ for a trial near the criterion.
 A model is accepted when \code{family(x)} says it is Gaussian, whatever its
 class and link: \code{lm()}, a Gaussian \code{glm()}, \code{lme4::lmer()}. For these the
 residual that \code{residuals(x)} returns by default is the observed value minus
-the fitted one. When \code{residuals(x)} returns a matrix with a column
-\code{Estimate}, as it does for a brms model, that column is used.
+the fitted one, with one exception: for a \code{glm()} fitted with \code{weights} it
+is that difference multiplied by the square root of the trial's weight.
+The rule screens what \code{residuals(x)} returns. When that is a matrix with a
+column \code{Estimate}, as it is for a brms model, that column is used.
 
 A model of another family is refused, and so is one whose class has no
 \code{family()} method (\code{nlme::lme()} models have none): what a standardised

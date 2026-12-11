@@ -550,7 +550,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     label <- c(
       too_fast = "fast trials", too_slow = "slow trials",
       contaminant = "trials flagged as contaminants",
-      not_fitted = "trials the model was not fitted to"
+      not_fitted = .not_fitted_words(rule)
     )
     # indexing by an unknown name gives NA, not NULL, so a reason without a
     # wording of its own has to be looked up first
@@ -732,13 +732,14 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   if (n_without == 0L) {
     return(paste0(subject, "all ", n_with, " trials", left, "."))
   }
+  lacked <- if (is.null(rule$source)) "residual" else "value"
   paste0(
     subject, n_with, " of the ", n_with + n_without, " trials", left,
     "; the other ",
     if (n_without == 1L) {
-      "trial had no residual and was "
+      paste0("trial had no ", lacked, " and was ")
     } else {
-      paste0(n_without, " had no residual and were ")
+      paste0(n_without, " had no ", lacked, " and were ")
     },
     if (rule$unfitted == "drop") {
       "excluded."
@@ -746,6 +747,21 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
       "kept without being screened by this criterion."
     }
   )
+}
+
+# How the reason "not_fitted" reads. A rule built from a vector of values had
+# no model, so its trials are named by what they lacked.
+.not_fitted_words <- function(rule) {
+  from_values <- vapply(
+    .residual_leaves(rule), function(r) !is.null(r$source), NA
+  )
+  if (!any(from_values)) {
+    "trials the model was not fitted to"
+  } else if (all(from_values)) {
+    "trials without a value"
+  } else {
+    "trials without a residual or a value"
+  }
 }
 
 .grouping_clause <- function(rule, groups, n_cells) {

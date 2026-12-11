@@ -73,8 +73,10 @@
 #' A model is accepted when `family(x)` says it is Gaussian, whatever its
 #' class and link: `lm()`, a Gaussian `glm()`, `lme4::lmer()`. For these the
 #' residual that `residuals(x)` returns by default is the observed value minus
-#' the fitted one. When `residuals(x)` returns a matrix with a column
-#' `Estimate`, as it does for a brms model, that column is used.
+#' the fitted one, with one exception: for a `glm()` fitted with `weights` it
+#' is that difference multiplied by the square root of the trial's weight.
+#' The rule screens what `residuals(x)` returns. When that is a matrix with a
+#' column `Estimate`, as it is for a brms model, that column is used.
 #'
 #' A model of another family is refused, and so is one whose class has no
 #' `family()` method (`nlme::lme()` models have none): what a standardised
@@ -297,8 +299,9 @@ rule_residual <- function(x, n_sd = 2.5, keep = NULL,
       ". Pass residuals(x)", as_vector
     )
   )
-  # the response residual is the default, and the same as the deviance
-  # residual, for a Gaussian family only
+  # for a Gaussian family the default residual is the observed value minus
+  # the fitted one (times the square root of the prior weight in a weighted
+  # glm); for any other family it is on a scale of that family's own
   .stopif(
     fam != "gaussian",
     paste0(
@@ -438,7 +441,6 @@ rule_residual <- function(x, n_sd = 2.5, keep = NULL,
   } else {
     "are kept and not screened."
   }
-  n_trials <- format(n_model, big.mark = ",")
   if (!is.null(model)) {
     named <- paste0("a Gaussian model of class ", model$class)
     description <- paste0(
@@ -450,7 +452,7 @@ rule_residual <- function(x, n_sd = 2.5, keep = NULL,
       "a criterion of ", .fmt(n_sd), " standard deviations on the residuals ",
       "of ", named,
       if (!is.null(model$formula)) paste0(" (", model$formula, ")"),
-      " fitted to ", n_trials, " trials, standardised with one mean and one ",
+      " fitted to ", n_model, " trials, standardised with one mean and one ",
       "standard deviation over all its residuals, not within groups"
     )
   } else if (standardised) {
@@ -461,7 +463,7 @@ rule_residual <- function(x, n_sd = 2.5, keep = NULL,
     )
     phrase <- paste0(
       "a criterion of ", .fmt(n_sd), " on ", source, ", supplied for ",
-      n_trials, " trials and used as given"
+      n_model, " trials and used as given"
     )
   } else {
     description <- paste0(
@@ -471,7 +473,7 @@ rule_residual <- function(x, n_sd = 2.5, keep = NULL,
     )
     phrase <- paste0(
       "a criterion of ", .fmt(n_sd), " standard deviations on ", source,
-      ", supplied for ", n_trials, " trials and standardised with one mean ",
+      ", supplied for ", n_model, " trials and standardised with one mean ",
       "and one standard deviation over all of them, not within groups"
     )
   }
