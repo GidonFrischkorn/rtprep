@@ -14,6 +14,7 @@ rt_summary(
   trim = 0.1,
   weights = NULL,
   min_trials = 10,
+  .by = NULL,
   ...
 )
 }
@@ -72,12 +73,22 @@ noise; \code{n_trials} is still reported. With \code{weights}, the comparison us
 Kish's effective sample size \code{sum(w)^2 / sum(w^2)}, so two unit weights
 among ninety-eight zeros count as two trials rather than a hundred.}
 
+\item{.by}{Optional grouping, as in \code{\link[=rt_describe]{rt_describe()}}: a vector, a factor, a
+list of vectors or a data frame, each as long as \code{rt}. The result then has
+one row per cell, with the grouping columns first, and each row is the call
+on that cell's trials: \code{min_trials}, \code{trim}, the split of \code{version = "4par"}
+and the mixture's contaminant bounds are all per cell. See \code{\link[=rt_describe]{rt_describe()}}
+for how the key columns are named and ordered. A cell whose weights are all
+zero gives \code{NA} moments rather than an error, and the mixture's fallback
+warning is given once for all cells.}
+
 \item{...}{Passed to the mixture fit: \code{bound}, \code{init}, \code{max_prop}, \code{maxit},
 \code{tol}, as documented in \code{\link[=rule_mixture]{rule_mixture()}} and with the same defaults,
 including \code{maxit = 500} where \code{bmm::ezdm_summary_stats()} uses 100.}
 }
 \value{
-A one-row \code{data.frame} holding the inputs \code{\link[=ez_ddm]{ez_ddm()}} needs.
+A one-row \code{data.frame} holding the inputs \code{\link[=ez_ddm]{ez_ddm()}} needs; with
+\code{.by}, one row per cell with the grouping columns first.
 
 \code{version = "3par"}: \code{mean_rt}, \code{var_rt}, \code{n_upper}, \code{n_trials},
 \code{contaminant_prop}.
@@ -183,6 +194,16 @@ rt_summary(rt, correct, weights = scr$.prob, min_trials = 5)
 kept <- scr$.keep
 rt_summary(rt, correct, weights = as.numeric(kept), min_trials = 5)
 rt_summary(rt[kept], correct[kept], min_trials = 5)
+
+# one row per participant and condition, ready for ez_ddm()
+cells <- rt_summary(
+  rt_example$rt, rt_example$response,
+  .by = rt_example[c("id", "condition")], min_trials = 5
+)
+head(ez_ddm(
+  cells$mean_rt, cells$var_rt,
+  n_trials = cells$n_trials, n_upper = cells$n_upper
+))
 
 }
 \references{

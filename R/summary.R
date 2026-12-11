@@ -54,11 +54,20 @@
 #'   noise; `n_trials` is still reported. With `weights`, the comparison uses
 #'   Kish's effective sample size `sum(w)^2 / sum(w^2)`, so two unit weights
 #'   among ninety-eight zeros count as two trials rather than a hundred.
+#' @param .by Optional grouping, as in [rt_describe()]: a vector, a factor, a
+#'   list of vectors or a data frame, each as long as `rt`. The result then has
+#'   one row per cell, with the grouping columns first, and each row is the call
+#'   on that cell's trials: `min_trials`, `trim`, the split of `version = "4par"`
+#'   and the mixture's contaminant bounds are all per cell. See [rt_describe()]
+#'   for how the key columns are named and ordered. A cell whose weights are all
+#'   zero gives `NA` moments rather than an error, and the mixture's fallback
+#'   warning is given once for all cells.
 #' @param ... Passed to the mixture fit: `bound`, `init`, `max_prop`, `maxit`,
 #'   `tol`, as documented in [rule_mixture()] and with the same defaults,
 #'   including `maxit = 500` where `bmm::ezdm_summary_stats()` uses 100.
 #'
-#' @return A one-row `data.frame` holding the inputs [ez_ddm()] needs.
+#' @return A one-row `data.frame` holding the inputs [ez_ddm()] needs; with
+#'   `.by`, one row per cell with the grouping columns first.
 #'
 #'   `version = "3par"`: `mean_rt`, `var_rt`, `n_upper`, `n_trials`,
 #'   `contaminant_prop`.
@@ -166,6 +175,16 @@
 #' rt_summary(rt, correct, weights = as.numeric(kept), min_trials = 5)
 #' rt_summary(rt[kept], correct[kept], min_trials = 5)
 #'
+#' # one row per participant and condition, ready for ez_ddm()
+#' cells <- rt_summary(
+#'   rt_example$rt, rt_example$response,
+#'   .by = rt_example[c("id", "condition")], min_trials = 5
+#' )
+#' head(ez_ddm(
+#'   cells$mean_rt, cells$var_rt,
+#'   n_trials = cells$n_trials, n_upper = cells$n_upper
+#' ))
+#'
 #' @export
 rt_summary <- function(rt, response = NULL,
                        method = c(
@@ -176,7 +195,8 @@ rt_summary <- function(rt, response = NULL,
                          "exgaussian", "lognormal", "invgaussian"
                        ),
                        robust_scale = c("iqr", "mad"),
-                       trim = 0.1, weights = NULL, min_trials = 10, ...) {
+                       trim = 0.1, weights = NULL, min_trials = 10,
+                       .by = NULL, ...) {
   method <- match.arg(method)
   version <- match.arg(version)
   distribution <- match.arg(distribution)
@@ -219,18 +239,82 @@ rt_summary <- function(rt, response = NULL,
   }
   mixture_args <- .check_mixture_args(list(...))
 
+  cell <- function(rt, is_upper, weights, fallback = NULL) {
+    .summary_cell(
+      rt, is_upper, weights, method, version, distribution, robust_scale,
+      trim, min_trials, mixture_args, fallback
+    )
+  }
+
   complete <- !is.na(rt)
-  rt <- rt[complete]
   if (!is.null(weights)) {
-    weights <- weights[complete]
     weights[is.na(weights)] <- 0
     .stopif(
-      sum(weights) <= 0,
+      sum(weights[complete]) <= 0,
       "'weights' must include at least one positive value."
     )
   }
 
-  is_upper <- if (is.null(response)) NULL else .as_upper(response[complete])
+  if (is.null(.by)) {
+    is_upper <- if (is.null(response)) {
+      NULL
+    } else {
+      .as_upper(response[complete])
+    }
+    return(cell(rt[complete], is_upper, weights[complete]))
+  }
+
+  # One row per cell, each the call on that cell's trials. The mixture's
+  # fallback is counted rather than warned about, so a call gives one warning.
+  columns <- .summary_columns(version)
+  index <- .cell_index(.by, length(rt), columns)
+  is_upper_all <- NULL
+  if (!is.null(response)) {
+    is_upper_all <- rep(NA, length(rt))
+    is_upper_all[complete] <- .as_upper(response[complete])
+  }
+  fallback <- new.env(parent = emptyenv())
+  fallback$cells <- 0L
+  rows <- lapply(unname(index$cells), function(i) {
+    i <- i[complete[i]]
+    fallback$hit <- FALSE
+    out <- cell(rt[i], is_upper_all[i], weights[i], fallback)
+    fallback$cells <- fallback$cells + as.integer(fallback$hit)
+    out
+  })
+  if (fallback$cells > 0L) {
+    warning(
+      "The mixture fit did not converge in ", fallback$cells, " of ",
+      length(rows), " cells; using robust moments there.",
+      call. = FALSE
+    )
+  }
+  values <- do.call(rbind, rows)
+  structure(
+    c(index$keys, as.list(values)),
+    class = "data.frame", row.names = seq_len(nrow(values))
+  )
+}
+
+# The result's own columns, which a key may not be named like.
+.summary_columns <- function(version) {
+  if (version == "3par") {
+    c("mean_rt", "var_rt", "n_upper", "n_trials", "contaminant_prop")
+  } else {
+    c(
+      "mean_rt_upper", "mean_rt_lower", "var_rt_upper", "var_rt_lower",
+      "n_upper", "n_trials", "contaminant_prop_upper",
+      "contaminant_prop_lower"
+    )
+  }
+}
+
+# One row of rt_summary(): the call on one set of trials, which have a response
+# time. Called once without `.by` and once per cell with it; `fallback` is the
+# environment that counts the cell's mixture fallback instead of warning.
+.summary_cell <- function(rt, is_upper, weights, method, version, distribution,
+                          robust_scale, trim, min_trials, mixture_args,
+                          fallback = NULL) {
   n_upper <- if (is.null(is_upper)) {
     NA_integer_
   } else {
@@ -241,7 +325,8 @@ rt_summary <- function(rt, response = NULL,
   # The contaminant bounds are resolved once, on the pooled response times,
   # before any split. Resolving them per boundary would make the uniform
   # component's density depend on which side had the wider range, so the two
-  # halves would be fitted against different models. bmm does the same.
+  # halves would be fitted against different models. bmm does the same. With
+  # `.by` the pool is the cell.
   bound <- if (method == "mixture" && n_trials > 0L) {
     .resolve_bounds(mixture_args$bound, rt)$bound
   } else {
@@ -251,7 +336,7 @@ rt_summary <- function(rt, response = NULL,
   moments <- function(x, w) {
     .rt_moments(
       x, w, method, distribution, robust_scale, trim, min_trials, bound,
-      mixture_args
+      mixture_args, fallback
     )
   }
 
@@ -283,7 +368,7 @@ rt_summary <- function(rt, response = NULL,
 # trials. Below min_trials everything is NA: a summary computed from three
 # trials is noise wearing a number's clothes.
 .rt_moments <- function(x, w, method, distribution, robust_scale, trim,
-                        min_trials, bound, mixture_args) {
+                        min_trials, bound, mixture_args, fallback = NULL) {
   # Weights are counted by Kish's effective sample size, sum(w)^2 / sum(w^2),
   # not by how many rows arrived. Two trials at weight 1 among 98 at weight 0
   # is two trials' worth of information, and min_trials exists precisely to
@@ -313,10 +398,14 @@ rt_summary <- function(rt, response = NULL,
         contaminant_prop = fit$contaminant_prop
       ))
     }
-    warning(
-      "The mixture fit did not converge; using robust moments instead.",
-      call. = FALSE
-    )
+    if (is.null(fallback)) {
+      warning(
+        "The mixture fit did not converge; using robust moments instead.",
+        call. = FALSE
+      )
+    } else {
+      fallback$hit <- TRUE
+    }
     method <- "robust"
   }
 
