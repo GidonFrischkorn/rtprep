@@ -1102,7 +1102,9 @@ test_that("weights that are positive only on trials without a time still error",
 test_that("trim is applied within each cell with .by", {
   rt <- c(0.1, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 2.0, 0.5, 0.6, 0.7, 0.8)
   g <- rep(c("a", "b"), c(10, 4))
-  out <- rt_summary(rt, method = "trimmed", trim = 0.1, .by = g, min_trials = 4)
+  out <- rt_summary(rt,
+    method = "trimmed", trim = 0.1, .by = g, min_trials = 4
+  )
   # cell a drops one trial from each end (0.1 and 2.0); cell b, with four
   # trials, drops none
   expect_equal(out$mean_rt, c(5.2 / 8, 0.65))
