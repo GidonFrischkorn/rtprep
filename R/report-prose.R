@@ -29,7 +29,7 @@
     ),
     then = paste0(
       parts[1L], " followed by ", .join_prose(parts[-1L], "then"),
-      ", estimated on the survivors"
+      if (!.fitted_outside(x)) ", estimated on the survivors"
     )
   )
 }
@@ -67,7 +67,10 @@
       },
       " stages: ", parts[1L], ", then ",
       paste(parts[-1L], collapse = ", then "),
-      ", each stage estimated on the trials the previous stages left"
+      # a criterion fixed outside the screen was not estimated on them
+      if (!.fitted_outside(x)) {
+        ", each stage estimated on the trials the previous stages left"
+      }
     )
   )
 }

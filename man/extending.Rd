@@ -240,9 +240,10 @@ after \code{rule$min <- 0.5} the rule screens with 0.5 and still reports the
 wording it was built with.
 
 \code{reason} is worded by the report for the three reasons \code{rtprep} uses
-(\code{"too_fast"}, \code{"too_slow"} and \code{"contaminant"}); any other reason appears
-as written, so a plural noun reads best: \code{reason = "anticipations"} gives
-"All the exclusions were anticipations."
+(\code{"too_fast"}, \code{"too_slow"} and \code{"contaminant"}) and for \code{"not_fitted"},
+which \code{\link[=rule_residual]{rule_residual()}} gives a trial without a residual; any other reason
+appears as written, so a plural noun reads best: \code{reason = "anticipations"}
+gives "All the exclusions were anticipations."
 }
 
 \section{Saving a rule}{

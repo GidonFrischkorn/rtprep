@@ -78,7 +78,8 @@
 #'
 #' @seealso [rt_screen()] to apply a rule; [screen_compare()] to apply several;
 #'   [rule_all()] to combine them; [rule_hierarchical()] for a criterion pooled
-#'   across groups. Two further, experimental rules are unexported and
+#'   across groups; [rule_residual()] for a criterion on the residuals of a
+#'   model you have fitted. Two further, experimental rules are unexported and
 #'   documented in `?rules_experimental`.
 #'
 #' @name rules

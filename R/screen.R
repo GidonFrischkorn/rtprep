@@ -35,7 +35,8 @@
 #'       1. Note that `bmm::flag_contaminant_rts()` returns the complement.}
 #'     \item{`.rule`}{character; the rule's label.}
 #'     \item{`.reason`}{character; why the **rule** flagged the trial:
-#'       `"too_fast"`, `"too_slow"`, `"contaminant"`, or `"missing"`. `NA`
+#'       `"too_fast"`, `"too_slow"`, `"contaminant"`, or `"missing"`
+#'       ([rule_residual()] gives `"outliers"` and `"not_fitted"`). `NA`
 #'       whenever the rule did not flag it, which includes trials the keep
 #'       policy dropped anyway (at `threshold = 1`, or on a probabilistic draw
 #'       against a fractional `.prob`). A kept trial never carries a reason.}
@@ -171,12 +172,17 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
   # trials; recycling one silently is the failure mode this check exists for
   carried <- .per_trial_lengths(rule)
   wrong <- carried[carried != length(rt)]
+  residual_rules <- .residual_leaves(rule)
+  from_subset <- any(vapply(
+    residual_rules, function(r) length(r$z) != length(rt), NA
+  ))
   .stopif(
     length(wrong) > 0L,
     paste0(
       "Rule '", rule$label, "' carries '", names(wrong)[1], "' with ",
       wrong[1], " values, but 'rt' has ", length(rt),
-      ". They must be the same length."
+      ". They must be the same length.",
+      if (from_subset) " Pass 'keep' when the model was fitted to a subset."
     )
   )
 
@@ -196,6 +202,22 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
   n <- length(rt)
   key <- .group_key(.by, n)
   observed <- !is.na(rt) & !is.na(key$id)
+  # no model can have been fitted to a trial that has no response time or
+  # grouping key in these data, so a residual there says the values are not in
+  # the order of 'rt'
+  for (r in residual_rules) {
+    n_unseen <- sum(!is.na(r$z) & !observed)
+    .stopif(
+      n_unseen > 0L,
+      paste0(
+        "Rule '", r$label, "' has ",
+        if (is.null(r$source)) "residuals" else "values", " for ", n_unseen,
+        " trial", if (n_unseen != 1L) "s", " whose response time or grouping ",
+        "key is missing. They cannot belong to those trials; check that they ",
+        "are in the order of 'rt'."
+      )
+    )
+  }
   # a rule that reads accuracy cannot use a trial whose accuracy is missing; the
   # alternative is a single NA propagating through the EWMA recursion and
   # silently switching the rule off for the whole group
@@ -236,7 +258,18 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
     for (g in seq_along(groups)) {
       idx <- idx_by_group[[g]]
       if (length(idx) == 0L) next
-      res <- apply_rule(.subset_rule(rule, idx), rt[idx], response[idx])
+      res <- tryCatch(
+        apply_rule(.subset_rule(rule, idx), rt[idx], response[idx]),
+        # raised inside rule_then(), which is handed one group's trials and
+        # not the group's name
+        rtprep_removed_trials = function(e) {
+          stop(
+            e$found, if (!is.null(.by)) paste0(" in group '", groups[g], "'"),
+            e$advice,
+            call. = FALSE
+          )
+        }
+      )
       .check_rule_result(res, length(idx), rule)
       .check_rule_fit(res$fit, rule)
       prob[idx] <- res$prob

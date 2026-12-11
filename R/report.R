@@ -42,6 +42,14 @@
 #' Read the sentence as a pointer to the literature, not as an endorsement.
 #' `toBibtex()` on the result gives the entries.
 #'
+#' For a screen with [rule_residual()] the paragraph names the model's family,
+#' class and formula, the number of trials it was fitted to and the criterion,
+#' and says how many of the trials the rule saw had a residual. It does not
+#' say that the model was refitted afterwards, that the residuals were
+#' inspected before screening, or whether the model read accuracy, and it
+#' cites no article for the procedure: none of these is something the screen
+#' knows.
+#'
 #' @param x A screening result from [rt_screen()], a data frame carrying its
 #'   four columns, or the table from [screen_participants()], which has its own
 #'   sentences with their counts; of the arguments below it takes `max_words`.
@@ -365,6 +373,18 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
                          policy, threshold, max_words, staged) {
   .check_count(max_words, "max_words")
   rule <- .refresh_rule(rule)
+  # a residual rule describes one model and the trials it was built for; with
+  # another screen's trials it would be reported as that screen's
+  for (r in .residual_leaves(rule)) {
+    .stopif(
+      length(r$z) != length(keep),
+      paste0(
+        "This rule carries values for ", length(r$z), " trials but the ",
+        "screen has ", length(keep), ". It is not the rule the screen was ",
+        "made with."
+      )
+    )
+  }
   # The decomposition the paragraph depends on. n_excluded and n_screened equal
   # sum(fits$n_dropped) and sum(fits$n_trials) by construction, so the prose and
   # screen_fits() cannot disagree.
@@ -420,6 +440,13 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
       "Per-stage counts are not available from a data frame, because the ",
       "fits table does not survive dplyr::mutate(). Call screen_fits() for ",
       "them."
+    ))
+  }
+  if (!staged && length(.residual_leaves(rule)) > 0L) {
+    notes <- c(notes, paste0(
+      "The number of trials without a residual is not available from a data ",
+      "frame, because the fits table does not survive dplyr::mutate(). Call ",
+      "screen_fits() for it."
     ))
   }
 
@@ -502,6 +529,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 
   if (staged) {
     out$stages <- .stage_clause(rule, fits)
+    out$residuals <- .residual_clauses(rule, fits)
   }
 
   out$amount <- .amount_clause(num, has_grouping)
@@ -521,7 +549,8 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     reasons <- num$reasons
     label <- c(
       too_fast = "fast trials", too_slow = "slow trials",
-      contaminant = "trials flagged as contaminants"
+      contaminant = "trials flagged as contaminants",
+      not_fitted = "trials the model was not fitted to"
     )
     # indexing by an unknown name gives NA, not NULL, so a reason without a
     # wording of its own has to be looked up first
@@ -554,7 +583,8 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
       "The screen read accuracy, so the exclusions and any accuracy computed ",
       "after them are not independent."
     )
-  } else {
+  } else if (!.fitted_outside(rule)) {
+    # whether a model fitted outside the screen read accuracy is not known here
     paste0(
       "The criteri", if (plural) "a did" else "on did",
       " not read accuracy, so error trials passed through the screen on ",
@@ -660,6 +690,62 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   )
   clause <- .join_prose(parts)
   paste0(toupper(substring(clause, 1, 1)), substring(clause, 2), ".")
+}
+
+# One sentence per residual rule in the screen, saying how many of the trials
+# it saw had a residual. The counts are its fit columns, which a combination
+# prefixes by position; `earlier` is the number of stages that removed trials
+# before the rule saw any. The sentence states which sets were compared and
+# nothing about how the model was estimated.
+.residual_clauses <- function(rule, fits, prefix = "", earlier = 0L) {
+  parts <- .components(rule)
+  if (!is.null(parts)) {
+    staged <- inherits(rule, "rtprep_rule_then")
+    return(unlist(lapply(seq_along(parts), function(i) {
+      .residual_clauses(
+        parts[[i]], fits, paste0(prefix, "r", i, "_"),
+        earlier + if (staged) i - 1L else 0L
+      )
+    })))
+  }
+  cols <- paste0(prefix, c("n_residual", "n_no_residual"))
+  if (!inherits(rule, "rtprep_rule_residual") || !all(cols %in% names(fits))) {
+    return(NULL)
+  }
+  n_with <- sum(fits[[cols[1L]]], na.rm = TRUE)
+  n_without <- sum(fits[[cols[2L]]], na.rm = TRUE)
+  if (earlier == 0L && n_without == 0L) {
+    return(NULL)
+  }
+  subject <- if (is.null(rule$source)) {
+    "The model was fitted to "
+  } else {
+    "The values were supplied for "
+  }
+  left <- if (earlier == 0L) {
+    ""
+  } else if (earlier == 1L) {
+    " the first stage left"
+  } else {
+    " the earlier stages left"
+  }
+  if (n_without == 0L) {
+    return(paste0(subject, "all ", n_with, " trials", left, "."))
+  }
+  paste0(
+    subject, n_with, " of the ", n_with + n_without, " trials", left,
+    "; the other ",
+    if (n_without == 1L) {
+      "trial had no residual and was "
+    } else {
+      paste0(n_without, " had no residual and were ")
+    },
+    if (rule$unfitted == "drop") {
+      "excluded."
+    } else {
+      "kept without being screened by this criterion."
+    }
+  )
 }
 
 .grouping_clause <- function(rule, groups, n_cells) {

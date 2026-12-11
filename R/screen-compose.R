@@ -91,6 +91,33 @@ apply_rule.rtprep_rule_then <- function(rule, rt, response = NULL) {
   counts <- vector("list", length(rule$rules))
 
   for (i in seq_along(rule$rules)) {
+    # A model fitted outside the screen says which trials it saw. Its criterion
+    # does not move with the stage, so running it after some of those trials
+    # were removed would change no decision and would report an order that
+    # never was.
+    for (r in .residual_leaves(rule$rules[[i]])) {
+      n_removed <- sum(r$in_keep & !alive)
+      if (n_removed > 0L) {
+        found <- paste0(
+          "Rule '", r$label, "' has ",
+          if (is.null(r$source)) "residuals" else "values", " for ", n_removed,
+          " trial", if (n_removed != 1L) "s", " that an earlier stage removed"
+        )
+        advice <- paste0(
+          ". ",
+          if (is.null(r$source)) "Fit the model to" else "Compute them on",
+          " the trials the earlier stages left, or combine the rules with ",
+          "rule_all()."
+        )
+        stop(structure(
+          class = c("rtprep_removed_trials", "error", "condition"),
+          list(
+            message = paste0(found, advice), call = NULL,
+            found = found, advice = advice
+          )
+        ))
+      }
+    }
     part <- .run_component(rule$rules[[i]], rt, response, alive)
     # a stage's verdict is recorded only for the trials it actually saw, so an
     # earlier flag is never overwritten by a stage never shown the trial

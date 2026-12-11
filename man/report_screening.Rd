@@ -126,6 +126,14 @@ caveats on them, which are not the same thing: \code{rule_sd()} cites Miller
 whose argument is that the mean and standard deviation are the wrong choice.
 Read the sentence as a pointer to the literature, not as an endorsement.
 \code{toBibtex()} on the result gives the entries.
+
+For a screen with \code{\link[=rule_residual]{rule_residual()}} the paragraph names the model's family,
+class and formula, the number of trials it was fitted to and the criterion,
+and says how many of the trials the rule saw had a residual. It does not
+say that the model was refitted afterwards, that the residuals were
+inspected before screening, or whether the model read accuracy, and it
+cites no article for the procedure: none of these is something the screen
+knows.
 }
 
 \section{With the report package}{
