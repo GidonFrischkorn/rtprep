@@ -136,7 +136,7 @@ test_that("an index that a join left in place on other rows gives no counts", {
 
 # --- the note says what actually went wrong ---------------------------------
 
-test_that("a screen that screen_counts() cannot tabulate is not blamed on a name", {
+test_that("a screen that cannot be tabulated is not blamed on a name", {
   dat <- as.data.frame(rt_screen(rt, rule, .by = by))
   dat$.reason[dat$.keep & is.na(dat$.reason)][1] <- "too_slow"
   rep <- expect_no_error(report_screening(dat, rule))

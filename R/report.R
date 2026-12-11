@@ -310,17 +310,16 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 .counts_match_fits <- function(counts, fits) {
   n_keys <- match("n_trials", names(counts)) - 1L
   if (n_keys == 0L) {
-    return(nrow(counts) == 1L && nrow(fits) == 1L &&
-      counts$n_trials == fits$n_trials && counts$n_dropped == fits$n_dropped)
+    same <- counts$n_trials == fits$n_trials &&
+      counts$n_dropped == fits$n_dropped
+    return(nrow(counts) == 1L && nrow(fits) == 1L && same)
   }
   keys <- counts[seq_len(n_keys)]
   unkeyed <- !stats::complete.cases(keys)
   seen <- counts[!unkeyed, , drop = FALSE]
-  if (any(counts$n_trials[unkeyed] != 0L) ||
-    any(counts$n_dropped[unkeyed] != 0L)) {
-    return(FALSE)
-  }
-  if (nrow(seen) != nrow(fits)) {
+  nothing_seen <- all(counts$n_trials[unkeyed] == 0L) &&
+    all(counts$n_dropped[unkeyed] == 0L)
+  if (!nothing_seen || nrow(seen) != nrow(fits)) {
     return(FALSE)
   }
   grouping <- .group_key(keys[!unkeyed, , drop = FALSE], nrow(seen))
