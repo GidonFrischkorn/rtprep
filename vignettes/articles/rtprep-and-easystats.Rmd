@@ -13,6 +13,8 @@ has_generics <- can_run && has("generics")
 # an inline value that depends on a guarded chunk reads "n/a" without it
 maybe <- function(ok, value) if (ok) value else "n/a"
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = can_run)
+# without dplyr nothing below can run, and the inline values would fail
+if (!can_run) knitr::knit_exit()
 # CI must fail rather than publish a page whose chunks silently did not run;
 # a local build without one of the packages says so on the page instead.
 if (nzchar(Sys.getenv("CI"))) {
@@ -90,22 +92,15 @@ and `r sum(study$contaminant)` of the trials
 ## Which call equals which rule
 
 `rt_screen(rt, rule, .by = cells)` is rtprep's call. `.by` names the cell of
-each trial (a data frame or a list of columns, here `cells`; optional, and
-without it all trials form one cell). The result has one row per trial:
-`.keep` is `TRUE` for a kept trial (by default, a trial whose `.prob` is above
-0.5), `.prob` the probability that it came from the decision process (0 or 1
-for a deterministic rule), `.rule` the rule's
-label and `.reason` why it was removed. A **rule** is an object holding the
-settings of one criterion, and in the rules used below the number is the
-multiplier: `rule_mad(2.5)` removes trials farther than 2.5 scaled median
-absolute deviations from the cell's median, on either side;
-`rule_sd(2.5)` does the same with the mean and the standard deviation;
-`rule_iqr(1.5)` removes trials beyond Tukey's fences, 1.5 interquartile
-ranges outside the quartiles; `rule_cutoff(min, max)` removes trials below
-`min` or above `max` seconds (defaults `0` and `Inf`). Two ways of combining
-rules appear: `rule_all(a, b)` removes a trial that either rule removes, each
-rule estimated on all the trials of the cell, and `rule_then(a, b)` applies
-`b` only to the trials that `a` left.
+each trial (optional; without it all trials form one cell), and the result has
+one row per trial: `.keep` (`TRUE` for a kept trial), `.prob` (the probability
+that it came from the decision process, 0 or 1 for a deterministic rule),
+`.rule` and `.reason`. A rule is an object holding one criterion, and the
+number in `rule_mad(2.5)`, `rule_sd(2.5)` and `rule_iqr(1.5)` is its multiplier:
+the distance from the cell's centre, in units of its spread, beyond which a
+trial is removed. `rule_cutoff(min, max)` removes trials outside two bounds in
+seconds. `rule_all(a, b)` removes what either rule removes, and
+`rule_then(a, b)` applies `b` only to the trials that `a` left.
 
 | `performance::check_outliers()` | `rtprep` |
 |---|---|
@@ -210,17 +205,13 @@ Where the two sides do part ways, it is not in the criterion but around it:
   per-cell screen; the per-cell screen removes
   `r maybe(has_performance, sum(pooled_table["removed", ]))` trials and the
   pooled call `r maybe(has_performance, sum(pooled_table[, "removed"]))`.
-  The pooled call uses one median and one MAD for all cells, so each trial is judged against the median of all participants and
-  conditions. A slow participant's trials are then flagged for being slow
-  relative to the others, and the differences between cells are screened
-  instead of the trials within them.
+  The pooled call uses one median and one MAD for all cells.
 * **Which tail.** `check_outliers()` returns one flag per trial, outlier or
   not, and no side. `rtprep` keeps the reason, so that the removal of slow trials
   can be told apart from the removal of fast ones (`too_slow` and `too_fast`;
-  a trial that is kept has `NA`). On these data the MAD criterion removes only
-  slow trials. To show the other reason, an absolute floor of 300 ms (a
-  different floor from the 250 ms used for `trimr` below) is applied with no
-  `.by`:
+  a trial that is kept has `NA`). The first table counts the reasons for the
+  MAD criterion, the second those for an absolute floor of 300 ms (a different
+  floor from the 250 ms used for `trimr` below) applied with no `.by`:
 
   ```{r reasons}
   table(
@@ -257,10 +248,10 @@ performance::check_outliers(screen_mad)
 ```
 
 That screen removed `r sum(!screen_mad$.keep)` of `r nrow(screen_mad)`
-trials (`r round(100 * mean(!screen_mad$.keep), 1)`%), and `check_outliers()`
-reported no outliers. Whether it does depends on how much the screen removed,
-not on whether the removal was sensible. The table repeats the call for
-screens of different strength; `flagged_by_check_outliers` counts the rows
+trials (`r round(100 * mean(!screen_mad$.keep), 1)`%), and the message above
+is what `check_outliers()` answered. What it answers depends on how much the
+screen removed, not on whether the removal was sensible. The table repeats
+the call for screens of different strength; `flagged_by_check_outliers` counts the rows
 that `as.logical()` of its answer marks:
 
 ```{r trap-table, eval = has_performance}
@@ -290,12 +281,14 @@ removed trials. The zeros in `.prob` are the removed trials, the mean of the
 column is 1 - q and its variance about q (1 - q), so a zero lies at a squared
 distance of (1 - q)^2 / (q (1 - q)) = (1 - q) / q from the mean. That is
 large when zeros are rare and exceeds 10.828 only when q is below
-`r round(100 / (1 + qchisq(0.999, 1)), 1)`%, which lies between the
+`r round(100 / (1 + qchisq(0.999, 1)), 2)`%, which lies between the
 `r maybe(has_performance, 100 * max(trap$share_removed[trap$flagged_by_check_outliers > 0]))`%
 and `r maybe(has_performance, 100 * min(trap$share_removed[trap$flagged_by_check_outliers == 0]))`%
 rows of the table. The column cannot tell a sensible removal from a
 careless one, and a screen that removes a tenth of the trials is the case
-where the answer matters. `rtprep` registers no `check_outliers()` method, so
+where the answer matters. A screen with fractional `.prob`, such as a
+mixture's ([Mixture screening](mixture-screening.html)), is read by the same
+method on those values, so the answer is again about that column. `rtprep` registers no `check_outliers()` method, so
 the call runs `performance`'s data-frame method on whatever it is given. What
 to call instead is a description of what the screen removed:
 
@@ -339,29 +332,32 @@ trimr_removed <- function(fun, ...) {
 ```
 
 ```{r trimr-cross, eval = has_trimr}
-cross(
-  dropped(rule_cutoff(floor_rt, 1.5)),
-  trimr_removed(trimr::absoluteRT, minRT = floor_rt, maxRT = 1.5),
-  "absoluteRT"
+trimr_pairs <- list(
+  absoluteRT = list(
+    dropped(rule_cutoff(floor_rt, 1.5)),
+    trimr_removed(trimr::absoluteRT, minRT = floor_rt, maxRT = 1.5)
+  ),
+  sdTrim = list(
+    dropped(rule_then(rule_cutoff(floor_rt), rule_sd(2.5))),
+    trimr_removed(trimr::sdTrim, minRT = floor_rt, sd = 2.5)
+  ),
+  nonRecursive = list(
+    dropped(rule_then(rule_cutoff(floor_rt), rule_recursive("moving"))),
+    trimr_removed(trimr::nonRecursive, minRT = floor_rt)
+  ),
+  modifiedRecursive = list(
+    dropped(rule_then(rule_cutoff(floor_rt), rule_recursive("modified"))),
+    trimr_removed(trimr::modifiedRecursive, minRT = floor_rt)
+  )
 )
-cross(
-  dropped(rule_then(rule_cutoff(floor_rt), rule_sd(2.5))),
-  trimr_removed(trimr::sdTrim, minRT = floor_rt, sd = 2.5),
-  "sdTrim"
-)
-cross(
-  dropped(rule_then(rule_cutoff(floor_rt), rule_recursive("moving"))),
-  trimr_removed(trimr::nonRecursive, minRT = floor_rt),
-  "nonRecursive"
-)
-cross(
-  dropped(rule_then(rule_cutoff(floor_rt), rule_recursive("modified"))),
-  trimr_removed(trimr::modifiedRecursive, minRT = floor_rt),
-  "modifiedRecursive"
-)
+for (name in names(trimr_pairs)) {
+  print(cross(trimr_pairs[[name]][[1]], trimr_pairs[[name]][[2]], name))
+}
 ```
 
-All four agree on every trial. The `rule_then()` in the second to fourth row
+The four pairs disagree on
+`r maybe(has_trimr, sum(sapply(trimr_pairs, function(p) sum(p[[1]] != p[[2]]))))`
+trials. The `rule_then()` in the second to fourth row
 is the point: `trimr` applies `minRT` first and computes the criterion on the
 trials that survive. Writing the two criteria in parallel, with `rule_all()`,
 estimates the criterion with the fast trials still in it. How far the two
@@ -392,8 +388,8 @@ At a floor of `r then_vs_all$floor_ms[1]` ms the two readings differ on
 A published sentence that says "trials faster than 200 ms were removed, then
 trials beyond 2.5 SD" describes the two-stage version.
 
-Three more differences are in what surrounds the criterion. The next chunk
-computes the first two; the third, what each package returns, needs no code.
+Two more differences are in what surrounds the criterion, and the next chunk
+computes both.
 
 ```{r trimr-differences, eval = has_trimr}
 # difference 1: trimr drops error trials unless told not to
@@ -441,11 +437,6 @@ tibble(
   it (`r maybe(has_trimr, sum(rt_screen(study$rt, rule_cutoff(min = bound, max = 10))$.keep))`
   trials kept) and `trimr` removes it
   (`r maybe(has_trimr, nrow(kept_by_trimr))`).
-* `trimr` returns the means or the rows, and a mean of the trials it kept is
-  what a reader of its output usually wants. With `rtprep`, the decision per
-  trial comes first and the aggregation is a step of its own (`rt_summary()`,
-  `rt_describe()`), so a different aggregation after the same screen does not
-  need a second run of the screen.
 
 ## What `rtprep` adds
 
@@ -479,9 +470,8 @@ screened <- study |>
 identical(screened$.keep, screen_mad$.keep)
 ```
 
-`data_filter()` takes a condition on a column, like `dplyr::filter()`; the
-`describe_distribution()` line summarises the response times that are left
-(Mean, SD, IQR, Range, Skewness, Kurtosis, n and n_Missing):
+`datawizard::data_filter(screened, .keep)` filters on the column like
+`dplyr::filter()`, and `describe_distribution()` summarises what is left:
 
 ```{r datawizard, eval = has_datawizard}
 kept <- datawizard::data_filter(screened, .keep)
@@ -490,83 +480,28 @@ c(before = nrow(screened), after = nrow(kept))
 datawizard::describe_distribution(kept$rt)
 ```
 
-`mutate()` hands back a plain data frame, without the screen's class and the
-per-cell statistics (the centre, scale and bounds of each cell, which
-`tidy()` shows below) that went with it. The methods that need those belong to the
-screen object itself, so keep the call that returned it:
-
-```{r screen-cells}
-screen_cells <- rt_screen(
-  study$rt, rule_mad(2.5), .by = study[c("id", "condition")]
-)
-```
+`mutate()` returns a plain data frame, without the per-cell statistics of the
+screen object (centre, scale and bounds of each cell). The `tidy()` and
+`glance()` methods, generics from the `generics` package that `broom`
+re-exports, need the object itself, so keep the call that returned it:
 
 ```{r tidy, eval = has_generics}
-head(generics::tidy(screen_cells), 3)
-generics::glance(screen_cells)
+head(generics::tidy(screen_mad), 3)
+generics::glance(screen_mad)
 ```
 
-`tidy()` gives one row per cell with the counts, the `center` and `scale`
-the rule estimated there (for a MAD rule, the median and the scaled MAD) and
-the `lower` and `upper` bounds in seconds, which are `center` minus and plus
-2.5 times `scale`. `glance()` gives the screen in one row, with the counts by
-reason: `n_too_fast` and `n_too_slow` for a rule that has a side,
-`n_contaminant` for a rule that does not say on which side (the mixture
-article has one), and `n_missing` for trials with a missing response time or
-cell; the zeros in the output above are the reasons this rule never gave.
-`tidy()` and `glance()` are generics from the `generics` package, which
-`broom` re-exports, so `broom::tidy()` finds the same methods.
+`tidy()` has one row per cell with the counts, the `center` and `scale`
+estimated there and the `lower` and `upper` bounds in seconds; `glance()` has
+one row for the screen, with the counts by reason.
 
-`report_screening()` writes the Methods paragraph from the screen, so that the
-rule, the cells and the counts in the text are the ones that were used:
+`report_screening()` writes the Methods paragraph from the screen, and
+`report::report()` on the screen object returns the same paragraph. For a
+data frame that `mutate()` returned, pass the rule and the columns that define
+the cells: `report_screening(screened, rule_mad(2.5), groups = c("id",
+"condition"))`.
 
 ```{r report}
-report_screening(screen_cells)
-```
-
-The percentages in the paragraph are rounded to whole numbers, and R rounds a
-half to the even digit. The proportion removed per cell ranges over the
-following values, unrounded and as the paragraph prints them:
-
-```{r rounding}
-per_cell <- 100 * range(tapply(!screen_cells$.keep, cells, mean))
-rbind(unrounded = per_cell, in_the_paragraph = round(per_cell))
-```
-
-The sentence about accuracy says what the rule read: a MAD criterion reads
-response times only, so error trials passed through on their response times
-alone. The last line of the printout gives the number of words and of
-references, and `toBibtex()` returns the BibTeX entries of the references the
-paragraph cites by name (Leys et al., 2013, and Miller, 1991, here):
-
-```{r bibtex}
-toBibtex(report_screening(screen_cells))
-```
-
-`report::report()` on the screen returns the same paragraph, without the
-footer:
-
-```{r easystats-report, eval = has_report}
-report::report(screen_cells)
-```
-
-On the data frame that `mutate()` returned, `report()` has no screen to
-describe and falls back to describing the data frame's columns (here the
-`r ncol(screened)` columns of `screened`, the `r ncol(study)` of the study
-listed at the top and the four of the screen), which is true and not what you wanted:
-
-```{r report-frame, eval = has_report}
-head(capture.output(print(report::report(screened))), 1)
-```
-
-For that case `report_screening()` takes the data frame, the rule, and
-`groups`, the names of the columns that define the cells (what `.by` was in
-`rt_screen()`), because the data frame no longer carries them:
-
-```{r report-frame-fix}
-report_screening(
-  screened, rule_mad(2.5), groups = c("id", "condition")
-)
+report_screening(screen_mad)
 ```
 
 ## Putting a `check_outliers()` call into a comparison
@@ -607,16 +542,13 @@ screen_compare(
 
 The first two rules differ on
 `r maybe(has_performance, sum(dropped(easystats_mad) != dropped(rule_mad(2.5))))`
-trials, as the cross-table showed, and the custom rule compares like a shipped
-one; the custom rule equals `rule_mad()`, so the pair that agrees least
-involves `sd`. `?rule_custom` in R gives the full contract.
+trials, as the cross-table showed. `?rule_custom` in R gives the full
+contract.
 
 ## Versions this page was built against
 
-A release of `performance` or `trimr` that changed a criterion would show as
-a non-zero cell in a cross-table when the page is built again, which the
-site build does from the repository's source. With the CRAN release of
-`rtprep`, which lacks some of the functions used here, the page does not run.
+A release of `performance` or `trimr` that changed a criterion would show as a
+non-zero cell above when the page is built again.
 
 ```{r versions}
 pkg_version <- function(pkg) {
