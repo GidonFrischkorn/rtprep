@@ -1066,7 +1066,7 @@ test_that("a dplyr::pick() of the keys works inside reframe()", {
   expect_equal(names(out)[1:2], c("id", "condition"))
 })
 
-test_that("a 4par .by call warns once for the cells whose boundaries fall back", {
+test_that("a 4par .by call warns once, counting cells", {
   skip_on_cran()
   rt <- c(by_mix$a, by_mix$b)
   response <- rep(c(1, 0), 30)
@@ -1083,7 +1083,7 @@ test_that("a 4par .by call warns once for the cells whose boundaries fall back",
   expect_type(res$value$n_upper, "integer")
 })
 
-test_that("weights that are positive only on trials without a time still error", {
+test_that("weights positive only on trials without a time still error", {
   msg <- "'weights' must include at least one positive value."
   expect_error(
     rt_summary(c(NA, 0.5, 0.6), weights = c(1, 0, 0), min_trials = 1),
