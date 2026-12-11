@@ -303,31 +303,38 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   list(counts = counts, note = NULL)
 }
 
-# Every cell of the fits has exactly one row in the counts with the same trials
-# and drops, and nothing else is in the counts but the cell of trials with a
-# missing key, which holds no trial a rule saw. Cells are matched by their
-# label, so the order of the two tables does not matter.
+# The counts and the fits describe the same cells when, taken as a set of
+# (label, trials, drops), they are equal: the order of the two tables does not
+# matter, and a cell on one side only, or a different tally, is a mismatch.
+# The cell of trials with a missing key is the one extra row allowed in the
+# counts, and only while it holds no trial a rule saw. Labels may collide (the
+# fits join key values with "."), so cells are compared as sorted tuples and
+# not looked up by label. Anything unexpected is a mismatch, not an error.
 .counts_match_fits <- function(counts, fits) {
-  n_keys <- match("n_trials", names(counts)) - 1L
-  if (n_keys == 0L) {
-    same <- counts$n_trials == fits$n_trials &&
-      counts$n_dropped == fits$n_dropped
-    return(nrow(counts) == 1L && nrow(fits) == 1L && same)
+  tuple <- function(label, n_trials, n_dropped) {
+    sort(paste(label, as.integer(n_trials), as.integer(n_dropped), sep = "\r"))
   }
-  keys <- counts[seq_len(n_keys)]
-  unkeyed <- !stats::complete.cases(keys)
-  seen <- counts[!unkeyed, , drop = FALSE]
-  nothing_seen <- all(counts$n_trials[unkeyed] == 0L) &&
-    all(counts$n_dropped[unkeyed] == 0L)
-  if (!nothing_seen || nrow(seen) != nrow(fits)) {
-    return(FALSE)
-  }
-  grouping <- .group_key(keys[!unkeyed, , drop = FALSE], nrow(seen))
-  labels <- grouping$labels[grouping$id]
-  at <- match(fits$.group, labels)
-  !anyNA(at) && !anyDuplicated(at) &&
-    identical(as.integer(seen$n_trials[at]), as.integer(fits$n_trials)) &&
-    identical(as.integer(seen$n_dropped[at]), as.integer(fits$n_dropped))
+  tryCatch(
+    {
+      n_keys <- match("n_trials", names(counts)) - 1L
+      if (n_keys == 0L) {
+        return(nrow(counts) == 1L && nrow(fits) == 1L &&
+          isTRUE(counts$n_trials == fits$n_trials) &&
+          isTRUE(counts$n_dropped == fits$n_dropped))
+      }
+      keys <- counts[seq_len(n_keys)]
+      unkeyed <- !stats::complete.cases(keys)
+      nothing_seen <- all(counts$n_trials[unkeyed] == 0L) &&
+        all(counts$n_dropped[unkeyed] == 0L)
+      seen <- counts[!unkeyed, , drop = FALSE]
+      grouping <- .group_key(keys[!unkeyed, , drop = FALSE], nrow(seen))
+      nothing_seen && identical(
+        tuple(grouping$labels[grouping$id], seen$n_trials, seen$n_dropped),
+        tuple(fits$.group, fits$n_trials, fits$n_dropped)
+      )
+    },
+    error = function(e) FALSE
+  )
 }
 
 # nolint end

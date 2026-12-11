@@ -177,3 +177,75 @@ test_that("a cell the fits do not have is not accepted as an extra row", {
   expect_null(rep$counts)
   expect_match(paste(rep$notes, collapse = " "), "does not agree")
 })
+
+# --- what the agreement check must catch ------------------------------------
+
+tampered <- function(change) {
+  scr <- rt_screen(rt, rule, .by = by)
+  change(scr)
+}
+
+test_that("a screen whose cell labels collide keeps its counts", {
+  rt2 <- c(0.5, 0.05, 0.6, 0.5, 0.5, 2)
+  a <- c("a.b", "a.b", "a", "a", "a.b", "a")
+  b <- c("c", "c", "b.c", "b.c", "c", "b.c")
+  scr <- rt_screen(rt2, rule, .by = list(a, b))
+  expect_identical(anyDuplicated(attr(scr, "fits")$.group), 2L)
+  rep <- report_screening(scr)
+  expect_identical(nrow(rep$counts), 2L)
+  expect_identical(rep$counts$n_trials, c(3L, 3L))
+})
+
+test_that("a stored index without keys does not make a report fail", {
+  scr <- rt_screen(rt, rule, .by = by)
+  attr(scr, "group_keys") <- NULL
+  rep <- expect_no_error(report_screening(scr))
+  expect_null(rep$counts)
+  expect_match(paste(rep$notes, collapse = " "), "does not agree")
+})
+
+test_that("a trial the index puts in the missing-key cell is not accepted", {
+  scr <- tampered(function(s) {
+    # trial 1 leaves its cell, and the fits are edited to agree with that
+    ids <- attr(s, "group_id")
+    ids[1] <- NA_integer_
+    attr(s, "group_id") <- ids
+    f <- attr(s, "fits")
+    f$n_trials[1] <- f$n_trials[1] - 1L
+    attr(s, "fits") <- f
+    s
+  })
+  rep <- report_screening(scr)
+  expect_null(rep$counts)
+  expect_match(paste(rep$notes, collapse = " "), "does not agree")
+})
+
+test_that("a cell the counts do not have is not matched to another", {
+  scr <- tampered(function(s) {
+    f <- attr(s, "fits")
+    f$.group[1] <- "elsewhere"
+    attr(s, "fits") <- f
+    s
+  })
+  expect_null(report_screening(scr)$counts)
+})
+
+test_that("a different number of drops alone is a mismatch", {
+  scr <- tampered(function(s) {
+    f <- attr(s, "fits")
+    f$n_dropped[2] <- f$n_dropped[2] + 1L
+    attr(s, "fits") <- f
+    s
+  })
+  expect_null(report_screening(scr)$counts)
+})
+
+test_that("a different number of trials alone is a mismatch", {
+  scr <- tampered(function(s) {
+    f <- attr(s, "fits")
+    f$n_trials[2] <- f$n_trials[2] + 1L
+    attr(s, "fits") <- f
+    s
+  })
+  expect_null(report_screening(scr)$counts)
+})
