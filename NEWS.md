@@ -1,11 +1,21 @@
 # rtprep (development version)
 
+* `rt_summary()` gains `.by`, which returns the EZ-diffusion inputs per cell,
+  one row for each combination of grouping values, with the grouping columns
+  first. A cell whose weights are all zero gives `NA` moments instead of
+  stopping the call, and the mixture's fallback warning is given once for all
+  cells. Calls without `.by` return what they returned before.
 * `rule_sd()`, `rule_mad()`, `rule_iqr()` and `rule_hierarchical()` gain
   `transform = c("none", "log", "inverse")`, which places the criterion on log
   response times or on 1/RT instead of on seconds. Response times are still
   passed in seconds; `screen_fits()` reports the bounds in seconds and
   `report_screening()` names the scale. The default leaves every result
   unchanged.
+
+* `report_screening()` no longer blames a name clash when `$counts` is `NULL`
+  for another reason: the note now gives the error `screen_counts()` raised. A
+  screen whose stored cell index does not match its per-cell counts is now
+  detected whatever order the two are in, and an extra cell no longer passes.
 
 * `plot()` of a comparison now draws with base graphics whether or not ggplot2
   is installed; use `autoplot()` for the ggplot2 version. Before, a user with
