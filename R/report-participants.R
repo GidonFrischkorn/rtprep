@@ -8,7 +8,11 @@
 
 #' @rdname report_screening
 #' @export
-report_screening.rtprep_participants <- function(x, max_words = 300L, ...) {
+report_screening.rtprep_participants <- function(x, max_words = 300L,
+                                                 citations = c(
+                                                   "text", "pandoc"
+                                                 ), ...) {
+  citations <- match.arg(citations)
   .check_count(max_words, "max_words")
   parts <- .participants_parts(x)
   sentences <- .report_assemble(
@@ -208,9 +212,9 @@ report_screening.rtprep_participants <- function(x, max_words = 300L, ...) {
       where
     ),
     lost = paste0(
-      count, "because more than ", .fmt(100 * cr$max),
-      "% of their trials ", if (planned) "are" else "were",
-      " not kept by the trial-level screen"
+      count, if (planned) "for more than " else "because more than ",
+      .fmt(100 * cr$max), "% of their trials ",
+      if (!planned) "were ", "not kept by the trial-level screen"
     ),
     trials = paste0(
       count, "for fewer than ", .fmt(cr$min), " ",
@@ -237,9 +241,12 @@ report_screening.rtprep_participants <- function(x, max_words = 300L, ...) {
       moved <- !traits$composite && !is.null(cr$rule$transform) &&
         cr$rule$transform != "none"
       paste0(
-        count, "when the participants' ", cr$stat, " response times",
+        count,
+        if (planned) "for the participants' " else "when the participants' ",
+        cr$stat, " response times",
         if (cr$correct_only) " on correct trials",
-        if (planned) " are" else " were", " screened with ", traits$phrase,
+        if (planned) " screened with " else " were screened with ",
+        traits$phrase,
         if (moved) {
           paste0(
             ", the transformation being applied to each participant's ",

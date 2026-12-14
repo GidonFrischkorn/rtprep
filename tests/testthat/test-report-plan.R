@@ -311,8 +311,8 @@ test_that("plan sentences for participants carry no count and no past tense", {
   expect_match(
     plan$text,
     paste0(
-      "Participants will be excluded: because more than 20% of their trials ",
-      "are not kept by the trial-level screen; for accuracy below 0.6; for ",
+      "Participants will be excluded: for more than 20% of their trials ",
+      "not kept by the trial-level screen; for accuracy below 0.6; for ",
       "fewer than 1 trial left."
     ),
     fixed = TRUE
@@ -580,4 +580,34 @@ test_that("a call without the new arguments gives the text 0.1.1 gave", {
       "trials."
     )
   )
+})
+
+test_that("a plan says whether the criterion will read accuracy", {
+  reads <- report_screening(rule_cutoff(0.2, 3))
+  expect_match(reads$text, "will not read accuracy", fixed = TRUE)
+  expect_no_match(reads$text, "did not read accuracy")
+  needs <- rule_custom(
+    "uses accuracy", function(rt, response) response == 1,
+    phrase = "a rule on accuracy", needs_response = TRUE
+  )
+  uses <- report_screening(needs)
+  expect_match(uses$text, "The screen will read accuracy", fixed = TRUE)
+})
+
+test_that("a plan with participant_rt() speaks in the future tense", {
+  plan <- report_screening(
+    rule_mad(2.5),
+    groups = "participant",
+    participants = participant_rt(rule_sd(2.5), stat = "median")
+  )
+  expect_match(
+    plan$text, "for the participants' median response times screened with",
+    fixed = TRUE
+  )
+  expect_no_match(plan$text, " were screened with")
+})
+
+test_that("report() of a plan is a screening plan", {
+  out <- report::report(rule_mad(2.5))
+  expect_identical(attr(out, "summary"), "screening plan")
 })

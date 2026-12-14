@@ -112,7 +112,8 @@
 #' @param citations `"text"` (the default) writes the sources in prose, as
 #'   author and year. `"pandoc"` writes them as the keys of the BibTeX entries
 #'   in `toBibtex()` of the result, `@leys2013`, for a Quarto or R Markdown
-#'   manuscript. Nothing else in the paragraph changes.
+#'   manuscript. Nothing else in the paragraph changes. A participants table
+#'   cites nothing, so the argument is checked and has no effect there.
 #' @param policy,threshold The exclusion policy the screen was run under. Read
 #'   from the object where it carries them; pass them for a data frame if they
 #'   were not left at the defaults. In a plan, the policy the screen will use.
@@ -550,7 +551,17 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   }
 
   .check_table_by(table_by, groups)
-  .check_id(id, groups)
+  bad_id <- !is.null(id) && (
+    !is.character(id) || length(id) != 1L || is.na(id) || !nzchar(id) ||
+      is.null(groups) || !id %in% groups
+  )
+  .stopif(
+    bad_id,
+    paste0(
+      "'id' must name one of the grouping variables ('groups'), the one that ",
+      "identifies participants."
+    )
+  )
   people <- .report_people(
     id, participants, counts, keep, groups, num$n_total
   )
@@ -671,21 +682,6 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   invisible(NULL)
 }
 
-.check_id <- function(id, groups) {
-  if (is.null(id)) {
-    return(invisible(NULL))
-  }
-  .stopif(
-    !is.character(id) || length(id) != 1L || is.na(id) || !nzchar(id) ||
-      is.null(groups) || !id %in% groups,
-    paste0(
-      "'id' must name one of the grouping variables ('groups'), the one that ",
-      "identifies participants."
-    )
-  )
-  invisible(NULL)
-}
-
 # The sentences about participants and the numbers behind them, for a report
 # that was given `id`, a participants table, or both. NULL when neither.
 .report_people <- function(id, tab, counts, keep, groups, n_total) {
@@ -696,14 +692,14 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   key <- NULL
   seen_ids <- NULL
   if (!is.null(id)) {
-    if (is.null(counts)) {
+    if (is.null(counts) || is.null(counts[[id]])) {
       notes <- c(notes, paste0(
-        "'id' is not used because the screen has no per-cell counts (see ",
-        "'counts'), so no participant is counted from it."
+        "'id' is not used because the screen has no per-cell counts for it ",
+        "(see 'counts'), so no participant is counted from it."
       ))
     } else {
       key <- as.character(counts[[id]])
-      seen_ids <- unique(key[!is.na(key) & counts$n_trials > 0L])
+      seen_ids <- unique(key[!is.na(key)])
     }
   }
 
@@ -716,7 +712,24 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     )
     parts <- .participants_parts(tab)
     n_participants <- nrow(tab)
-    .check_table_matches(tab, keep, n_total)
+    # A table from another screen would put another study's participants into
+    # the paragraph. Trials without an identifier are in neither count of the
+    # table, so only then may the kept totals differ.
+    n_no_id <- attr(tab, "input")$n_missing_id
+    different <- sum(tab$n_trials) + n_no_id != n_total
+    if ("n_kept" %in% names(tab)) {
+      n_tab_kept <- sum(tab$n_kept)
+      different <- different || n_tab_kept > sum(keep) ||
+        (n_no_id == 0L && n_tab_kept != sum(keep))
+    }
+    .stopif(
+      different,
+      paste0(
+        "'participants' was not made from this screen: its trial counts do ",
+        "not match the screen's. Make the table from the same trials and, for ",
+        "the final numbers, with keep = the screen's .keep."
+      )
+    )
     if (!is.null(key)) {
       held <- unique(key[!is.na(key)])
       listed <- as.character(tab$id)
@@ -788,30 +801,6 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     final = final
   )
   list(sentences = sentences, notes = notes, numbers = numbers)
-}
-
-# A table from another screen would put another study's participants into this
-# paragraph. The trial totals must agree, and a table made with the trial
-# screen's decision must keep as many trials as the screen kept; trials with no
-# participant identifier are in neither count of the table, so only then is the
-# kept total allowed to differ.
-.check_table_matches <- function(tab, keep, n_total) {
-  input <- attr(tab, "input")
-  n_no_id <- input$n_missing_id
-  different <- sum(tab$n_trials) + n_no_id != n_total
-  if ("n_kept" %in% names(tab)) {
-    n_kept <- sum(tab$n_kept)
-    different <- different || n_kept > sum(keep) ||
-      (n_no_id == 0L && n_kept != sum(keep))
-  }
-  .stopif(
-    different,
-    paste0(
-      "'participants' was not made from this screen: its trial counts do not ",
-      "match the screen's. Make the table from the same trials and, for the ",
-      "final numbers, with keep = the screen's .keep."
-    )
-  )
 }
 
 .report_clauses <- function(rule, num, groups, prob, policy, threshold,
@@ -1086,14 +1075,10 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   paste0(toupper(substring(clause, 1, 1)), substring(clause, 2), ".")
 }
 
-# One sentence per residual rule in the screen, saying how many of the trials
-# it saw had a residual. The counts are its fit columns, which a combination
-# prefixes by position; `earlier` is the number of stages that removed trials
-# before the rule saw any. The sentence states which sets were compared and
-# nothing about how the model was estimated. A planned stage has no counts, so
-# its sentence says what will be done instead. Each is a list of the text and
-# whether `max_words` may drop it: only a sentence that has nothing to say of
-# an exclusion or an unscreened trial is optional.
+# One sentence per residual rule: how many of the trials it saw had a residual,
+# or, for a planned stage, what will be done. `earlier` counts the stages that
+# removed trials before it. Each item is a list of the text and whether
+# `max_words` may drop it.
 .residual_clauses <- function(rule, fits = NULL, prefix = "", earlier = 0L,
                               tense = "past") {
   parts <- .components(rule)
@@ -1108,7 +1093,29 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     return(unlist(found, recursive = FALSE))
   }
   if (inherits(rule, "rtprep_rule_residual_plan")) {
-    return(list(.planned_residual_clause(rule, earlier)))
+    # To trials, not "to the trials": a model fitted to a subset on purpose is
+    # the author's to say.
+    from_values <- !is.null(rule$source)
+    lacked <- if (from_values) "value" else "residual"
+    fate <- if (rule$unfitted == "drop") {
+      "excluded"
+    } else {
+      "kept without being screened by this criterion"
+    }
+    tail <- paste0("a trial without a ", lacked, " will be ", fate, ".")
+    text <- if (earlier == 0L) {
+      paste0(toupper(substring(tail, 1, 1)), substring(tail, 2))
+    } else {
+      paste0(
+        if (from_values) {
+          "The values will be supplied for "
+        } else {
+          "The model will be fitted to "
+        },
+        "trials", .left_by_earlier(earlier, c("leaves", "leave")), "; ", tail
+      )
+    }
+    return(list(list(text = text, optional = FALSE)))
   }
   cols <- paste0(prefix, c("n_residual", "n_no_residual"))
   if (!inherits(rule, "rtprep_rule_residual") || !all(cols %in% names(fits))) {
@@ -1156,34 +1163,6 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   } else {
     paste0(" the earlier stages ", verb[length(verb)])
   }
-}
-
-# The plan's sentence about the trials of a residual stage: which trials the
-# model will be fitted to, where the stage follows others, and what will
-# happen to a trial without a residual. "To trials", not "to the trials": a
-# model fitted to a subset on purpose is the author's to say.
-.planned_residual_clause <- function(rule, earlier) {
-  from_values <- !is.null(rule$source)
-  lacked <- if (from_values) "value" else "residual"
-  fate <- if (rule$unfitted == "drop") {
-    "excluded"
-  } else {
-    "kept without being screened by this criterion"
-  }
-  tail <- paste0("a trial without a ", lacked, " will be ", fate, ".")
-  text <- if (earlier == 0L) {
-    paste0(toupper(substring(tail, 1, 1)), substring(tail, 2))
-  } else {
-    paste0(
-      if (from_values) {
-        "The values will be supplied for "
-      } else {
-        "The model will be fitted to "
-      },
-      "trials", .left_by_earlier(earlier, c("leaves", "leave")), "; ", tail
-    )
-  }
-  list(text = text, optional = FALSE)
 }
 
 # How the reason "not_fitted" reads. A rule built from a vector of values had
@@ -1252,7 +1231,14 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   if (is.null(scope$subject) || is.null(clause)) {
     return(NULL)
   }
-  paste0(scope$subject, " ", .be(scope$n > 1L, tense), " ", clause, ".")
+  be <- if (identical(tense, "future")) {
+    "will be"
+  } else if (scope$n > 1L) {
+    "were"
+  } else {
+    "was"
+  }
+  paste0(scope$subject, " ", be, " ", clause, ".")
 }
 
 # The grouping sentence is about where a criterion was estimated. An absolute

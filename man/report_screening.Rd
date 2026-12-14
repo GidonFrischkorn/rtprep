@@ -21,7 +21,7 @@
 
 \method{report}{rtprep_participants}(x, ...)
 
-\method{report_screening}{rtprep_participants}(x, max_words = 300L, ...)
+\method{report_screening}{rtprep_participants}(x, max_words = 300L, citations = c("text", "pandoc"), ...)
 
 \method{report_screening}{rtprep_rule}(
   x,
@@ -76,6 +76,12 @@ are dropped, lowest priority first, rather than any sentence being
 truncated. Sentences that carry a number or a commitment are never
 dropped, so the paragraph can be longer than \code{max_words}.}
 
+\item{citations}{\code{"text"} (the default) writes the sources in prose, as
+author and year. \code{"pandoc"} writes them as the keys of the BibTeX entries
+in \code{toBibtex()} of the result, \verb{@leys2013}, for a Quarto or R Markdown
+manuscript. Nothing else in the paragraph changes. A participants table
+cites nothing, so the argument is checked and has no effect there.}
+
 \item{groups}{Character vector naming the grouping variables, for the
 sentence that says what the criterion was computed within. Optional for an
 \code{\link[=rt_screen]{rt_screen()}} result when \code{.by} was a data frame or a named list, which
@@ -93,11 +99,6 @@ For a plan, a participant criterion or a list of them, such as
 \item{table_by}{Names of grouping variables, a subset of \code{groups}, over
 which to report the counts as a table: \verb{$table} of the result, and for a
 plan the promise that the counts will be reported per these variables.}
-
-\item{citations}{\code{"text"} (the default) writes the sources in prose, as
-author and year. \code{"pandoc"} writes them as the keys of the BibTeX entries
-in \code{toBibtex()} of the result, \verb{@leys2013}, for a Quarto or R Markdown
-manuscript. Nothing else in the paragraph changes.}
 
 \item{policy, threshold}{The exclusion policy the screen was run under. Read
 from the object where it carries them; pass them for a data frame if they

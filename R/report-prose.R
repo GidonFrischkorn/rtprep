@@ -111,12 +111,9 @@
   if (i <= 12L) ordinals[i] else paste0(i, "th")
 }
 
-# Beside a criterion fixed outside the screen, the sentences that speak for
-# "the criteria" (where they were computed, whether they read accuracy, what
-# describes them) are about the other criteria only. This says which: NULL
-# when no component was fitted outside, otherwise the subject of the sentence
-# and its number. `estimating` restricts it to the criteria that estimate
-# something, for the sentence about where that was done.
+# Beside a criterion fixed outside the screen, sentences about "the criteria"
+# are about the other criteria only. NULL when none was fitted outside, else
+# the sentence's subject and the number of criteria it speaks for.
 .scope <- function(rule, estimating = FALSE) {
   if (!.fitted_outside(rule)) {
     return(NULL)
@@ -157,10 +154,4 @@
     "Apart from the ", if (many) "criteria" else "criterion", " on ", kind,
     ", the criteri", if (n_others > 1L) "a" else "on"
   ))
-}
-
-# "was" or "were" in the tense of the paragraph; `be` is the form that agrees
-# with the number of criteria the sentence speaks for.
-.be <- function(many, tense) {
-  if (identical(tense, "future")) "will be" else if (many) "were" else "was"
 }

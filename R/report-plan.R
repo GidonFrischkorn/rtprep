@@ -17,14 +17,37 @@ report_screening.rtprep_rule <- function(x, groups = NULL, participants = NULL,
   .check_scalar(threshold, "threshold", lower = 0, upper = 1)
   .check_count(max_words, "max_words")
   rule <- .refresh_rule(x)
-  .check_plan_rule(rule)
+  # a rule built from data (the oracle's labels, a model's residuals) has no
+  # place in a plan: it carries one value per trial
+  for (r in .leaf_rules(rule)) {
+    if (length(.per_trial_lengths(r)) == 0L) next
+    stop(
+      "A plan is written before the data exist, and the rule '", r$label,
+      "' was built from data: it carries one value per trial. ",
+      if (inherits(r, "rtprep_rule_residual")) {
+        paste0(
+          "Describe a residual stage with plan_residual(), and build ",
+          "rule_residual() once the model is fitted."
+        )
+      } else {
+        "Report the screen itself once it has run."
+      },
+      call. = FALSE
+    )
+  }
   if (!is.null(groups)) {
     .check_groups(groups)
   }
   .check_table_by(table_by, groups)
-  criteria <- if (!is.null(participants)) {
-    .check_plan_participants(participants)
-  }
+  .stopif(
+    inherits(participants, "rtprep_participants"),
+    paste0(
+      "'participants' is the table from screen_participants(), which a plan ",
+      "cannot have. Pass the criteria, such as participant_lost(0.2), or a ",
+      "list of them."
+    )
+  )
+  criteria <- if (!is.null(participants)) .check_criteria(participants)
 
   notes <- .rule_notes(rule)
   entries <- .rule_entries(rule)
@@ -66,41 +89,6 @@ report_screening.rtprep_rule <- function(x, groups = NULL, participants = NULL,
   )
 }
 
-# A plan is written before the data exist, so a rule that was built from data
-# (one value per trial: the oracle's labels, a model's residuals) has no place
-# in it.
-.check_plan_rule <- function(rule) {
-  for (r in .leaf_rules(rule)) {
-    if (length(.per_trial_lengths(r)) == 0L) next
-    stop(
-      "A plan is written before the data exist, and the rule '", r$label,
-      "' was built from data: it carries one value per trial. ",
-      if (inherits(r, "rtprep_rule_residual")) {
-        paste0(
-          "Describe a residual stage with plan_residual(), and build ",
-          "rule_residual() once the model is fitted."
-        )
-      } else {
-        "Report the screen itself once it has run."
-      },
-      call. = FALSE
-    )
-  }
-  invisible(NULL)
-}
-
-.check_plan_participants <- function(participants) {
-  .stopif(
-    inherits(participants, "rtprep_participants"),
-    paste0(
-      "'participants' is the table from screen_participants(), which a plan ",
-      "cannot have. Pass the criteria, such as participant_lost(0.2), or a ",
-      "list of them."
-    )
-  )
-  .check_criteria(participants)
-}
-
 .plan_clauses <- function(rule, groups, criteria, table_by, entries,
                           citations, policy, threshold) {
   scoped <- .fitted_outside(rule)
@@ -123,7 +111,20 @@ report_screening.rtprep_rule <- function(x, groups = NULL, participants = NULL,
     ))
   }
 
-  people <- if (!is.null(criteria)) .plan_participants(criteria)
+  people <- NULL
+  if (!is.null(criteria)) {
+    built <- lapply(
+      criteria, .participant_clause,
+      n = NULL, fit = NULL, has_keep = TRUE, planned = TRUE
+    )
+    people <- list(
+      text = paste0(
+        "Participants will be excluded: ",
+        paste(vapply(built, function(b) b$text, ""), collapse = "; "), "."
+      ),
+      notes = unlist(lapply(built, function(b) b$notes), use.names = FALSE)
+    )
+  }
   notes <- c(notes, people$notes)
   if (!inherits(rule, "rtprep_rule_none")) {
     out$residuals <- .residual_text(
@@ -164,18 +165,4 @@ report_screening.rtprep_rule <- function(x, groups = NULL, participants = NULL,
     out$citations <- .citation_clause(rule, entries, citations)
   }
   list(clauses = out, notes = notes)
-}
-
-.plan_participants <- function(criteria) {
-  built <- lapply(
-    criteria, .participant_clause,
-    n = NULL, fit = NULL, has_keep = TRUE, planned = TRUE
-  )
-  list(
-    text = paste0(
-      "Participants will be excluded: ",
-      paste(vapply(built, function(b) b$text, ""), collapse = "; "), "."
-    ),
-    notes = unlist(lapply(built, function(b) b$notes), use.names = FALSE)
-  )
 }

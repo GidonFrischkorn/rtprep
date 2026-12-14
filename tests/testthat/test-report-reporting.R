@@ -48,12 +48,12 @@ test_that("the data, the remaining trials and the participants are counted", {
   expect_no_match(bare$text, "participant|remained|The data")
 })
 
-test_that("a participant is counted where a trial was screened", {
+test_that("every participant whose trials were passed in is counted", {
   d <- small()
   d$rt[d$id == "b"] <- NA
   scr <- small_screen(d)
   rep <- report_screening(scr, groups = small_groups, id = "participant")
-  expect_match(rep$text, "The data comprised 1 participant and 10 trials.",
+  expect_match(rep$text, "The data comprised 2 participants and 10 trials.",
     fixed = TRUE
   )
   one <- data.frame(id = "a", cond = "x", rt = 0.5)
@@ -350,4 +350,109 @@ test_that("a dropped sentence about participants follows the existing order", {
   expect_no_match(short$text, "met more than one criterion")
   expect_match(short$text, "The final sample comprised", fixed = TRUE)
   expect_match(short$text, "Of the 800 trials", fixed = TRUE)
+})
+
+test_that("a participant with every trial missing is counted either way", {
+  d <- small()
+  d$rt[d$id == "b"] <- NA
+  scr <- small_screen(d)
+  tab <- screen_participants(d$id, participant_trials(1), keep = scr$.keep)
+  alone <- report_screening(scr, groups = small_groups, id = "participant")
+  both <- report_screening(
+    scr,
+    groups = small_groups, id = "participant", participants = tab
+  )
+  expect_match(alone$text, "The data comprised 2 participants and 10 trials.",
+    fixed = TRUE
+  )
+  expect_match(both$text, "The data comprised 2 participants and 10 trials.",
+    fixed = TRUE
+  )
+})
+
+test_that("an id the screen was not grouped by is ignored, with a note", {
+  d <- small()
+  scr <- rt_screen(d$rt, rule_cutoff(0.2, 3))
+  rep <- report_screening(scr, groups = "participant", id = "participant")
+  expect_no_match(rep$text, "0 participants")
+  expect_match(rep$text, "The data comprised 10 trials.", fixed = TRUE)
+  expect_match(paste(rep$notes, collapse = " "), "'id' is not used")
+})
+
+test_that("the data-frame method takes citations, table_by and participants", {
+  d <- small()
+  scr <- small_screen(d)
+  flat <- cbind(d, scr[c(".keep", ".prob", ".rule", ".reason")])
+  by <- c("id", "cond")
+  rule <- rule_cutoff(0.2, 3)
+  tab <- screen_participants(d$id, participant_lost(0.3), keep = flat$.keep)
+  with_table <- report_screening(
+    flat, rule,
+    groups = by, table_by = "cond", participants = tab
+  )
+  expect_s3_class(with_table$table, "data.frame")
+  expect_identical(with_table$final$n_participants, 1L)
+  expect_match(with_table$text, "The final sample comprised 1 participant",
+    fixed = TRUE
+  )
+  bare <- report_screening(flat, rule, groups = by)
+  expect_null(bare$table)
+  expect_false(identical(with_table$text, bare$text))
+  mad <- rule_mad(2.5)
+  cited <- report_screening(flat, mad, groups = by, citations = "pandoc")
+  expect_match(cited$text, "@leys2013", fixed = TRUE)
+  plain <- report_screening(flat, mad, groups = by)
+  expect_no_match(plain$text, "@leys2013", fixed = TRUE)
+  expect_error(
+    report_screening(flat, mad, groups = by, citations = "x"),
+    "should be one of"
+  )
+})
+
+test_that("the final sentence comes after the participant sentences", {
+  d <- small()
+  scr <- small_screen(d)
+  rep <- report_screening(
+    scr,
+    groups = small_groups, id = "participant",
+    participants = small_table(scr, d)
+  )
+  at <- function(pattern) regexpr(pattern, rep$text, fixed = TRUE)[[1L]]
+  expect_gt(at("The final sample"), at("Participant-level criteria"))
+  expect_gt(at("The final sample"), at("Of the 10 trials"))
+})
+
+test_that("a table that kept fewer trials than the screen did is refused", {
+  d <- small()
+  scr <- small_screen(d)
+  fewer <- scr$.keep
+  fewer[which(fewer)[1L]] <- FALSE
+  tab <- screen_participants(d$id, participant_lost(0.3), keep = fewer)
+  expect_error(
+    report_screening(scr, groups = small_groups, participants = tab),
+    "was not made from this screen"
+  )
+})
+
+test_that("a trial without an identifier does not break the table check", {
+  d <- small()
+  d$id[3L] <- NA
+  scr <- small_screen(d)
+  tab <- screen_participants(d$id, participant_lost(0.5), keep = scr$.keep)
+  rep <- report_screening(scr, groups = small_groups, participants = tab)
+  expect_match(rep$text, "The final sample comprised", fixed = TRUE)
+  expect_match(rep$text, "carried no participant identifier", fixed = TRUE)
+})
+
+test_that("a participants table accepts and checks citations", {
+  d <- small()
+  scr <- small_screen(d)
+  tab <- small_table(scr, d)
+  expect_identical(
+    report_screening(tab, citations = "pandoc")$text,
+    report_screening(tab)$text
+  )
+  expect_error(
+    report_screening(tab, citations = "bogus"), "should be one of"
+  )
 })
