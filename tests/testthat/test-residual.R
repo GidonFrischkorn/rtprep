@@ -299,8 +299,12 @@ test_that("the staged report names the model and claims no more", {
   expect_no_match(txt, "each stage estimated on the trials")
   expect_no_match(txt, "Baayen")
   expect_no_match(txt, "computed separately")
-  # whether the model read accuracy is not something the screen knows
-  expect_no_match(txt, "accuracy")
+  # whether the model read accuracy is not something the screen knows, so the
+  # sentence is about the first stage only
+  expect_match(txt, "The first stage's criterion did not read accuracy.",
+    fixed = TRUE
+  )
+  expect_no_match(txt, "error trials passed")
   expect_match(txt, "Of the exclusions, [0-9]+ were outliers and ")
 
   expect_null(attr(rule, "references"))

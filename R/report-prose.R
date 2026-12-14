@@ -34,29 +34,40 @@
   )
 }
 
-.rule_sentence <- function(x, depth = 1L) {
+.rule_sentence <- function(x, depth = 1L, tense = "past") {
   verb <- sub("^rtprep_rule_", "", class(x)[1L])
+  future <- identical(tense, "future")
+  screened <- if (future) {
+    "Response times will be screened"
+  } else {
+    "Response times were screened"
+  }
   if (is.null(.components(x))) {
     return(if (identical(verb, "none")) {
-      "No screening rule was applied to the response times"
+      paste0(
+        "No screening rule ", if (future) "will be" else "was",
+        " applied to the response times"
+      )
     } else {
-      paste0("Response times were screened with ", .rule_phrase(x, depth + 1L))
+      paste0(screened, " with ", .rule_phrase(x, depth + 1L))
     })
   }
   parts <- .component_phrases(x, depth)
+  flagged <- if (future) "flag it" else "flagged it"
   switch(verb,
     all = paste0(
-      "Response times were screened with ", .join_prose(parts, "or"),
+      screened, " with ", .join_prose(parts, "or"),
       ", a trial being excluded when ",
-      if (length(parts) == 2L) "either" else "any", " of them flagged it"
+      if (length(parts) == 2L) "either" else "any", " of them ",
+      if (future) "flags it" else flagged
     ),
     any = paste0(
-      "Response times were screened with ", .join_prose(parts, "and"),
+      screened, " with ", .join_prose(parts, "and"),
       ", a trial being excluded only when ",
-      if (length(parts) == 2L) "both" else "all", " of them flagged it"
+      if (length(parts) == 2L) "both" else "all", " of them ", flagged
     ),
     then = paste0(
-      "Response times were screened in ",
+      screened, " in ",
       if (length(parts) <= 12L) {
         c(
           "one", "two", "three", "four", "five", "six",
@@ -69,7 +80,10 @@
       paste(parts[-1L], collapse = ", then "),
       # a criterion fixed outside the screen was not estimated on them
       if (!.fitted_outside(x)) {
-        ", each stage estimated on the trials the previous stages left"
+        paste0(
+          ", each stage estimated on the trials the previous stages ",
+          if (future) "leave" else "left"
+        )
       }
     )
   )
@@ -87,4 +101,66 @@
     return(0L)
   }
   1L + max(vapply(rule$rules, .rule_depth, integer(1)))
+}
+
+.ordinal <- function(i) {
+  ordinals <- c(
+    "first", "second", "third", "fourth", "fifth", "sixth",
+    "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"
+  )
+  if (i <= 12L) ordinals[i] else paste0(i, "th")
+}
+
+# Beside a criterion fixed outside the screen, the sentences that speak for
+# "the criteria" (where they were computed, whether they read accuracy, what
+# describes them) are about the other criteria only. This says which: NULL
+# when no component was fitted outside, otherwise the subject of the sentence
+# and its number. `estimating` restricts it to the criteria that estimate
+# something, for the sentence about where that was done.
+.scope <- function(rule, estimating = FALSE) {
+  if (!.fitted_outside(rule)) {
+    return(NULL)
+  }
+  counts <- function(r) {
+    isTRUE(attr(r, "fitted_outside")) ||
+      (estimating && identical(attr(r, "estimates"), FALSE))
+  }
+  leaves <- .leaf_rules(rule)
+  outside <- Filter(function(r) isTRUE(attr(r, "fitted_outside")), leaves)
+  n_others <- sum(!vapply(leaves, counts, NA))
+  if (n_others == 0L) {
+    return(list(n = 0L, subject = NULL))
+  }
+  parts <- rule$rules
+  single_stages <- all(vapply(parts, function(p) is.null(.components(p)), NA))
+  if (inherits(rule, "rtprep_rule_then") && single_stages) {
+    idx <- which(!vapply(parts, counts, NA))
+    return(list(n = length(idx), subject = if (length(idx) == 1L) {
+      paste0("The ", .ordinal(idx), " stage's criterion")
+    } else {
+      paste0(
+        "The criteria of the ", .join_prose(vapply(idx, .ordinal, "")),
+        " stages"
+      )
+    }))
+  }
+  from_values <- vapply(outside, function(r) !is.null(r$source), NA)
+  kind <- if (!any(from_values)) {
+    "residuals"
+  } else if (all(from_values)) {
+    "the supplied values"
+  } else {
+    "residuals and on supplied values"
+  }
+  many <- length(outside) > 1L
+  list(n = n_others, subject = paste0(
+    "Apart from the ", if (many) "criteria" else "criterion", " on ", kind,
+    ", the criteri", if (n_others > 1L) "a" else "on"
+  ))
+}
+
+# "was" or "were" in the tense of the paragraph; `be` is the form that agrees
+# with the number of criteria the sentence speaks for.
+.be <- function(many, tense) {
+  if (identical(tense, "future")) "will be" else if (many) "were" else "was"
 }

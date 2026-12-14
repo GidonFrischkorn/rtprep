@@ -11,6 +11,12 @@ report.rtprep_screen <- function(x, ...) {
 
 #' @exportS3Method report::report
 #' @rdname report_screening
+report.rtprep_rule <- function(x, ...) {
+  .as_report_object(report_screening(x, ...))
+}
+
+#' @exportS3Method report::report
+#' @rdname report_screening
 report.rtprep_report <- function(x, ...) {
   .as_report_object(x)
 }
@@ -28,7 +34,9 @@ report.rtprep_participants <- function(x, ...) {
     !requireNamespace("report", quietly = TRUE),
     "The 'report' package is needed for report()."
   )
-  line <- if (!is.null(rep$n_participants)) {
+  line <- if (identical(rep$tense, "future")) {
+    "screening plan"
+  } else if (!is.null(rep$n_participants)) {
     sprintf(
       "%d of %d participants excluded (%.1f%%)",
       rep$n_participants_excluded, rep$n_participants,

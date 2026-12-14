@@ -17,6 +17,10 @@
 #' rule and forgetting to edit the paragraph is not a way to publish a wrong
 #' Methods section.
 #'
+#' Given a rule instead of a screen, it writes the plan: the same sentence about
+#' the criterion in the future tense, with no number that is not a parameter of
+#' the rule, for a preregistration written before the data exist.
+#'
 #' @details
 #' The counts separate what the rule excluded from what was never screened.
 #' Trials with a missing response time, a missing grouping key, or (for a rule
@@ -34,6 +38,32 @@
 #' columns. It recomputes the per-cell counts from `.keep` and those columns,
 #' which needs no refitting and gives the same answer.
 #'
+#' @section A plan before the data exist:
+#' `report_screening(rule)` writes the paragraph for a preregistration. The
+#' rule sentence is the one of the report in the future tense; it states what
+#' will be reported afterwards, and that trials without a usable response time
+#' or grouping key will be excluded before screening. It states no count: there
+#' are no trials, cells or percentages yet. A rule built from data (the labels
+#' of [rule_oracle()], the residuals of [rule_residual()]) is refused, since the
+#' plan is written before the data exist. A residual stage is planned with
+#' [plan_residual()].
+#'
+#' @section Citations in a manuscript:
+#' With `citations = "pandoc"` the sources are `@key` in the text, and
+#' `toBibtex()` of the report is the file to cite them from. The keys are the
+#' package's own (`leys2013`): a bibliography of yours that has the same key
+#' with other content is yours to reconcile. A key that is not a valid pandoc
+#' key, such as one with a space, given to [rule_custom()] in `references`, is
+#' an error.
+#'
+#' @section Participants and the final numbers:
+#' With `participants`, the sentences of the table follow the trial screen and
+#' the paragraph ends with the participants and trials that remained. The trials
+#' are counted from the screen's cells when `id` is given, and from the table
+#' when it was made with `keep` set to the screen's `.keep`; a table that does
+#' not match the screen is an error. A table made without `keep` has its
+#' criteria computed on the trials as given, which the paragraph says.
+#'
 #' @section What it does not claim:
 #' The reference list names the sources for the criteria used and the standard
 #' caveats on them, which are not the same thing: `rule_sd()` cites Miller
@@ -41,6 +71,9 @@
 #' whose argument is that the mean and standard deviation are the wrong choice.
 #' Read the sentence as a pointer to the literature, not as an endorsement.
 #' `toBibtex()` on the result gives the entries.
+#'
+#' The paragraph does not justify the criterion, describe the analysis, say that
+#' a plan was followed, or claim a refit.
 #'
 #' For a screen with [rule_residual()] the paragraph names the model's family,
 #' class and formula, the number of trials it was fitted to and the criterion,
@@ -51,8 +84,9 @@
 #' knows.
 #'
 #' @param x A screening result from [rt_screen()], a data frame carrying its
-#'   four columns, or the table from [screen_participants()], which has its own
-#'   sentences with their counts; of the arguments below it takes `max_words`.
+#'   four columns, the table from [screen_participants()], which has its own
+#'   sentences with their counts and takes `max_words` of the arguments below,
+#'   or a rule object, for the plan.
 #' @param rule The rule that produced the screen. Optional for an
 #'   [rt_screen()] result, which carries it; required for a data frame, where
 #'   it cannot be recovered.
@@ -60,20 +94,53 @@
 #'   sentence that says what the criterion was computed within. Optional for an
 #'   [rt_screen()] result when `.by` was a data frame or a named list, which
 #'   supplies them. For a data frame these must be columns of `x`, since their
-#'   values are needed to rebuild the cells.
+#'   values are needed to rebuild the cells. For a plan, the variables the
+#'   criterion will be computed within; without them the plan cannot say where,
+#'   and a note says so.
+#' @param id The name of the grouping variable that identifies participants,
+#'   one of `groups`. It lets the paragraph count participants, and with
+#'   `participants` it is checked against the table. Without `id` or
+#'   `participants` the paragraph names no participant and no final number.
+#' @param participants For a screen or a data frame, the table from
+#'   [screen_participants()]: its sentences are added after the trial screen,
+#'   and the paragraph ends with the final numbers of participants and trials.
+#'   For a plan, a participant criterion or a list of them, such as
+#'   [participant_lost()].
+#' @param table_by Names of grouping variables, a subset of `groups`, over
+#'   which to report the counts as a table: `$table` of the result, and for a
+#'   plan the promise that the counts will be reported per these variables.
+#' @param citations `"text"` (the default) writes the sources in prose, as
+#'   author and year. `"pandoc"` writes them as the keys of the BibTeX entries
+#'   in `toBibtex()` of the result, `@leys2013`, for a Quarto or R Markdown
+#'   manuscript. Nothing else in the paragraph changes.
 #' @param policy,threshold The exclusion policy the screen was run under. Read
 #'   from the object where it carries them; pass them for a data frame if they
-#'   were not left at the defaults.
+#'   were not left at the defaults. In a plan, the policy the screen will use.
 #' @param max_words A guard on the length of the paragraph. Optional clauses
 #'   are dropped, lowest priority first, rather than any sentence being
-#'   truncated.
+#'   truncated. Sentences that carry a number or a commitment are never
+#'   dropped, so the paragraph can be longer than `max_words`.
 #' @param ... Ignored.
 #'
 #' @return An object of class `rtprep_report`: a list whose `text` element is
 #'   the paragraph, carrying alongside it every number the paragraph quotes
 #'   (`n_trials`, `n_missing`, `n_screened`, `n_excluded`, `prop_excluded`,
 #'   `reasons`, `cells`, `words`), the `fits` table it read them from, the rule,
-#'   the reference keys and their `bibliography`, and any `notes`.
+#'   the reference keys and their `bibliography`, any `notes`, and `tense`,
+#'   `"past"` for a screen and `"future"` for a plan. A plan has no counts: its
+#'   elements are the text, the rule, the groups, the references and the notes.
+#'
+#'   With `id` or `participants`, `participants` is a list of the number of
+#'   participants (`n`) and, with a table, `n_excluded`, `n_kept` and the
+#'   per-criterion `criteria`, and `final` the participants and trials that
+#'   remained (`n_participants`, `n_trials`, the latter `NULL` when it cannot
+#'   be counted). With `table_by`, `table` is a data frame, one row per
+#'   combination of those variables, with the columns of [screen_counts()]: the
+#'   counts of `counts` summed over the other grouping variables, with
+#'   `prop_dropped` recomputed from the sums, ready for [knitr::kable()],
+#'   [tinytable::tt()] or [papaja::apa_table()]. Its sums are the paragraph's
+#'   totals: `n_trials` adds to `n_screened`, `n_dropped` to `n_excluded`,
+#'   `n_missing` to `n_missing`, and each reason column to that reason's count.
 #'
 #'   `cells` is one row, `n` (cells), `fitted` (cells with trials) and the
 #'   `min` and `max` of the per-cell proportion dropped: the spread, not a
@@ -113,9 +180,12 @@
 #' [screen_counts()] there, or call `report_screening()` with the rule.
 #'
 #' @seealso [rt_screen()] for the screen, [screen_fits()] for the per-cell table
-#'   the counts come from, and [rtprep_report] for the print and BibTeX methods.
+#'   the counts come from, [rtprep_report] for the print and BibTeX methods,
+#'   [screen_participants()] for the participants table, and [plan_residual()]
+#'   for a residual stage in a plan.
 #'
 #' @examples
+#' # a manuscript: the screen that was run
 #' scr <- rt_screen(rt_example$rt, rule_mad(2.5), .by = rt_example$id)
 #' report_screening(scr, groups = "participant")
 #'
@@ -128,6 +198,40 @@
 #' rep$n_excluded
 #' rep$cells
 #'
+#' # a preregistration: the rule alone, before there are data
+#' plan <- rule_all(rule_mad(2.5), rule_cutoff(0.2))
+#' report_screening(plan, groups = c("participant", "condition"))
+#'
+#' # a residual stage in a plan
+#' report_screening(
+#'   rule_then(rule_cutoff(0.3, 3), plan_residual("log_rt ~ condition")),
+#'   groups = "participant"
+#' )
+#'
+#' # sources as pandoc keys, and the BibTeX file they are cited from
+#' keyed <- report_screening(scr, citations = "pandoc")
+#' keyed$text
+#' utils::toBibtex(keyed)
+#'
+#' # the table of counts per condition
+#' by <- rt_example[c("id", "condition")]
+#' scr2 <- rt_screen(rt_example$rt, rule_mad(2.5), .by = by)
+#' rep2 <- report_screening(scr2, groups = c("participant", "condition"),
+#'   table_by = "condition")
+#' rep2$table
+#' if (requireNamespace("knitr", quietly = TRUE)) {
+#'   knitr::kable(rep2$table)
+#' }
+#'
+#' # participants: the exclusion sentences and the final numbers
+#' tab <- screen_participants(
+#'   rt_example$id,
+#'   list(participant_accuracy(0.88, trials = "kept"), participant_lost(0.10)),
+#'   response = rt_example$response, keep = scr2$.keep
+#' )
+#' report_screening(scr2, groups = c("participant", "condition"),
+#'   id = "participant", participants = tab)
+#'
 #' @export
 report_screening <- function(x, ...) UseMethod("report_screening")
 
@@ -135,7 +239,12 @@ report_screening <- function(x, ...) UseMethod("report_screening")
 #' @export
 # nolint start: object_length_linter.
 report_screening.rtprep_screen <- function(x, rule = NULL, groups = NULL,
-                                           max_words = 300L, ...) {
+                                           max_words = 300L, id = NULL,
+                                           participants = NULL,
+                                           table_by = NULL,
+                                           citations = c("text", "pandoc"),
+                                           ...) {
+  citations <- match.arg(citations)
   fits <- attr(x, "fits")
   # rt_screen() always attaches a fits table, so a missing one means this came
   # out of row subsetting. Reporting anyway would quote counts for rows that
@@ -165,6 +274,7 @@ report_screening.rtprep_screen <- function(x, rule = NULL, groups = NULL,
   cell_id <- attr(x, "group_id")
   indexed <- !is.null(cell_id) && length(cell_id) == nrow(x)
   built <- list(counts = NULL, note = NULL)
+  keys <- NULL
   if (indexed) {
     keys <- attr(x, "group_keys")
     if (!is.null(keys) && !is.null(groups)) names(keys) <- groups
@@ -181,7 +291,9 @@ report_screening.rtprep_screen <- function(x, rule = NULL, groups = NULL,
     prob = x$.prob, groups = groups,
     policy = attr(x, "policy") %||% "threshold",
     threshold = attr(x, "threshold") %||% 0.5,
-    max_words = max_words, staged = TRUE
+    max_words = max_words, staged = TRUE, citations = citations, id = id,
+    participants = participants, table_by = table_by, counts = counts,
+    trial_keys = if (indexed && !is.null(keys)) keys[cell_id, , drop = FALSE]
   )
   rep["counts"] <- list(counts)
   if (!indexed) {
@@ -202,7 +314,11 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
                                           "threshold", "probabilistic"
                                         ),
                                         threshold = 0.5,
-                                        max_words = 300L, ...) {
+                                        max_words = 300L, id = NULL,
+                                        participants = NULL, table_by = NULL,
+                                        citations = c("text", "pandoc"),
+                                        ...) {
+  citations <- match.arg(citations)
   needed <- c(".keep", ".prob", ".rule", ".reason")
   missing_cols <- setdiff(needed, names(x))
   .stopif(
@@ -256,6 +372,9 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     key$labels, idx_by_group, x$.keep, vector("list", length(key$labels))
   )
 
+  built <- .report_counts(
+    x$.keep, x$.reason, if (is.null(groups)) NULL else x[groups]
+  )
   rep <- .report_core(
     rule = rule, keep = x$.keep, reason = x$.reason, fits = fits,
     prob = x$.prob, groups = .resolve_groups(groups, key$names, nrow(fits)),
@@ -263,10 +382,9 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     max_words = max_words,
     # the r1_n_flagged columns do not survive mutate(), so a staged rule cannot
     # report its per-stage counts here
-    staged = FALSE
-  )
-  built <- .report_counts(
-    x$.keep, x$.reason, if (is.null(groups)) NULL else x[groups]
+    staged = FALSE, citations = citations, id = id,
+    participants = participants, table_by = table_by, counts = built$counts,
+    trial_keys = if (is.null(groups)) NULL else x[groups]
   )
   rep["counts"] <- list(built$counts)
   rep$notes <- c(rep$notes, built$note)
@@ -370,9 +488,12 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 }
 
 .report_core <- function(rule, keep, reason, fits, prob, groups,
-                         policy, threshold, max_words, staged) {
+                         policy, threshold, max_words, staged,
+                         citations = "text", id = NULL, participants = NULL,
+                         table_by = NULL, counts = NULL, trial_keys = NULL) {
   .check_count(max_words, "max_words")
   rule <- .refresh_rule(rule)
+  .stop_if_planned(rule)
   # a residual rule describes one model and the trials it was built for; with
   # another screen's trials it would be reported as that screen's
   for (r in .residual_leaves(rule)) {
@@ -411,30 +532,8 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
       max = if (any(ok)) max(fits$prop_dropped[ok]) else NA_real_
     )
   )
-  notes <- character()
+  notes <- .rule_notes(rule)
 
-  if (.rule_depth(rule) >= 3L) {
-    notes <- c(notes, paste0(
-      "The rule nests more than two levels deep, so the innermost ",
-      "combination is named by its label rather than described. ",
-      "See ?rules_compose."
-    ))
-  }
-  leaves <- .leaf_rules(rule)
-  unworded <- vapply(leaves, function(r) is.null(attr(r, "phrase")), NA)
-  cited <- vapply(leaves, function(r) !is.null(attr(r, "references")), NA)
-  if (any(unworded & !cited)) {
-    notes <- c(notes, paste0(
-      "One rule in this screen is not from rtprep's own roster, so it is ",
-      "named by its label and carries no reference."
-    ))
-  }
-  if (any(unworded & cited)) {
-    notes <- c(notes, paste0(
-      "One rule in this screen has no wording of its own, so it is named by ",
-      "its label."
-    ))
-  }
   if (!staged && inherits(rule, "rtprep_rule_then")) {
     notes <- c(notes, paste0(
       "Per-stage counts are not available from a data frame, because the ",
@@ -450,12 +549,36 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     ))
   }
 
+  .check_table_by(table_by, groups)
+  .check_id(id, groups)
+  people <- .report_people(
+    id, participants, counts, keep, groups, num$n_total
+  )
+  notes <- c(notes, people$notes)
+  table <- NULL
+  if (!is.null(table_by)) {
+    if (is.null(counts) || is.null(trial_keys)) {
+      notes <- c(notes, paste0(
+        "'table' is NULL because the screen has no per-cell counts (see ",
+        "'counts')."
+      ))
+    } else {
+      table <- screen_counts(keep, reason, .by = trial_keys[table_by])
+    }
+  }
+
   entries <- .rule_entries(rule)
+  if (identical(citations, "pandoc")) {
+    .check_pandoc_keys(rule, entries)
+  }
   clauses <- .report_clauses(
-    rule, num, groups, prob, policy, threshold, fits, entries, staged
+    rule, num, groups, prob, policy, threshold, fits, entries, staged,
+    citations, people
   )
   clauses <- .report_assemble(
-    clauses, c("cells_empty", "stages", "citations"), max_words
+    clauses,
+    c("cells_empty", "stages", "not_evaluated", "overlap", "citations"),
+    max_words
   )
   text <- paste(unlist(clauses), collapse = " ")
   # the lists and the BibTeX name what the paragraph cites, so they follow the
@@ -464,7 +587,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     entries <- list()
   }
 
-  structure(
+  rep <- structure(
     list(
       text = text,
       n_trials = num$n_total,
@@ -489,23 +612,239 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
         utils::bibentry()
       },
       words = .word_count(text),
-      notes = notes
+      notes = notes,
+      tense = "past"
     ),
     class = "rtprep_report"
+  )
+  if (!is.null(people$numbers)) {
+    rep["participants"] <- list(people$numbers$participants)
+    rep["final"] <- list(people$numbers$final)
+  }
+  if (!is.null(table_by)) {
+    rep["table"] <- list(table)
+  }
+  rep
+}
+
+# What a rule says of itself that is not a sentence: notes for the reader of
+# the report, shared by a report and a plan.
+.rule_notes <- function(rule) {
+  notes <- character()
+  if (.rule_depth(rule) >= 3L) {
+    notes <- c(notes, paste0(
+      "The rule nests more than two levels deep, so the innermost ",
+      "combination is named by its label rather than described. ",
+      "See ?rules_compose."
+    ))
+  }
+  leaves <- .leaf_rules(rule)
+  unworded <- vapply(leaves, function(r) is.null(attr(r, "phrase")), NA)
+  cited <- vapply(leaves, function(r) !is.null(attr(r, "references")), NA)
+  if (any(unworded & !cited)) {
+    notes <- c(notes, paste0(
+      "One rule in this screen is not from rtprep's own roster, so it is ",
+      "named by its label and carries no reference."
+    ))
+  }
+  if (any(unworded & cited)) {
+    notes <- c(notes, paste0(
+      "One rule in this screen has no wording of its own, so it is named by ",
+      "its label."
+    ))
+  }
+  notes
+}
+
+.check_table_by <- function(table_by, groups) {
+  if (is.null(table_by)) {
+    return(invisible(NULL))
+  }
+  .check_groups(table_by)
+  .stopif(
+    is.null(groups) || !all(table_by %in% groups),
+    paste0(
+      "'table_by' must be a subset of the grouping variables ('groups'); ",
+      "got ", paste0("'", table_by, "'", collapse = ", "), "."
+    )
+  )
+  invisible(NULL)
+}
+
+.check_id <- function(id, groups) {
+  if (is.null(id)) {
+    return(invisible(NULL))
+  }
+  .stopif(
+    !is.character(id) || length(id) != 1L || is.na(id) || !nzchar(id) ||
+      is.null(groups) || !id %in% groups,
+    paste0(
+      "'id' must name one of the grouping variables ('groups'), the one that ",
+      "identifies participants."
+    )
+  )
+  invisible(NULL)
+}
+
+# The sentences about participants and the numbers behind them, for a report
+# that was given `id`, a participants table, or both. NULL when neither.
+.report_people <- function(id, tab, counts, keep, groups, n_total) {
+  if (is.null(id) && is.null(tab)) {
+    return(NULL)
+  }
+  notes <- character()
+  key <- NULL
+  seen_ids <- NULL
+  if (!is.null(id)) {
+    if (is.null(counts)) {
+      notes <- c(notes, paste0(
+        "'id' is not used because the screen has no per-cell counts (see ",
+        "'counts'), so no participant is counted from it."
+      ))
+    } else {
+      key <- as.character(counts[[id]])
+      seen_ids <- unique(key[!is.na(key) & counts$n_trials > 0L])
+    }
+  }
+
+  parts <- NULL
+  n_participants <- if (!is.null(seen_ids)) length(seen_ids)
+  if (!is.null(tab)) {
+    .stopif(
+      !inherits(tab, "rtprep_participants"),
+      "A screen takes 'participants' as the table from screen_participants()."
+    )
+    parts <- .participants_parts(tab)
+    n_participants <- nrow(tab)
+    .check_table_matches(tab, keep, n_total)
+    if (!is.null(key)) {
+      held <- unique(key[!is.na(key)])
+      listed <- as.character(tab$id)
+      differ <- c(setdiff(listed, held), setdiff(held, listed))
+      .stopif(
+        length(differ) > 0L,
+        paste0(
+          "'participants' and the screen do not hold the same participants; ",
+          "'", differ[1L], "' is in only one of them. The table was not made ",
+          "from this screen."
+        )
+      )
+    }
+  }
+
+  sentences <- list()
+  sentences$data <- paste0(
+    "The data comprised ",
+    if (!is.null(n_participants)) {
+      paste0(
+        n_participants, " ", .plural(n_participants, "participant"), " and "
+      )
+    },
+    n_total, " ", .plural(n_total, "trial"), "."
+  )
+  sentences$remained <- paste0(
+    "Of the ", n_total, " ", .plural(n_total, "trial"), ", ", sum(keep),
+    " remained."
+  )
+  final <- NULL
+  if (!is.null(parts)) {
+    for (nm in c("total", "passed", "overlap", "not_evaluated", "missing_id")) {
+      sentences[[nm]] <- parts$sentences[[nm]]
+    }
+    notes <- c(notes, parts$notes)
+    n_kept <- sum(tab$.keep)
+    n_final <- if (n_kept == 0L) {
+      0L
+    } else if (!is.null(key)) {
+      kept_ids <- as.character(tab$id[tab$.keep])
+      in_kept <- !is.na(key) & key %in% kept_ids
+      sum((counts$n_trials - counts$n_dropped)[in_kept])
+    } else if ("n_kept" %in% names(tab)) {
+      sum(tab$n_kept[tab$.keep])
+    }
+    sentences$final <- if (n_kept == 0L) {
+      "No participant remained."
+    } else {
+      paste0(
+        "The final sample comprised ", n_kept, " ",
+        .plural(n_kept, "participant"),
+        if (!is.null(n_final)) {
+          paste0(" and ", n_final, " ", .plural(n_final, "trial"))
+        },
+        "."
+      )
+    }
+    final <- list(n_participants = n_kept, n_trials = n_final)
+  }
+  numbers <- list(
+    participants = if (is.null(parts)) {
+      list(n = n_participants)
+    } else {
+      list(
+        n = n_participants, n_excluded = parts$numbers$n_excluded,
+        n_kept = n_kept, criteria = parts$numbers$criteria
+      )
+    },
+    final = final
+  )
+  list(sentences = sentences, notes = notes, numbers = numbers)
+}
+
+# A table from another screen would put another study's participants into this
+# paragraph. The trial totals must agree, and a table made with the trial
+# screen's decision must keep as many trials as the screen kept; trials with no
+# participant identifier are in neither count of the table, so only then is the
+# kept total allowed to differ.
+.check_table_matches <- function(tab, keep, n_total) {
+  input <- attr(tab, "input")
+  n_no_id <- input$n_missing_id
+  different <- sum(tab$n_trials) + n_no_id != n_total
+  if ("n_kept" %in% names(tab)) {
+    n_kept <- sum(tab$n_kept)
+    different <- different || n_kept > sum(keep) ||
+      (n_no_id == 0L && n_kept != sum(keep))
+  }
+  .stopif(
+    different,
+    paste0(
+      "'participants' was not made from this screen: its trial counts do not ",
+      "match the screen's. Make the table from the same trials and, for the ",
+      "final numbers, with keep = the screen's .keep."
+    )
   )
 }
 
 .report_clauses <- function(rule, num, groups, prob, policy, threshold,
-                            fits, entries, staged) {
+                            fits, entries, staged, citations = "text",
+                            people = NULL) {
   cells <- num$cells
   has_grouping <- .estimates_per_group(rule) && cells$n > 1L
+  scoped <- .fitted_outside(rule)
   out <- list()
+  s <- people$sentences
 
+  out$data <- s$data
   out$rule <- paste0(
     .rule_sentence(rule, 1L),
-    if (has_grouping) paste0(", ", .grouping_clause(rule, groups, cells$n)),
+    if (has_grouping && !scoped) {
+      paste0(", ", .grouping_clause(rule, groups, cells$n))
+    },
     "."
   )
+  if (has_grouping && scoped) {
+    out$grouping <- .grouping_sentence(rule, groups, cells$n)
+  }
+
+  # what the paragraph says of the participants and of what remained comes
+  # after the trial screen, wherever that screen's own sentences end
+  closing <- function(out) {
+    out$remained <- s$remained
+    for (nm in c("total", "passed", "overlap", "not_evaluated", "missing_id")) {
+      out[[nm]] <- s[[nm]]
+    }
+    out$final <- s$final
+    out
+  }
 
   # rule_none() removes nothing by construction, so counting what it removed,
   # naming the reasons it gave and citing its sources would all be noise. Only
@@ -514,7 +853,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     if (num$n_missing > 0L) {
       out$missing <- .missing_clause(num)
     }
-    return(out)
+    return(closing(out))
   }
 
   # nothing was screened at all, so there is no drop rate to report and the
@@ -524,12 +863,12 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
       "None of the ", num$n_total, " trials had a usable response time and ",
       "grouping key, so the criterion never ran."
     )
-    return(out)
+    return(closing(out))
   }
 
   if (staged) {
     out$stages <- .stage_clause(rule, fits)
-    out$residuals <- .residual_clauses(rule, fits)
+    out$residuals <- .residual_text(.residual_clauses(rule, fits))
   }
 
   out$amount <- .amount_clause(num, has_grouping)
@@ -576,21 +915,8 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     out$missing <- .missing_clause(num)
   }
 
-  # agreement follows the number of rules applied, not the number of papers
-  plural <- length(.leaf_rules(rule)) > 1L
-  out$accuracy <- if (isTRUE(attr(rule, "needs_response"))) {
-    paste0(
-      "The screen read accuracy, so the exclusions and any accuracy computed ",
-      "after them are not independent."
-    )
-  } else if (!.fitted_outside(rule)) {
-    # whether a model fitted outside the screen read accuracy is not known here
-    paste0(
-      "The criteri", if (plural) "a did" else "on did",
-      " not read accuracy, so error trials passed through the screen on ",
-      "their response times alone."
-    )
-  }
+  out <- closing(out)
+  out$accuracy <- .accuracy_clause(rule, "past")
 
   # A deterministic rule at the default threshold has nothing to say about the
   # policy: the probabilities are 0 and 1 and any cut between them gives the
@@ -609,14 +935,87 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   }
 
   if (length(entries) > 0L) {
-    out$citations <- paste0(
-      "The criteri", if (plural) "a are" else "on is", " described by ",
-      .join_prose(vapply(entries, .ref_cite, character(1), USE.NAMES = FALSE)),
-      "."
-    )
+    out$citations <- .citation_clause(rule, entries, citations)
   }
 
   out
+}
+
+# Whether the criteria read accuracy. Beside a criterion fixed outside the
+# screen the sentence is about the other criteria: what a model fitted outside
+# read is not something the screen knows.
+.accuracy_clause <- function(rule, tense) {
+  future <- identical(tense, "future")
+  if (isTRUE(attr(rule, "needs_response"))) {
+    return(paste0(
+      "The screen ", if (future) "will read" else "read",
+      " accuracy, so the exclusions and any accuracy computed after them ",
+      if (future) "will" else "are", " not ",
+      if (future) "be " else "", "independent."
+    ))
+  }
+  if (.fitted_outside(rule)) {
+    scope <- .scope(rule)
+    if (is.null(scope$subject)) {
+      return(NULL)
+    }
+    return(paste0(
+      scope$subject, if (future) " will not read" else " did not read",
+      " accuracy."
+    ))
+  }
+  # agreement follows the number of rules applied, not the number of papers
+  plural <- length(.leaf_rules(rule)) > 1L
+  paste0(
+    "The criteri", if (plural) "a" else "on", if (future) " will" else " did",
+    " not read accuracy, so error trials ",
+    if (future) "will pass" else "passed",
+    " through the screen on their response times alone."
+  )
+}
+
+# The sentence that names what describes the criteria. Keys for a manuscript
+# written in pandoc, author and year for prose.
+.citation_clause <- function(rule, entries, citations) {
+  cites <- if (identical(citations, "pandoc")) {
+    paste0("@", names(entries))
+  } else {
+    vapply(entries, .ref_cite, character(1), USE.NAMES = FALSE)
+  }
+  scope <- .scope(rule)
+  if (is.null(scope)) {
+    plural <- length(.leaf_rules(rule)) > 1L
+    subject <- paste0("The criteri", if (plural) "a" else "on")
+    many <- plural
+  } else {
+    subject <- scope$subject
+    many <- scope$n > 1L
+  }
+  paste0(
+    subject, if (many) " are" else " is", " described by ",
+    .join_prose(cites), "."
+  )
+}
+
+# A key that pandoc cannot read would give a paragraph whose citations do not
+# resolve, so it stops here, naming the rule that holds it.
+.check_pandoc_keys <- function(rule, entries) {
+  valid <- "^[A-Za-z0-9_][A-Za-z0-9_:.#$%&+?<>~/-]*$"
+  bad <- names(entries)[!grepl(valid, names(entries))]
+  if (length(bad) == 0L) {
+    return(invisible(NULL))
+  }
+  holder <- Filter(
+    function(r) bad[1L] %in% names(.rule_entries(r)), .leaf_rules(rule)
+  )
+  stop(
+    "The reference key '", bad[1L], "' of the rule '",
+    if (length(holder) > 0L) holder[[1L]]$label else rule$label,
+    "' cannot be a pandoc citation key. Use letters, digits and ",
+    "_:.#$%&+?<>~/- only, with no space, or cite in prose with ",
+    "citations = \"text\".",
+    call. = FALSE
+  )
 }
 
 .missing_clause <- function(num) {
@@ -672,16 +1071,11 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   if (!all(c(seen, flagged) %in% names(fits))) {
     return(NULL)
   }
-  ordinals <- c(
-    "first", "second", "third", "fourth", "fifth", "sixth",
-    "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"
-  )
   parts <- vapply(
     seq_len(n_stages),
     function(i) {
       paste0(
-        "the ", if (i <= 12L) ordinals[i] else paste0(i, "th"),
-        " stage flagged ",
+        "the ", .ordinal(i), " stage flagged ",
         sum(fits[[flagged[i]]], na.rm = TRUE), " of the ",
         sum(fits[[seen[i]]], na.rm = TRUE), " trials it saw"
       )
@@ -696,17 +1090,25 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 # it saw had a residual. The counts are its fit columns, which a combination
 # prefixes by position; `earlier` is the number of stages that removed trials
 # before the rule saw any. The sentence states which sets were compared and
-# nothing about how the model was estimated.
-.residual_clauses <- function(rule, fits, prefix = "", earlier = 0L) {
+# nothing about how the model was estimated. A planned stage has no counts, so
+# its sentence says what will be done instead. Each is a list of the text and
+# whether `max_words` may drop it: only a sentence that has nothing to say of
+# an exclusion or an unscreened trial is optional.
+.residual_clauses <- function(rule, fits = NULL, prefix = "", earlier = 0L,
+                              tense = "past") {
   parts <- .components(rule)
   if (!is.null(parts)) {
     staged <- inherits(rule, "rtprep_rule_then")
-    return(unlist(lapply(seq_along(parts), function(i) {
+    found <- lapply(seq_along(parts), function(i) {
       .residual_clauses(
         parts[[i]], fits, paste0(prefix, "r", i, "_"),
-        earlier + if (staged) i - 1L else 0L
+        earlier + if (staged) i - 1L else 0L, tense
       )
-    })))
+    })
+    return(unlist(found, recursive = FALSE))
+  }
+  if (inherits(rule, "rtprep_rule_residual_plan")) {
+    return(list(.planned_residual_clause(rule, earlier)))
   }
   cols <- paste0(prefix, c("n_residual", "n_no_residual"))
   if (!inherits(rule, "rtprep_rule_residual") || !all(cols %in% names(fits))) {
@@ -722,18 +1124,15 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   } else {
     "The values were supplied for "
   }
-  left <- if (earlier == 0L) {
-    ""
-  } else if (earlier == 1L) {
-    " the first stage left"
-  } else {
-    " the earlier stages left"
-  }
+  left <- .left_by_earlier(earlier, "left")
   if (n_without == 0L) {
-    return(paste0(subject, "all ", n_with, " trials", left, "."))
+    return(list(list(
+      text = paste0(subject, "all ", n_with, " trials", left, "."),
+      optional = TRUE
+    )))
   }
   lacked <- if (is.null(rule$source)) "residual" else "value"
-  paste0(
+  list(list(text = paste0(
     subject, n_with, " of the ", n_with + n_without, " trials", left,
     "; the other ",
     if (n_without == 1L) {
@@ -746,7 +1145,45 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     } else {
       "kept without being screened by this criterion."
     }
-  )
+  ), optional = FALSE))
+}
+
+.left_by_earlier <- function(earlier, verb) {
+  if (earlier == 0L) {
+    ""
+  } else if (earlier == 1L) {
+    paste0(" the first stage ", verb[1L])
+  } else {
+    paste0(" the earlier stages ", verb[length(verb)])
+  }
+}
+
+# The plan's sentence about the trials of a residual stage: which trials the
+# model will be fitted to, where the stage follows others, and what will
+# happen to a trial without a residual. "To trials", not "to the trials": a
+# model fitted to a subset on purpose is the author's to say.
+.planned_residual_clause <- function(rule, earlier) {
+  from_values <- !is.null(rule$source)
+  lacked <- if (from_values) "value" else "residual"
+  fate <- if (rule$unfitted == "drop") {
+    "excluded"
+  } else {
+    "kept without being screened by this criterion"
+  }
+  tail <- paste0("a trial without a ", lacked, " will be ", fate, ".")
+  text <- if (earlier == 0L) {
+    paste0(toupper(substring(tail, 1, 1)), substring(tail, 2))
+  } else {
+    paste0(
+      if (from_values) {
+        "The values will be supplied for "
+      } else {
+        "The model will be fitted to "
+      },
+      "trials", .left_by_earlier(earlier, c("leaves", "leave")), "; ", tail
+    )
+  }
+  list(text = text, optional = FALSE)
 }
 
 # How the reason "not_fitted" reads. A rule built from a vector of values had
@@ -764,26 +1201,58 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   }
 }
 
-.grouping_clause <- function(rule, groups, n_cells) {
-  cells <- paste0(n_cells, " cell", if (n_cells != 1L) "s")
+# The clauses about the trials of the residual stages as one element of the
+# paragraph, with which of them `max_words` may drop.
+.residual_text <- function(items) {
+  if (length(items) == 0L) {
+    return(NULL)
+  }
+  structure(
+    vapply(items, function(i) i$text, ""),
+    optional = vapply(items, function(i) i$optional, NA)
+  )
+}
+
+# Where a criterion was computed. Without `n_cells` (a plan, written before
+# there are cells to count) the count is left out, and a clause that needs the
+# groups named is left out when they are not.
+.grouping_clause <- function(rule, groups, n_cells = NULL) {
+  planned <- is.null(n_cells)
+  count <- function(what) if (planned) "" else paste0(" (", what, ")")
+  cells <- paste0(n_cells, " cell", if (!planned && n_cells != 1L) "s")
   named <- !is.null(groups) && length(groups) > 0L
   # a hierarchical rule pools across the groups to shrink each one, so it is
   # not computed separately within them
   if (isTRUE(attr(rule, "grouped"))) {
     return(paste0(
-      "estimated across all ", n_cells, " ",
+      "estimated across all ", if (!planned) paste0(n_cells, " "),
       if (named && length(groups) == 1L) paste0(groups, " ") else "",
       "cells together"
     ))
   }
+  if (!named && planned) {
+    return(NULL)
+  }
   where <- if (!named) {
     paste0("each of the ", n_cells, " groups")
   } else if (length(groups) == 1L) {
-    paste0("each ", groups, " cell (", cells, ")")
+    paste0("each ", groups, " cell", count(cells))
   } else {
-    paste0("each combination of ", .join_prose(groups), " (", cells, ")")
+    paste0("each combination of ", .join_prose(groups), count(cells))
   }
   paste0("computed separately within ", where)
+}
+
+# Beside a criterion fixed outside the screen the grouping is a sentence of its
+# own, about the criteria that were estimated, because attached to the rule
+# sentence it would read as a statement about the residual criterion too.
+.grouping_sentence <- function(rule, groups, n_cells = NULL, tense = "past") {
+  scope <- .scope(rule, estimating = TRUE)
+  clause <- .grouping_clause(rule, groups, n_cells)
+  if (is.null(scope$subject) || is.null(clause)) {
+    return(NULL)
+  }
+  paste0(scope$subject, " ", .be(scope$n > 1L, tense), " ", clause, ".")
 }
 
 # The grouping sentence is about where a criterion was estimated. An absolute
@@ -812,8 +1281,15 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   for (nm in optional) {
     if (.word_count(paste(unlist(clauses), collapse = " ")) <= max_words) break
     clauses[[nm]] <- NULL
+    # the sentence about the trials of a residual stage goes with the per-stage
+    # counts only when it has nothing to say of an unscreened trial
+    if (identical(nm, "stages") && !is.null(clauses$residuals)) {
+      droppable <- attr(clauses$residuals, "optional")
+      kept <- clauses$residuals[!droppable]
+      clauses$residuals <- if (length(kept) > 0L) kept
+    }
   }
-  clauses
+  clauses[!vapply(clauses, is.null, logical(1))]
 }
 
 .word_count <- function(text) {

@@ -176,9 +176,11 @@
 #'   times were screened with": a noun phrase with no capital, no full stop and
 #'   no tense, carrying the settings that change the answer ("a lower cutoff at
 #'   0.35 seconds"). [report_screening()] uses it as given, also inside
-#'   [rule_all()], [rule_any()] and [rule_then()]. Without one, the report names
-#'   the rule by its `label` and says so in `notes`. See "Describing a rule for
-#'   the report".
+#'   [rule_all()], [rule_any()] and [rule_then()], and in the future tense
+#'   ("will be screened with") when it writes a plan from the rule alone, so a
+#'   phrase with a verb in it would read wrongly in one of the two. Without
+#'   one, the report names the rule by its `label` and says so in `notes`. See
+#'   "Describing a rule for the report".
 #' @param references What the criterion cites: a `bibentry` (one or several
 #'   entries; one without a key gets one from the first author's family name
 #'   and the year), or a character vector of keys of references `rtprep` holds,

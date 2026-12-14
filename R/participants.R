@@ -348,6 +348,7 @@ participant_rt <- function(rule, stat, trials = NULL, correct_only = FALSE) {
   )
   .check_trials_arg(trials)
   .check_flag(correct_only, "correct_only")
+  .stop_if_planned(rule)
   traits <- .participant_rule_traits(rule)
   prefix <- paste0(
     "participant_rt() applies a rule to one value per participant, and '",
