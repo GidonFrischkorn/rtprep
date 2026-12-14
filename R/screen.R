@@ -143,6 +143,7 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
     )
   )
   rule <- .refresh_rule(rule)
+  .stop_if_planned(rule)
   .stopif(
     !is.numeric(threshold) || length(threshold) != 1L || is.na(threshold) ||
       threshold < 0 || threshold > 1,

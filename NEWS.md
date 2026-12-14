@@ -1,5 +1,12 @@
 # rtprep (development version)
 
+* `report_screening()` takes a rule and writes the screen in the future tense,
+  with no numbers from data, for a preregistration. `citations = "pandoc"`
+  writes the sources as keys for a Quarto or R Markdown manuscript, and
+  `participants` and `id` add participant exclusion and the final numbers of
+  participants and trials. `table_by` returns the counts per condition as a
+  data frame. `plan_residual()` describes a screen on a model's residuals in
+  such a plan, before the model exists. Other calls are unchanged.
 * New `rule_residual()` screens trials on the standardised residuals of a
   Gaussian model you have fitted, or on a vector of values you supply. It
   takes `keep` when the model was fitted to a subset of the trials, excludes

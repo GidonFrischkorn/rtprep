@@ -215,7 +215,8 @@
 #' @seealso [rules] for the criteria computed from the response times
 #'   themselves; [rule_then()] and [rule_all()] to combine this rule with
 #'   them; [screen_compare()] for what other rules would have excluded;
-#'   [report_screening()] for the paragraph.
+#'   [report_screening()] for the paragraph; [plan_residual()] to describe the
+#'   stage in a plan before the model exists.
 #' @export
 rule_residual <- function(x, n_sd = 2.5, keep = NULL,
                           unfitted = c("drop", "keep"), source = NULL,
@@ -433,7 +434,9 @@ rule_residual <- function(x, n_sd = 2.5, keep = NULL,
 
 # What print() and report_screening() say of the rule: of a model ('model'
 # holds its class and formula), of values used as given, or of values the
-# rule standardised.
+# rule standardised. Without `n_model` (a plan, written before there is a
+# model) the count of trials, and the class of a model that does not exist
+# yet, are left out and the rest is the same.
 .residual_wording <- function(n_sd, n_model, unfitted, standardised, source,
                               model = NULL) {
   ending <- if (unfitted == "drop") {
@@ -441,40 +444,52 @@ rule_residual <- function(x, n_sd = 2.5, keep = NULL,
   } else {
     "are kept and not screened."
   }
+  planned <- is.null(n_model)
   if (!is.null(model)) {
-    named <- paste0("a Gaussian model of class ", model$class)
+    named <- paste0(
+      "a Gaussian model", if (!planned) paste0(" of class ", model$class)
+    )
     description <- paste0(
       "Exclude trials whose residual from ", named, " is more than ",
-      .fmt(n_sd), " standard deviations from the mean residual of the ",
-      n_model, " trials it was fitted to. Trials without a residual ", ending
+      .fmt(n_sd), " standard deviations from the mean residual",
+      if (!planned) paste0(" of the ", n_model, " trials it was fitted to"),
+      ". Trials without a residual ", ending
     )
     phrase <- paste0(
       "a criterion of ", .fmt(n_sd), " standard deviations on the residuals ",
       "of ", named,
       if (!is.null(model$formula)) paste0(" (", model$formula, ")"),
-      " fitted to ", n_model, " trials, standardised with one mean and one ",
+      if (!planned) paste0(" fitted to ", n_model, " trials"),
+      ", standardised with one mean and one ",
       "standard deviation over all its residuals, not within groups"
     )
   } else if (standardised) {
     description <- paste0(
       "Exclude trials whose value is more than ", .fmt(n_sd),
-      " from zero, on ", source, " supplied for ", n_model,
-      " trials and used as given. Trials without a value ", ending
+      " from zero, on ", source,
+      if (!planned) paste0(" supplied for ", n_model, " trials"),
+      " and used as given. Trials without a value ", ending
     )
     phrase <- paste0(
-      "a criterion of ", .fmt(n_sd), " on ", source, ", supplied for ",
-      n_model, " trials and used as given"
+      "a criterion of ", .fmt(n_sd), " on ", source,
+      if (planned) {
+        ", used as given"
+      } else {
+        paste0(", supplied for ", n_model, " trials and used as given")
+      }
     )
   } else {
     description <- paste0(
       "Exclude trials whose value is more than ", .fmt(n_sd),
-      " standard deviations from the mean of the ", n_model,
-      " values supplied (", source, "). Trials without a value ", ending
+      " standard deviations from the mean of the ",
+      if (!planned) paste0(n_model, " "),
+      "values supplied (", source, "). Trials without a value ", ending
     )
     phrase <- paste0(
       "a criterion of ", .fmt(n_sd), " standard deviations on ", source,
-      ", supplied for ", n_model, " trials and standardised with one mean ",
-      "and one standard deviation over all of them, not within groups"
+      if (planned) "," else paste0(", supplied for ", n_model, " trials and"),
+      " standardised with one mean and one standard deviation over all of ",
+      "them, not within groups"
     )
   }
   list(description = description, phrase = phrase)

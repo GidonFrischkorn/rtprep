@@ -8,8 +8,45 @@
 
 #' @rdname report_screening
 #' @export
-report_screening.rtprep_participants <- function(x, max_words = 300L, ...) {
+report_screening.rtprep_participants <- function(x, max_words = 300L,
+                                                 citations = c(
+                                                   "text", "pandoc"
+                                                 ), ...) {
+  citations <- match.arg(citations)
   .check_count(max_words, "max_words")
+  parts <- .participants_parts(x)
+  sentences <- .report_assemble(
+    parts$sentences, c("not_evaluated", "overlap"), max_words
+  )
+  text <- paste(unlist(sentences), collapse = " ")
+  numbers <- parts$numbers
+
+  structure(
+    list(
+      text = text,
+      n_participants = numbers$n,
+      n_participants_excluded = numbers$n_excluded,
+      prop_participants_excluded = numbers$n_excluded / numbers$n,
+      n_participants_kept = numbers$n - numbers$n_excluded,
+      criteria = numbers$criteria,
+      n_overlap = numbers$n_overlap,
+      n_trials = numbers$n_trials,
+      n_trials_excluded = numbers$n_trials_excluded,
+      n_missing_id = numbers$n_missing_id,
+      fits = attr(x, "fits"),
+      references = character(),
+      bibliography = utils::bibentry(),
+      words = .word_count(text),
+      notes = parts$notes
+    ),
+    class = "rtprep_report"
+  )
+}
+
+# The sentences and numbers of the participants paragraph, before any length
+# guard, for the paragraph of the table alone and for the one that follows a
+# trial screen.
+.participants_parts <- function(x) {
   input <- attr(x, "input")
   criteria <- attr(x, "criteria")
   fits <- attr(x, "fits")
@@ -130,30 +167,15 @@ report_screening.rtprep_participants <- function(x, max_words = 300L, ...) {
       .plural(m, "is", "are"), " in none of these counts."
     )
   }
-  sentences <- .report_assemble(
-    sentences, c("not_evaluated", "overlap"), max_words
-  )
-  text <- paste(unlist(sentences), collapse = " ")
-
-  structure(
-    list(
-      text = text,
-      n_participants = n_part,
-      n_participants_excluded = n_excl,
-      prop_participants_excluded = n_excl / n_part,
-      n_participants_kept = n_part - n_excl,
-      criteria = summary_table,
-      n_overlap = n_overlap,
-      n_trials = n_trials,
+  list(
+    sentences = sentences,
+    numbers = list(
+      n = n_part, n_excluded = n_excl, criteria = summary_table,
+      n_overlap = n_overlap, n_trials = n_trials,
       n_trials_excluded = n_trials_excluded,
-      n_missing_id = input$n_missing_id,
-      fits = fits,
-      references = character(),
-      bibliography = utils::bibentry(),
-      words = .word_count(text),
-      notes = notes
+      n_missing_id = input$n_missing_id
     ),
-    class = "rtprep_report"
+    notes = notes
   )
 }
 
@@ -162,7 +184,11 @@ report_screening.rtprep_participants <- function(x, max_words = 300L, ...) {
   .fmt(if (r == 0) signif(x, 2) else r)
 }
 
-.participant_clause <- function(cr, n, fit, has_keep) {
+# `n` is the number of participants a criterion excluded; without it (a plan)
+# the clause is the criterion alone, in the present tense where it speaks of
+# the trials.
+.participant_clause <- function(cr, n, fit, has_keep, planned = FALSE) {
+  count <- if (planned) "" else paste0(n, " ")
   where <- if (isTRUE(has_keep) && !is.null(cr$trials)) {
     paste0(", computed over ", if (cr$trials == "kept") {
       "the trials the trial-level screen kept"
@@ -174,23 +200,24 @@ report_screening.rtprep_participants <- function(x, max_words = 300L, ...) {
   }
   notes <- character()
   text <- switch(cr$type,
-    accuracy = paste0(n, " for accuracy below ", .fmt(cr$min), where),
+    accuracy = paste0(count, "for accuracy below ", .fmt(cr$min), where),
     chance = paste0(
-      n, " for accuracy not above the chance rate of ", .fmt(cr$chance),
+      count, "for accuracy not above the chance rate of ", .fmt(cr$chance),
       " (one-sided exact binomial test, alpha = ", .fmt(cr$alpha), ")", where
     ),
     guessing = paste0(
-      n, " for accuracy consistent with guessing at a chance rate of ",
+      count, "for accuracy consistent with guessing at a chance rate of ",
       .fmt(cr$chance), " (Bayes factor for chance above ", .fmt(cr$bf),
       ", Beta(", .fmt(cr$prior_alpha), ", ", .fmt(cr$prior_beta), ") prior)",
       where
     ),
     lost = paste0(
-      n, " because more than ", .fmt(100 * cr$max),
-      "% of their trials were not kept by the trial-level screen"
+      count, if (planned) "for more than " else "because more than ",
+      .fmt(100 * cr$max), "% of their trials ",
+      if (!planned) "were ", "not kept by the trial-level screen"
     ),
     trials = paste0(
-      n, " for fewer than ", .fmt(cr$min), " ",
+      count, "for fewer than ", .fmt(cr$min), " ",
       .plural(cr$min, "trial"),
       if (isTRUE(has_keep)) " left",
       if (cr$per == "cell") " in at least one cell"
@@ -214,9 +241,12 @@ report_screening.rtprep_participants <- function(x, max_words = 300L, ...) {
       moved <- !traits$composite && !is.null(cr$rule$transform) &&
         cr$rule$transform != "none"
       paste0(
-        n, " when the participants' ", cr$stat, " response times",
+        count,
+        if (planned) "for the participants' " else "when the participants' ",
+        cr$stat, " response times",
         if (cr$correct_only) " on correct trials",
-        " were screened with ", traits$phrase,
+        if (planned) " screened with " else " were screened with ",
+        traits$phrase,
         if (moved) {
           paste0(
             ", the transformation being applied to each participant's ",

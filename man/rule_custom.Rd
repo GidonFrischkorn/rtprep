@@ -36,9 +36,11 @@ screening function receives" in \link{extending}; what it may return, under
 times were screened with": a noun phrase with no capital, no full stop and
 no tense, carrying the settings that change the answer ("a lower cutoff at
 0.35 seconds"). \code{\link[=report_screening]{report_screening()}} uses it as given, also inside
-\code{\link[=rule_all]{rule_all()}}, \code{\link[=rule_any]{rule_any()}} and \code{\link[=rule_then]{rule_then()}}. Without one, the report names
-the rule by its \code{label} and says so in \code{notes}. See "Describing a rule for
-the report".}
+\code{\link[=rule_all]{rule_all()}}, \code{\link[=rule_any]{rule_any()}} and \code{\link[=rule_then]{rule_then()}}, and in the future tense
+("will be screened with") when it writes a plan from the rule alone, so a
+phrase with a verb in it would read wrongly in one of the two. Without
+one, the report names the rule by its \code{label} and says so in \code{notes}. See
+"Describing a rule for the report".}
 
 \item{references}{What the criterion cites: a \code{bibentry} (one or several
 entries; one without a key gets one from the first author's family name

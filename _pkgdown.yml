@@ -50,6 +50,7 @@ reference:
     contents:
       - report_screening
       - rtprep_report
+      - plan_residual
   - title: Aggregation and estimation
     desc: >
       From surviving trials to descriptive statistics per cell, and to

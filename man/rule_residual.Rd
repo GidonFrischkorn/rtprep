@@ -244,5 +244,6 @@ Psychology: General}, \emph{152}(11), 3189–3217. \doi{10.1037/xge0001450}
 \link{rules} for the criteria computed from the response times
 themselves; \code{\link[=rule_then]{rule_then()}} and \code{\link[=rule_all]{rule_all()}} to combine this rule with
 them; \code{\link[=screen_compare]{screen_compare()}} for what other rules would have excluded;
-\code{\link[=report_screening]{report_screening()}} for the paragraph.
+\code{\link[=report_screening]{report_screening()}} for the paragraph; \code{\link[=plan_residual]{plan_residual()}} to describe the
+stage in a plan before the model exists.
 }
