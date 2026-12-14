@@ -1,4 +1,6 @@
-# rtprep (development version)
+# rtprep 0.2.0
+
+## New features
 
 * `report_screening()` takes a rule and writes the screen in the future tense,
   with no numbers from data, for a preregistration. `citations = "pandoc"`
@@ -7,6 +9,7 @@
   participants and trials. `table_by` returns the counts per condition as a
   data frame. `plan_residual()` describes a screen on a model's residuals in
   such a plan, before the model exists. Other calls are unchanged.
+
 * New `rule_residual()` screens trials on the standardised residuals of a
   Gaussian model you have fitted, or on a vector of values you supply. It
   takes `keep` when the model was fitted to a subset of the trials, excludes
@@ -14,11 +17,13 @@
   composes with `rule_then()`. `report_screening()` names the model's family,
   class and formula, the criterion, and that one standard deviation was used
   for all trials. It does not refit.
+
 * `rt_summary()` gains `.by`, which returns the EZ-diffusion inputs per cell,
   one row for each combination of grouping values, with the grouping columns
   first. A cell whose weights are all zero gives `NA` moments instead of
   stopping the call, and the mixture's fallback warning is given once for all
   cells. Calls without `.by` return what they returned before.
+
 * `rule_sd()`, `rule_mad()`, `rule_iqr()` and `rule_hierarchical()` gain
   `transform = c("none", "log", "inverse")`, which places the criterion on log
   response times or on 1/RT instead of on seconds. Response times are still
@@ -26,33 +31,12 @@
   `report_screening()` names the scale. The default leaves every result
   unchanged.
 
-* `report_screening()` no longer blames a name clash when `$counts` is `NULL`
-  for another reason: the note now gives the error `screen_counts()` raised. A
-  screen whose stored cell index does not match its per-cell counts is now
-  detected whatever order the two are in, and an extra cell no longer passes.
-
-* `plot()` of a comparison now draws with base graphics whether or not ggplot2
-  is installed; use `autoplot()` for the ggplot2 version. Before, a user with
-  ggplot2 saw a ggplot2 bar chart and one without saw a base one.
-
 * New methods for the objects rtprep returns. `as.data.frame()` works on a
   comparison (one row per trial and rule) and on a report (one row of numbers).
   `summary()` of a screen reports the rule, the trials, those excluded and the
   reasons. `tidy()` and `glance()` give a per-cell table and a one-row summary
   of a screen, a per-rule table of a comparison, and a one-row summary of a
   participants table, and `report::report()` returns the Methods paragraph.
-  `plot()` of a screen, which drew a pairs plot of its four columns, and
-  `autoplot()` now show the response times of kept and excluded trials per
-  cell; pass the response times as the second argument. `broom::tidy()` of a
-  screen no longer ends in an error after warnings.
-
-* The units check is sharper and quieter. Response times warn as milliseconds
-  when their median is above 10 (a single slow trial no longer does), a
-  `rule_cutoff()` in the wrong unit that removes every trial now warns too, and
-  `ez_ddm()` warns for a `mean_rt` above 10. A call raises one warning, and
-  calls less than 5 seconds apart share it, so a grouped pipeline shows one
-  instead of one per group; `options(rtprep.unit_warning_interval = 0)` brings
-  back every warning. The warning has class `rtprep_unit_warning`.
 
 * New `screen_counts()` counts, per cell, the trials a screen saw, dropped and
   could not use, with one column per reason, from the `.keep` and `.reason`
@@ -61,18 +45,11 @@
   `report_screening()` returns the same table as `$counts` (its `$cells` stays
   the one-row range of the per-cell drop rate), and a screen now records which
   cell each trial is in; a screen saved by an earlier version has no `$counts`
-  and says so in `$notes`. The two attributes this adds mean that `identical()` or
-  `testthat::expect_equal()` of a new screen against one stored by 0.1.x now
-  fails; compare the columns instead.
+  and says so in `$notes`.
 
 * `ez_ddm()` takes `n_upper`, the count of correct responses, as an
   alternative to `accuracy`, so the output of `rt_summary()` goes in without a
   division. Give one of the two; positional calls are unchanged.
-
-* A `.by` built with `c()` or `cbind()` from several columns now gets an error
-  that says so and gives the two fixes (`list(id, condition)`, or the grouping
-  of the surrounding `mutate()`), instead of only "must have the same length".
-  The first sentence is unchanged.
 
 * New `rt_describe()` returns the per-cell descriptive statistics a classical
   analysis needs: trial counts, accuracy, and the mean, median and standard
@@ -104,10 +81,59 @@
   matching filter for trial-level data, and `report_screening()` writes the
   exclusion sentence with its counts.
 
+## Changes you may notice
+
+* `plot()` of a comparison now draws with base graphics whether or not ggplot2
+  is installed; use `autoplot()` for the ggplot2 version. Before, a user with
+  ggplot2 saw a ggplot2 bar chart and one without saw a base one.
+
+* `plot()` of a screen, which drew a pairs plot of its four columns, and
+  `autoplot()` now show the response times of kept and excluded trials per
+  cell; pass the response times as the second argument.
+
+* The units check is sharper and quieter. Response times warn as milliseconds
+  when their median is above 10 (a single slow trial no longer does), a
+  `rule_cutoff()` in the wrong unit that removes every trial now warns too, and
+  `ez_ddm()` warns for a `mean_rt` above 10. A call raises one warning, and
+  calls less than 5 seconds apart share it, so a grouped pipeline shows one
+  instead of one per group; `options(rtprep.unit_warning_interval = 0)` brings
+  back every warning. The warning has class `rtprep_unit_warning`.
+
+* A screen now carries two more attributes, one of them the cell each trial is
+  in, so `identical()` or `testthat::expect_equal()` of a new screen against
+  one stored by 0.1.x fails; compare the columns instead. The columns are
+  unchanged.
+
 * `check_guessing()` now checks `rt` as `rt_screen()` does: text, non-positive
   and infinite response times are errors, and values that look like
   milliseconds give the usual warning. Before, they were accepted and gave an
   answer built on them.
+
+* A `.by` built with `c()` or `cbind()` from several columns now gets an error
+  that says so and gives the two fixes (`list(id, condition)`, or the grouping
+  of the surrounding `mutate()`), instead of only "must have the same length".
+  The first sentence is unchanged.
+
+* `rbind()` of screens returns a plain data frame, with a message when the
+  screens were made with different rules. Before, the result kept the first
+  screen's rule and diagnostics, so `report_screening()` described only the
+  first. `dplyr::bind_rows()` still does this; `?rtprep_screen` says so.
+
+* `rule_all()`, `rule_any()` and `rule_then()` now stop when they are built
+  with a rule that works across every group at once, such as
+  `rule_hierarchical()`, and say what to do instead. Before, the combination
+  was built and failed with "not yet implemented" when it was screened.
+
+* A custom rule that returns `NA` as the probability of a trial now stops with
+  an error that names the rule. Before, the `NA` reached `.keep` and the
+  dropped counts, as the screen's own documentation said it must not. The
+  error for a rule built from a function now names that rule, not a method it
+  does not have.
+
+* A custom rule whose diagnostics have a column called `.group`, `n_trials`,
+  `n_dropped` or `prop_dropped` now stops with an error that says the name is
+  reserved. Before, the table from `screen_fits()` came back with two columns
+  of that name.
 
 * In `screen_compare()`, a custom rule whose reason is called `n_trials`,
   `n_dropped`, `prop_dropped`, `.group` or `.rule` no longer overwrites that
@@ -120,24 +146,10 @@
   nothing was removed from a screen that removed trials. `dplyr::arrange()`
   keeps them.
 
-* `?rt_summary` now says that `n_upper` and `n_trials` count the trials passed
-  in whatever the method or weights, that `mean_rt` is over all of them, and
-  that it holds the median under `method = "robust"`. No number changes.
-
 * `ez_ddm()` accepts a missing value of any type, such as a bare `NA`, and
   returns a row of `NA` for it. A variance that is infinite or `NaN` now also
   gives `NA` instead of numbers that mean nothing. `?ez_ddm` lists the inputs
   that give an `NA` row.
-
-* A custom rule whose diagnostics have a column called `.group`, `n_trials`,
-  `n_dropped` or `prop_dropped` now stops with an error that says the name is
-  reserved. Before, the table from `screen_fits()` came back with two columns
-  of that name.
-
-* `rbind()` of screens returns a plain data frame, with a message when the
-  screens were made with different rules. Before, the result kept the first
-  screen's rule and diagnostics, so `report_screening()` described only the
-  first. `dplyr::bind_rows()` still does this; `?rtprep_screen` says so.
 
 * `report_screening()` names a custom rule's own reason as the rule wrote it
   ("All the exclusions were anticipations.") instead of "NA".
@@ -153,21 +165,7 @@
 * `report_screening()` no longer writes "the same 5.0% from every cell per
   cell" when every cell lost the same share of its trials.
 
-* `rule_all()`, `rule_any()` and `rule_then()` now stop when they are built
-  with a rule that works across every group at once, such as
-  `rule_hierarchical()`, and say what to do instead. Before, the combination
-  was built and failed with "not yet implemented" when it was screened.
-
-* A custom rule with a parameter called `rules` no longer fails with
-  "$ operator is invalid for atomic vectors" when it is screened or reported.
-
-* A custom rule that returns `NA` as the probability of a trial now stops with
-  an error that names the rule. Before, the `NA` reached `.keep` and the
-  dropped counts, as the screen's own documentation said it must not. The
-  error for a rule built from a function now names that rule, not a method it
-  does not have.
-
-# rtprep 0.1.1
+## Fixes
 
 * `check_guessing()` no longer counts a trial with a missing response as an
   error. Such trials are left out of the test, and `n_tested` is the number of
@@ -180,6 +178,15 @@
   because the per-trial non-decision time, uniform on `ndt ± st0 / 2`, could
   be negative. A call with `st0` only a little above that limit, which
   returned positive response times before, is now an error as well.
+
+* A custom rule with a parameter called `rules` no longer fails with
+  "$ operator is invalid for atomic vectors" when it is screened or reported.
+
+* `broom::tidy()` of a screen no longer ends in an error after warnings.
+
+* `?rt_summary` now says that `n_upper` and `n_trials` count the trials passed
+  in whatever the method or weights, that `mean_rt` is over all of them, and
+  that it holds the median under `method = "robust"`. No number changes.
 
 * `?rule_mixture` now says that with the ex-Gaussian core the fitted
   parameters and log-likelihood reported for a group can be the point where
