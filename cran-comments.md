@@ -11,7 +11,7 @@ exclusion (`screen_participants()`), per-cell summaries (`rt_describe()`,
 `rt_summary(.by = )`, `screen_counts()`), methods for `as.data.frame()`,
 `summary()`, `plot()`, `tidy()`, `glance()` and `report::report()`, a
 `report_screening()` that also writes a plan in the future tense, a generator
-for a whole study with ground truth, and four articles. No exported function
+for a whole study with ground truth, and three articles. No exported function
 was removed or renamed and no screening rule changed its answer; where a
 message, a warning or a default plot differs from 0.1.0, `NEWS.md` says so.
 
