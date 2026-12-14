@@ -360,14 +360,16 @@ dt[.keep == TRUE, rt_describe(rt, response), by = .(id, condition)][
 
 ## Reporting the screen
 
-`report_screening()` writes the Methods paragraph from the screen itself, so the numbers in the text are the numbers of the screen. It uses the objects made
+`report_screening()` writes the Methods paragraph from the screen itself, so the
+numbers in the text are the numbers of the screen. It uses the objects made
 above: `s`, the screened trials, `rule`, the screening rule, and `after`, the
 participants table of the participant section, made with `keep = s$.keep`. After
 `mutate()` the rule and the grouping (a cell is a participant in one condition)
 are no longer attached to `s`, so the call passes them as `rule` and `groups`.
-`id` names the participants, `participants = after` lets the paragraph end on the
-final sample, and `table_by` asks for the counts per condition as a table. `citations = "pandoc"` writes the
-sources as `@key` for a Quarto or R Markdown manuscript.
+`id` names the participants, `participants = after` lets the paragraph end on
+the final sample, and `table_by` asks for the counts per condition as a table.
+`citations = "pandoc"` writes the sources as `@key` for a Quarto or R Markdown
+manuscript.
 
 ```{r report}
 rpt <- report_screening(
@@ -378,16 +380,17 @@ cat(strwrap(rpt$text, width = 78), sep = "\n")
 ```
 
 The final sample is the kept trials of the participants who remain, which is why
-its trial count is below the `r rpt$n_trials - rpt$n_excluded` trials the screen
-kept. The sentence that the criteria did not read accuracy is about the trial
-rules; the participant criterion is the one before it.
+its trial count is below the `r sum(s$.keep)` trials the screen kept. The
+sentence that the criteria did not read accuracy is about the trial rules; the
+participant criterion is the one before it.
 
 The table is `rpt$table`: the trial screen's counts per condition, with
-`prop_dropped` recomputed from the sums, and `n_missing` the trials the rule
-could not use. Its totals are the paragraph's,
-`r sum(rpt$table$n_dropped)` dropped trials against `r rpt$n_excluded` excluded
-in the text. It is ready for `knitr::kable()`, `tinytable::tt()` or
-`papaja::apa_table()`:
+`prop_dropped` recomputed from the sums. `n_missing` counts the trials the rule
+could not use, and `n_too_fast`, `n_too_slow` and `n_contaminant` count trials
+by their `.reason`; `n_contaminant` is 0 in both rows here. Its totals are the
+screen's: `r sum(rpt$table$n_dropped)` dropped trials against
+`r sum(!s$.keep)` in `s`. It is ready for `knitr::kable()`, `tinytable::tt()`
+or `papaja::apa_table()`:
 
 ```{r report-table}
 knitr::kable(rpt$table, digits = 3)
@@ -395,19 +398,20 @@ knitr::kable(rpt$table, digits = 3)
 
 `toBibtex()` of the report gives the entries for the keys in the text, to be
 written to the manuscript's `.bib` file, for instance with
-`writeLines(toBibtex(rpt), "refs.bib")`. The keys are the package's own, so an entry of yours
-with the same key and other content is yours to reconcile.
+`writeLines(toBibtex(rpt), "refs.bib")`. The keys are the package's own, so an
+entry of yours with the same key and other content is yours to reconcile.
 
 ```{r bibtex}
 toBibtex(rpt)
 ```
 
 The paragraph does not justify the criterion, describe the analysis or say that
-a plan was followed. Those sentences are yours. Its sources are pointers to the
-literature on the criteria and not an endorsement: the Leys et al. entry argues
-against the standard deviation. For a preregistration,
-`report_screening(rule, groups = c("id", "condition"))` writes the plan in the
-future tense with no counts, and `?plan_residual` covers a screen on a model's residuals.
+a plan was followed. Those sentences are yours. Its sources are a pointer to the
+literature on the criteria, not an endorsement, and the list also carries the
+standard caveats on them, such as Miller (1991) on sample-size bias. For a
+preregistration, `report_screening(rule, groups = c("id", "condition"))` writes
+the plan in the future tense with no counts, and `?plan_residual` covers a
+screen on a model's residuals.
 
 The page was built with these versions:
 
