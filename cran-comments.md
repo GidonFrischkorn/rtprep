@@ -1,7 +1,19 @@
-## Patch release
+## Release
 
-This is rtprep 0.1.1. It fixes the test failure that rtprep 0.1.0 shows on
-r-oldrel-macos-arm64, and two bugs.
+This is rtprep 0.2.0, a minor release. It adds features, and it contains the
+fixes of a 0.1.1 that was never submitted: the test change for the ERROR that
+rtprep 0.1.0 shows on r-oldrel-macos-arm64, and two bug fixes. `NEWS.md`
+lists what is new, what users may notice and what is fixed.
+
+New in 0.2.0: screening on a log or inverse scale (`transform`), screening on
+the residuals of a fitted model (`rule_residual()`), participant-level
+exclusion (`screen_participants()`), per-cell summaries (`rt_describe()`,
+`rt_summary(.by = )`, `screen_counts()`), methods for `as.data.frame()`,
+`summary()`, `plot()`, `tidy()`, `glance()` and `report::report()`, a
+`report_screening()` that also writes a plan in the future tense, a generator
+for a whole study with ground truth, and four articles. No exported function
+was removed or renamed and no screening rule changed its answer; where a
+message, a warning or a default plot differs from 0.1.0, `NEWS.md` says so.
 
 ## The ERROR on r-oldrel-macos-arm64
 
@@ -28,46 +40,43 @@ What I established for that group before changing the test:
 
 So a fit at the value that flavour reports screens the group like the stored
 one, and the test was comparing a quantity that is not stable across
-platforms.
-
-What changed: for this rule the test now compares, on every platform, the
-group bookkeeping, the bounds of the uniform component and the keep decisions.
-Up to 2 of the groups may differ from the stored result in whether the fit
-converges or in a keep decision; before, the allowance was 2 groups for
-convergence and 0.5 % of all keep decisions. The comparison of the fitted
-parameters runs where `skip_on_cran()` allows it.
-The rules that involve no numerical optimiser are still compared exactly
-everywhere. No function's result changed for this fix.
-
-## Other changes
-
-* `check_guessing()` counted a trial with a missing response as an error. Such
-  trials are now left out of the test.
-* `r_contaminated()` could return negative response times when `st0` was
-  larger than twice the non-decision time. It now stops with an error.
-* `?rule_mixture` now says that the ex-Gaussian parameters reported for a
-  group can be the point where the optimisation stopped and can differ between
-  platforms.
+platforms. For this rule the test now compares, on every platform, the group
+bookkeeping, the bounds of the uniform component and the keep decisions, and
+allows 2 of the groups to differ in whether the fit converges or in a keep
+decision. The comparison of the fitted parameters runs where `skip_on_cran()`
+allows it. No function's result changed for this fix.
 
 ## R CMD check results
 
-0 errors | 0 warnings | 0 notes
+0 errors | 0 warnings | 1 note
+
+The note is "Found the following (possibly) invalid URLs" for the ORCID
+address in `man/rtprep-package.Rd`. It was raised on the machine below, which
+reaches the internet only through a proxy; the address is correct.
 
 ## Test environments
 
 * local macOS 27.2.1, R 4.6.1 (2026-06-24), aarch64-apple-darwin23:
-  0 errors, 0 warnings, 0 notes.
-* win-builder R-devel (2026-11-17 r90926 ucrt): Status OK.
-* win-builder R-release, R 4.6.2 (2026-10-29 ucrt): Status OK.
-* win-builder R-oldrelease, R 4.5.3 (2026-03-11 ucrt): Status OK.
-* GitHub Actions: ubuntu-latest (devel, release, oldrel-1), macos-latest
-  (release), windows-latest (release): passed.
-* R 4.5 on macOS arm64, the flavour that failed: not available to me. The
-  tests pass under R 4.5.3 on Windows.
+  `R CMD check --as-cran` on the built tarball, 1 note as above. The tests ran
+  under CRAN conditions: 4645 passed, 0 failed, 37 skipped, in 34 s.
+* [TO FILL BEFORE SUBMISSION: win-builder R-devel, R-release and R-oldrelease,
+  with the status of each.]
+* [TO FILL BEFORE SUBMISSION: GitHub Actions legs of the release pull request
+  (ubuntu-latest devel, release and oldrel-1; macos-latest release;
+  windows-latest release).]
+* R 4.5 on macOS arm64, the flavour that failed: not available to me.
+
+## Reverse dependencies
+
+None: the CRAN package page for rtprep lists no reverse dependencies (read
+2026-12-14).
 
 ## Notes for the reviewers
 
 * Tests that compare live against `bmm`, `trimr` and `rtdists`, the
-  tolerance-based parameter-recovery tests, and now the comparison of the
+  tolerance-based parameter-recovery tests, and the comparison of the
   ex-Gaussian mixture's fitted parameters are skipped on CRAN
   (`skip_on_cran()`); they run in the package's continuous integration.
+* The new methods for `tidy()`, `glance()` and `report::report()` are
+  registered with `@exportS3Method` on generics from packages in `Suggests`;
+  they are not used unless the package is attached.
