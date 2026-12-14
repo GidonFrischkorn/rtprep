@@ -114,6 +114,22 @@ table(flagged = !scr$.keep, contaminant = dat$contaminant)
 #>   TRUE      2   13
 ```
 
+## Where it fits in your analysis
+
+Each article starts from the tool you already use:
+
+- [`rtprep` in a tidyverse or data.table
+  pipeline](https://www.gfrischkorn.org/rtprep/articles/rtprep-and-tidyverse.html):
+  screening within participant and condition, counting what was removed,
+  summarising and excluding participants;
+- [Before a mixed
+  model](https://www.gfrischkorn.org/rtprep/articles/rtprep-and-mixed-models.html):
+  screening on the scale a model uses, and the same model under several
+  rules;
+- [`rtprep` next to easystats and
+  `trimr`](https://www.gfrischkorn.org/rtprep/articles/rtprep-and-easystats.html):
+  which call equals which rule, and what `rtprep` adds.
+
 ## Relationship to other packages
 
 `rtprep` implements its screening rules itself and carries no runtime

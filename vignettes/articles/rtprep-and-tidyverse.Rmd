@@ -1,0 +1,397 @@
+---
+title: "rtprep in a tidyverse or data.table pipeline"
+---
+
+```{r, include = FALSE}
+has <- function(pkg) requireNamespace(pkg, quietly = TRUE)
+can_run <- has("dplyr") && has("ggplot2")
+has_dt <- can_run && has("data.table")
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = can_run)
+# without these nothing below can run, and the inline values would fail
+if (!can_run) knitr::knit_exit()
+# CI must fail rather than publish a page whose chunks silently did not run;
+# a local build without data.table says so on the page instead.
+if (nzchar(Sys.getenv("CI"))) stopifnot(has_dt)
+```
+
+```{r missing-notice, eval = !has_dt, echo = FALSE, results = "asis"}
+cat("*This page was built without data.table installed, so its last section",
+    "is not shown.*")
+```
+
+A response time study arrives as one tibble with a row per trial. This page
+takes it through the steps a user takes, with `dplyr` and then with
+`data.table`: mark the contaminated trials, count what each cell lost, make
+the table of cell means, decide about participants. A contaminant is a trial
+that the decision process did not produce, such as an anticipation, a delayed
+start or a random key press. The page assumes you know the tidyverse and have
+not used `rtprep`.
+
+```{r setup, message = FALSE}
+library(rtprep)
+library(dplyr)
+
+set.seed(20261214)
+study <- r_contaminated_simulation(
+  n_participants = 30, n_trials = 60,
+  conditions = list(easy = list(drift = 0.5), hard = list()),
+  rate = 0.10, process = "mixed"
+)
+d <- as_tibble(study)
+```
+
+The data come from a diffusion model with contaminants added, so that the
+contaminants are known. Each of the 30 participants contributes 60 trials in
+each of two conditions. `easy` raises the model's drift, its rate of evidence
+accumulation, by 0.5 over the baseline, `rate = 0.10` replaces about one trial
+in ten with a contaminant, and `process = "mixed"` draws the contaminants from
+all three processes `rtprep` generates. `study` is a data frame. A real data set
+has the columns `id`, `condition`, `rt` (in seconds) and `response` (1 for
+correct, 0 for an error). The generator adds `contaminant` (`TRUE` for a
+replaced trial), `process` and the true parameters; only `contaminant` is used
+here, to check the screen. There are
+`r nrow(d)` trials in `r nrow(distinct(d, id, condition))` cells, a cell being
+one participant in one condition.
+
+## Screen within participant and condition
+
+A rule is built once. `rt_screen()` applies it and returns a data frame with one
+row per trial and four columns: `.keep` (keep the trial), `.prob` (the
+probability that it came from the decision process, 0 or 1 for a rule without
+a model), `.rule` (the rule's label) and `.reason` (why a rule flagged it,
+`NA` for a kept trial). The rule below combines two: `rule_cutoff(0.2, Inf)`
+drops responses faster than 0.2 s, and `rule_mad(3)` then drops, within each
+cell, those more than 3 scaled median absolute deviations from the cell's
+median. `rule_then()` applies them in that order.
+
+```{r rule}
+rule <- rule_then(rule_cutoff(0.2, Inf), rule_mad(3))
+```
+
+Each cell is screened on its own, so the call has to know the cells. With
+`.by` in `mutate()` the verb supplies them:
+
+```{r mutate}
+s <- d |>
+  mutate(rt_screen(rt, rule), .by = c(id, condition))
+s |> select(id, condition, rt, .keep, .prob, .reason) |> slice(1:4)
+```
+
+An unnamed data-frame result in `mutate()` is unpacked into its columns, which
+is how the four columns land in the data. Name the call
+(`mutate(scr = rt_screen(...))`) and you get a single data-frame column called
+`scr` instead, and `mutate(.keep = )` is dplyr's own argument, so the keep
+column cannot be created by name. `group_by(id, condition)` followed by the same
+`mutate()` gives the same decisions, and so does `filter()` with `rt_keep()`,
+which returns the keep vector alone:
+
+```{r same-decisions}
+s_grouped <- d |>
+  group_by(id, condition) |>
+  mutate(rt_screen(rt, rule)) |>
+  ungroup()
+identical(s_grouped$.keep, s$.keep)
+
+kept <- d |> filter(rt_keep(rt, rule, .by = pick(id, condition)))
+nrow(kept) == sum(s$.keep)
+```
+
+`rt_keep()` reports once, for the whole call, how many trials it dropped: the
+message printed above, which names the rule by its label. A grouped `filter()`
+evaluates the call once per group, so it reports once per cell, `r n_distinct(d$id, d$condition)` lines here. Give it
+the cells through `.by`, as above, or set `quiet = TRUE`.
+
+### What `.by` inside `rt_screen()` takes
+
+You can also leave the verb ungrouped and pass the cells to `rt_screen()`. `.by`
+takes a vector, a factor, a list of vectors or a data frame. Inside a dplyr
+verb the way to get several columns as a data frame is `pick()`, and a
+`list()` of columns works as well. What it does not take is `c(id, condition)`, which glues the two
+columns into one vector twice as long as the data, and the message says so:
+
+```{r by-forms}
+by_pick <- d |> mutate(rt_screen(rt, rule, .by = pick(id, condition)))
+by_list <- d |> mutate(rt_screen(rt, rule, .by = list(id, condition)))
+c(identical(by_pick$.keep, s$.keep), identical(by_list$.keep, s$.keep))
+
+msg <- tryCatch(
+  d |> mutate(rt_screen(rt, rule, .by = c(id, condition))),
+  error = function(e) conditionMessage(e$parent)
+)
+cat(strwrap(msg, width = 78), sep = "\n")
+```
+
+Outside a pipeline the cells come from the data frame itself:
+`rt_screen(d$rt, rule, .by = d[c("id", "condition")])`.
+
+## What `mutate()` keeps, and two ways to count
+
+Called on its own, `rt_screen()` returns an object of class `rtprep_screen`
+that carries a table of what the rule fitted in every cell (for the median
+absolute deviation rule, the centre, the scale and the two bounds). Spliced by
+`mutate()` it is only four columns, and the class and the table are gone:
+
+```{r stripped}
+scr <- rt_screen(d$rt, rule, .by = d[c("id", "condition")])
+c(on_its_own = class(scr)[1], after_mutate = class(s)[1])
+c(fits_on_its_own = !is.null(attr(scr, "fits")),
+  fits_after_mutate = !is.null(attr(s, "fits")))
+```
+
+The count of what each cell lost needs only the two columns that survive.
+`screen_counts()` computes it from `.keep` and `.reason`, with no refit, and
+returns one row per cell: the trials seen and dropped, the share dropped, and a
+column per reason (`n_too_fast`, `n_too_slow`, `n_contaminant` for a
+model-based rule, and `n_missing`). `reframe()` is `summarise()` for a result
+with more than one row:
+
+```{r counts}
+counts <- s |>
+  reframe(screen_counts(.keep, .reason), .by = c(id, condition))
+counts |> slice(1:3)
+```
+
+The other is `screen_fits()`, which applies the rule again and returns what it
+fitted. The columns `r2_lower` and `r2_upper` are the bounds of the second
+rule, the median absolute deviation, in seconds:
+
+```{r fits}
+fits <- d |>
+  reframe(screen_fits(rt, rule), .by = c(id, condition))
+fits |> select(id, condition, n_dropped, r2_lower, r2_upper) |> slice(1:3)
+```
+
+```{r agree}
+all(counts$n_dropped == fits$n_dropped)
+```
+
+The two agree on the counts, and a cell lost between
+`r min(counts$n_dropped)` and `r max(counts$n_dropped)` trials. Use `screen_counts()` for how many trials went and `screen_fits()` for where
+the bounds sit. The second repeats the fit, which is slow for a mixture.  Across the study the screen removed
+`r sum(!s$.keep)` of `r nrow(s)` trials. Because the data are simulated, we
+can also ask how many of those were contaminants:
+
+```{r truth}
+table(removed = !s$.keep, contaminant = s$contaminant)
+```
+
+The rows are the decision and the columns the truth. Contaminants that land
+inside the bounds stay, because their response time cannot tell them from a
+valid trial, and some valid slow trials go.
+
+## Missing keys and units
+
+A missing grouping key behaves differently on the two routes, because dplyr
+makes a group of the missing key before `rtprep` is called. Give three trials
+no participant:
+
+```{r missing-keys}
+d_na <- d
+d_na$id[1:3] <- NA
+
+via_mutate <- d_na |> mutate(rt_screen(rt, rule), .by = c(id, condition))
+via_by <- d_na |> mutate(rt_screen(rt, rule, .by = pick(id, condition)))
+
+rbind(mutate_by = via_mutate$.reason[1:3], rt_screen_by = via_by$.reason[1:3])
+```
+
+In the first row, through `mutate(.by = )`, the three trials are a group of
+their own and are screened like any other (trials flagged `too_slow` among them: `r sum(via_mutate$.reason[1:3] %in% "too_slow")`). Through `rt_screen(.by = )` they are returned as
+`.keep = FALSE` with `.reason = "missing"` and are left out of every
+rule's computation. Choose the route on purpose: to get the second from a
+grouped verb, `filter(!is.na(id))` first.
+
+Every time in `rtprep` is in seconds, and there is no unit argument. `rt_screen()`
+warns, without being asked, when the median response time is above 10, which
+means milliseconds. It shows the warning once for calls less than 5 seconds
+apart, so that a grouped pipeline shows one and not one for each cell:
+
+```{r units}
+d_ms <- d |> mutate(rt = rt * 1000)
+ms_screen <- d_ms |> mutate(rt_screen(rt, rule), .by = c(id, condition))
+```
+
+The warning above appears once, though `rt_screen()` is called once per cell.
+This loop counts the warnings of the 60 calls with the interval set to 0:
+
+```{r units-count}
+op <- options(rtprep.unit_warning_interval = 0)
+n_warnings <- 0
+for (cell in split(d_ms$rt, interaction(d_ms$id, d_ms$condition))) {
+  withCallingHandlers(
+    rt_screen(cell, rule),
+    rtprep_unit_warning = function(w) {
+      n_warnings <<- n_warnings + 1
+      invokeRestart("muffleWarning")
+    }
+  )
+}
+options(op)
+n_warnings
+```
+
+The reverse mistake, a cutoff written in milliseconds on data in seconds, such
+as `rule_cutoff(200, Inf)`, drops every trial and warns too. Neither mistake
+raises an error.
+
+## Per-cell summaries, for an ANOVA or a plot
+
+`rt_describe()` is the function behind a table of cell means: counts, accuracy
+and the mean, median and standard deviation of the correct and of the error
+response times. Its arguments are the response times, the response and the cells, and its result
+is one row per cell, so that `reframe()` binds the cells. Here it is given the
+kept trials:
+
+```{r describe}
+cells <- s |>
+  filter(.keep) |>
+  reframe(rt_describe(rt, response), .by = c(id, condition))
+cells |>
+  select(id, condition, n_trials, accuracy, mean_rt_correct, sd_rt_correct) |>
+  slice(1:3)
+```
+
+A repeated-measures analysis of variance takes that long table as it is:
+
+```{r anova}
+summary(aov(
+  mean_rt_correct ~ condition + Error(id / condition),
+  data = cells
+))
+```
+
+`rt_summary()` is a different table: the mean, variance and counts that the
+EZ-diffusion model takes as input, for a model fit rather than for description.
+
+To see what was removed, plot the response times with the decision as the fill.
+For a result that is still a screen object, `autoplot(scr, rt)` draws this per
+cell. After `mutate()` it is a few lines of `ggplot2`:
+
+```{r plot, fig.width = 6.5, fig.height = 3, message = FALSE}
+library(ggplot2)
+ggplot(s, aes(rt, fill = .keep)) +
+  geom_histogram(bins = 60) +
+  facet_wrap(~condition) +
+  scale_fill_manual(
+    values = c(`TRUE` = "grey70", `FALSE` = "#D55E00"),
+    labels = c(`TRUE` = "kept", `FALSE` = "excluded"), name = NULL
+  ) +
+  labs(x = "Response time (s)", y = "Trials") +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+## Which participants to exclude, and whether before or after the trial screen
+
+`screen_participants()` is the participant-level counterpart of `rt_screen()`:
+one row per participant with the decision, the criteria that failed and the
+statistics behind them. `keep_participants()` returns the decision per trial,
+for `filter()`. Which criteria to apply is yours to say, and none is on by default.
+The criteria are
+`participant_accuracy()`, `participant_chance()`, `participant_guessing()`,
+`participant_lost()`, `participant_trials()` and `participant_rt()`. This page
+uses one, a minimum accuracy of 0.85, to show the order question.
+
+A criterion can read all of a participant's trials or only those the trial
+screen kept, and the function makes you say which. With `trials = "kept"` and
+the screen's decision passed as `keep`, accuracy is computed after the trial
+screen. Without `keep`, it is computed on every trial:
+
+```{r order}
+before <- screen_participants(
+  s$id, list(accuracy = participant_accuracy(0.85)),
+  response = s$response
+)
+after <- screen_participants(
+  s$id, list(accuracy = participant_accuracy(0.85, trials = "kept")),
+  response = s$response, keep = s$.keep
+)
+differ <- before$id[before$.keep != after$.keep]
+c(excluded_before = sum(!before$.keep), excluded_after = sum(!after$.keep),
+  participants_that_differ = length(differ))
+```
+
+Screening participants on all trials excludes `r sum(!before$.keep)` of them
+and screening trials first excludes `r sum(!after$.keep)`. Of the 30, `r length(differ)` are excluded
+under one order and kept under the other, because a participant just under the
+line on all trials can clear it on the kept trials, and the reverse. The trials that reach the analysis differ as well:
+
+```{r order-trials}
+trials_kept <- function(excluded_ids) {
+  sum(s$.keep & !s$id %in% excluded_ids)
+}
+c(
+  screen_first = trials_kept(after$id[!after$.keep]),
+  participants_first = trials_kept(before$id[!before$.keep])
+)
+```
+
+Applying the trial screen to the survivors of the participant screen does not
+change the decision for any trial that is screened per cell, because a rule
+fitted within a cell sees only that cell:
+
+```{r order-cell}
+in_survivors <- d$id %in% before$id[before$.keep]
+survivors <- d |> filter(id %in% before$id[before$.keep])
+second <- survivors |>
+  mutate(rt_screen(rt, rule), .by = c(id, condition))
+identical(second$.keep, s$.keep[in_survivors])
+
+pooled_all <- rt_screen(d$rt, rule_mad(3))$.keep
+pooled_survivors <- rt_screen(survivors$rt, rule_mad(3))$.keep
+n_pooled_differ <- sum(pooled_survivors != pooled_all[in_survivors])
+n_pooled_differ
+```
+
+A rule fitted on all trials pooled, without cells, is different: the participants
+who are removed move the centre and the scale for everyone left. The same check
+for a pooled `rule_mad(3)` finds `r n_pooled_differ` trials whose decision
+depends on the order.
+
+`participant_lost()` can only be evaluated after the trial screen, since it
+counts what the screen removed; the other criteria can be applied in either
+order.
+
+## The same screen in data.table
+
+`rt_screen()` takes vectors, so `data.table` calls it as it is: `:=` adds the
+four columns and `by =` supplies the cells.
+
+```{r datatable, eval = has_dt, message = FALSE}
+library(data.table, warn.conflicts = FALSE)
+dt <- as.data.table(d)
+
+dt[, c(".keep", ".prob", ".rule", ".reason") := rt_screen(rt, rule),
+   by = .(id, condition)]
+identical(dt$.keep, s$.keep)
+
+# or leave the table ungrouped; .by is rtprep's argument here, not data.table's
+dt2 <- as.data.table(d)
+dt2[, c(".keep", ".prob", ".rule", ".reason") :=
+      rt_screen(rt, rule, .by = list(id, condition))]
+identical(dt2$.keep, s$.keep)
+```
+
+The cell table is a `by =` as well:
+
+```{r datatable-describe, eval = has_dt}
+dt[.keep == TRUE, rt_describe(rt, response), by = .(id, condition)][
+  1:3, .(id, condition, n_trials, accuracy, mean_rt_correct)
+]
+```
+
+A missing key in `by =` is a group of its own, as in `mutate(.by = )`.
+
+## Reporting the screen
+
+*This section is written after the reporting functions it uses are merged: the
+Methods paragraph and the table of exclusions per cell and participant, from
+the same objects as above.*
+
+```{r versions, echo = FALSE}
+pkgs <- c("rtprep", "dplyr", "ggplot2", if (has_dt) "data.table")
+data.frame(
+  package = pkgs,
+  version = vapply(pkgs, function(p) as.character(packageVersion(p)), "")
+)
+```
