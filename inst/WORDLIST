@@ -42,6 +42,7 @@ cutoffs
 discretised
 doi
 dplyr
+easystats
 ed
 estimand
 ggplot
@@ -55,6 +56,7 @@ rd
 studentised
 th
 tibble
+tidyverse
 unconverged
 unnesting
 Henrich

@@ -108,5 +108,6 @@ articles:
   - title: Workflows
     navbar: Workflows
     contents:
+      - articles/rtprep-and-tidyverse
       - articles/rtprep-and-mixed-models
       - articles/rtprep-and-easystats
