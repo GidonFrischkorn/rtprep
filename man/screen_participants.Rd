@@ -44,7 +44,7 @@ them.}
 \item{rt}{Response times in seconds, as in \code{\link[=rt_screen]{rt_screen()}}. Needed by
 \code{\link[=participant_rt]{participant_rt()}}.}
 
-\item{response}{Correct/error coding of each trial, in any coding
+\item{response}{Accuracy of each trial (1 correct, 0 error), in any coding
 \code{\link[=rt_screen]{rt_screen()}} accepts. Needed by the accuracy criteria.}
 
 \item{keep}{The trial screen's decision, a logical vector without missing

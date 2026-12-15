@@ -81,8 +81,8 @@
 #'   is kept, the mirror image of `participant_chance()`.
 #'
 #' Accuracy is counted over the trials with a response, whether or not they
-#' have a response time: `n_correct` out of `n_responses`. `response` has to be
-#' coded correct/error, not upper/lower boundary.
+#' have a response time: `n_correct` out of `n_responses`. `response` is read as
+#' accuracy, as in [rt_screen()]: 1 for a correct response, 0 for an error.
 #'
 #' **Trials lost.** `participant_lost()` excludes a participant for whom more
 #' than `max` of their trials were not kept by the trial-level screen; exactly
@@ -382,7 +382,7 @@ print.rtprep_participant_criterion <- function(x, ...) {
 # --- the engine --------------------------------------------------------------
 
 .participant_input_text <- c(
-  response = "the correct/error coding of each trial",
+  response = "the accuracy of each trial (1 correct, 0 error)",
   rt = "the response times in seconds",
   keep = "the trial screen's decision",
   condition = "the design cells"
@@ -736,7 +736,7 @@ print.rtprep_participant_criterion <- function(x, ...) {
 #'   them.
 #' @param rt Response times in seconds, as in [rt_screen()]. Needed by
 #'   [participant_rt()].
-#' @param response Correct/error coding of each trial, in any coding
+#' @param response Accuracy of each trial (1 correct, 0 error), in any coding
 #'   [rt_screen()] accepts. Needed by the accuracy criteria.
 #' @param keep The trial screen's decision, a logical vector without missing
 #'   values, such as the `.keep` column of [rt_screen()]. Needed by

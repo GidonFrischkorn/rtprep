@@ -19,7 +19,8 @@ non-positive and infinite values are an error, and a median above 10 warns
 that the times may be in milliseconds; see "Units".}
 
 \item{response}{Optional response coding of the same length as \code{rt}, in any
-form \code{\link[=rt_screen]{rt_screen()}} accepts. Read as correct (upper) and error (lower). A
+form \code{\link[=rt_screen]{rt_screen()}} accepts, read as accuracy: 1 is a correct response and
+0 an error. A
 missing response marks a trial that is neither. Without it every trial is
 summarised together and the accuracy columns are absent.}
 
