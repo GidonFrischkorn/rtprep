@@ -20,7 +20,7 @@ plan_tail <- function(text) {
   sub("^.*?(Trials with a missing)", "\\1", text, perl = TRUE)
 }
 
-past_template <- "\\b(were|was|flagged|left|removed|did)\\b"
+past_template <- "\\b(were|was|flagged|left|removed|did|passed)\\b"
 
 test_that("a plan from a rule says only what the rule says, in the future", {
   for (nm in names(.engine_roster())) {
@@ -617,6 +617,7 @@ test_that("a call without the new arguments gives the text 0.1.1 gave", {
 test_that("a plan says whether the criterion will read accuracy", {
   reads <- report_screening(rule_cutoff(0.2, 3))
   expect_match(reads$text, "will not read accuracy", fixed = TRUE)
+  expect_match(reads$text, "error trials will pass through", fixed = TRUE)
   expect_no_match(reads$text, "did not read accuracy")
   needs <- rule_custom(
     "uses accuracy", function(rt, response) response == 1,
