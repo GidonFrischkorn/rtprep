@@ -22,7 +22,9 @@
 #'   its own, so a reason that only some cells have, such as `"outliers"` or
 #'   `"not_fitted"` from [rule_residual()], would be a column in some cells and
 #'   missing in others, and the cells bind with `NA`. Naming the reasons here
-#'   gives every cell the same columns.
+#'   gives every cell the same columns: inside `reframe()`, call
+#'   `screen_counts(keep, reason, reasons = c("not_fitted", "outliers"))` to get
+#'   the same columns in every cell.
 #'
 #' @return A plain `data.frame`, one row per cell.
 #'

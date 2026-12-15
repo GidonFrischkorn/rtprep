@@ -24,7 +24,9 @@ column anyway, but inside \code{dplyr::reframe(.by = )} each cell is counted on
 its own, so a reason that only some cells have, such as \code{"outliers"} or
 \code{"not_fitted"} from \code{\link[=rule_residual]{rule_residual()}}, would be a column in some cells and
 missing in others, and the cells bind with \code{NA}. Naming the reasons here
-gives every cell the same columns.}
+gives every cell the same columns: inside \code{reframe()}, call
+\code{screen_counts(keep, reason, reasons = c("not_fitted", "outliers"))} to get
+the same columns in every cell.}
 }
 \value{
 A plain \code{data.frame}, one row per cell.
