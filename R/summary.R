@@ -37,8 +37,10 @@
 #'   * `"mixture"` gives the analytic moments of the response time component
 #'     of a fitted contaminant mixture, and its estimated contaminant
 #'     proportion.
-#' @param version `"3par"` pools the two response boundaries; `"4par"`
-#'   summarises each separately.
+#' @param version `"3par"` pools correct and error responses; `"4par"`
+#'   summarises each separately, the `_upper` columns for the correct responses
+#'   and the `_lower` columns for the errors. `response` is read as accuracy,
+#'   as in [rt_screen()].
 #' @param distribution Core distribution for `method = "mixture"`; see
 #'   [rule_mixture()].
 #' @param robust_scale Spread statistic for `method = "robust"`.
@@ -80,7 +82,7 @@
 #'   only one that estimates it.
 #'
 #'   `n_trials` counts the trials passed in that have a response time and
-#'   `n_upper` those of them with an upper-boundary response, whatever `method`
+#'   `n_upper` those of them with a correct response, whatever `method`
 #'   and `weights`; neither is reduced by trimming, by weights of zero or by the
 #'   mixture's contaminant trials. `mean_rt` is over all of these trials, not
 #'   over correct trials only, and under `method = "robust"` it holds the
@@ -548,7 +550,7 @@ rt_summary <- function(rt, response = NULL,
 #' assumption that contaminants respond correctly at `guess_rate`. A port of
 #' `bmm::adjust_ezdm_accuracy()`.
 #'
-#' @param n_upper Count of upper-boundary (correct) responses. Vectorised: the
+#' @param n_upper Count of correct responses. Vectorised: the
 #'   three count and proportion arguments recycle to a common length, one row
 #'   per element, so the function takes the columns of a summary table
 #'   directly.
@@ -665,12 +667,11 @@ adjust_accuracy <- function(n_upper, n_trials, contaminant_prop,
 #'   of [rt_summary()] pools both boundaries, which is equivalent under an
 #'   unbiased diffusion and not otherwise. Use `version = "4par"` if the
 #'   starting point may be off centre.
-#' @param accuracy Proportion of upper-boundary (correct) responses, in
-#'   `[0, 1]`.
+#' @param accuracy Proportion of correct responses, in `[0, 1]`.
 #' @param n_trials Number of trials the statistics came from. Required: it sets
 #'   the size of the edge correction.
-#' @param n_upper Alternative to `accuracy`: the number of upper-boundary
-#'   (correct) responses, whole numbers of at least 0 and at most `n_trials`,
+#' @param n_upper Alternative to `accuracy`: the number of correct responses,
+#'   whole numbers of at least 0 and at most `n_trials`,
 #'   `NA` allowed. It is the `n_upper` column of [rt_summary()], so that its
 #'   output goes in without a division; the function computes
 #'   `n_upper / n_trials` and proceeds as for `accuracy`, edge correction
