@@ -59,6 +59,9 @@ reaches the internet only through a proxy; the address is correct.
 * local macOS 27.2.1, R 4.6.1 (2026-06-24), aarch64-apple-darwin23:
   `R CMD check --as-cran` on the built tarball, 1 note as above. The tests ran
   under CRAN conditions: 4645 passed, 0 failed, 37 skipped, in 34 s.
+  With the suggested packages made unloadable, the tests gave 4630 passed,
+  0 failed, 71 skipped, 0 errors, so every test that needs one of them is
+  guarded.
 * [TO FILL BEFORE SUBMISSION: win-builder R-devel, R-release and R-oldrelease,
   with the status of each.]
 * [TO FILL BEFORE SUBMISSION: GitHub Actions legs of the release pull request
