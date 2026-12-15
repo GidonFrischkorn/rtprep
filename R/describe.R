@@ -15,7 +15,8 @@
 #'
 #' @inheritParams rt_screen
 #' @param response Optional response coding of the same length as `rt`, in any
-#'   form [rt_screen()] accepts. Read as correct (upper) and error (lower). A
+#'   form [rt_screen()] accepts, read as accuracy: 1 is a correct response and
+#'   0 an error. A
 #'   missing response marks a trial that is neither. Without it every trial is
 #'   summarised together and the accuracy columns are absent.
 #' @param .by Optional grouping: a vector, a factor, a list of vectors or a
