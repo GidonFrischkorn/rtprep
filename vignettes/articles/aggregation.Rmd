@@ -261,10 +261,12 @@ process. Anything compared across packages or papers has to be on one scale
 first; `bmm` uses 1 as well.
 
 The equations divide by the logit of accuracy and break down at 0, 0.5, and
-1. The published edge correction moves the offending value by
-$1 / (2n)$, and `ez_ddm()` applies it silently, because a warning per cell
-would bury a simulation run. Which rows it touched comes back as a column,
-so that it survives subsetting and the dplyr verbs:
+1. Wagenmakers et al. correct the case of 1 only, by $1 / (2n)$; `ez_ddm()`
+applies the same shift at 0 and at 0.5, which is the package's own choice and
+gives a cell at exactly 0.5 a small positive drift whose sign comes from the
+correction. It does so silently, because a warning per cell would bury a
+simulation run. Which rows it touched comes back as a column, so that it
+survives subsetting and the dplyr verbs:
 
 ```{r edge}
 edges <- ez_ddm(
