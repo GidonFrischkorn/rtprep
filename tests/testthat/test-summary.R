@@ -302,6 +302,55 @@ test_that("rt_summary() rejects what no summary could be made of", {
   expect_error(rt_summary(c(0.3, 0.4), min_trials = 0), "must be a single")
 })
 
+test_that("rt_summary() warns when the mixture's bounds leave trials outside", {
+  withr::local_seed(2)
+  x <- stats::rlnorm(200, -0.6, 0.4)
+  expect_warning(
+    rt_summary(x, method = "mixture", distribution = "lognormal",
+               bound = c(0.1, 0.6)),
+    "Contaminant bounds exclude observed trials in 1 group\\(s\\)"
+  )
+  # bounds that cover every trial leave nothing to say
+  expect_no_warning(
+    rt_summary(x, method = "mixture", distribution = "lognormal",
+               bound = c(0.01, 20))
+  )
+  # no mixture, no bounds
+  expect_no_warning(rt_summary(x, method = "simple", bound = c(0.1, 0.6)))
+})
+
+test_that("rt_summary() reports the bounds once per call, whatever the cells", {
+  withr::local_seed(3)
+  id <- rep(1:4, each = 60)
+  x <- stats::rlnorm(240, -0.6, 0.4)
+  hits <- function(...) {
+    msgs <- character(0)
+    withCallingHandlers(
+      rt_summary(x, method = "mixture", distribution = "lognormal",
+                 bound = c(0.1, 0.6), ...),
+      warning = function(w) {
+        msgs <<- c(msgs, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      }
+    )
+    grep("exclude observed trials", msgs, value = TRUE)
+  }
+  expect_length(hits(.by = id), 1L)
+  expect_match(hits(.by = id), "in 4 group\\(s\\)")
+  # the two halves of a 4par summary share one pooled bound
+  resp <- stats::rbinom(240, 1, 0.8)
+  msgs <- character(0)
+  withCallingHandlers(
+    rt_summary(x, resp, version = "4par", method = "mixture",
+               distribution = "lognormal", bound = c(0.1, 0.6)),
+    warning = function(w) {
+      msgs <<- c(msgs, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_length(grep("exclude observed trials", msgs), 1L)
+})
+
 test_that("a failed mixture fit falls back to robust moments and says so", {
   rt <- c(0.30, 0.32, 0.34, 0.36, 0.38, 0.40, 0.42, 0.44, 0.46, 0.48)
   expect_warning(

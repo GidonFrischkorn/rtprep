@@ -265,7 +265,8 @@ rt_summary <- function(rt, response = NULL,
   }
 
   # One row per cell, each the call on that cell's trials. The mixture's
-  # fallback is counted rather than warned about, so a call gives one warning.
+  # fallback and its bound problems are counted rather than warned about, so a
+  # call gives one warning of each.
   columns <- .summary_columns(version)
   index <- .cell_index(.by, length(rt), columns)
   is_upper_all <- NULL
@@ -275,13 +276,20 @@ rt_summary <- function(rt, response = NULL,
   }
   fallback <- new.env(parent = emptyenv())
   fallback$cells <- 0L
+  n_inverted <- 0L
+  n_narrow <- 0L
   rows <- lapply(unname(index$cells), function(i) {
     i <- i[complete[i]]
     fallback$hit <- FALSE
+    fallback$inverted <- 0L
+    fallback$narrow <- 0L
     out <- cell(rt[i], is_upper_all[i], weights[i], fallback)
     fallback$cells <- fallback$cells + as.integer(fallback$hit)
+    n_inverted <<- n_inverted + fallback$inverted
+    n_narrow <<- n_narrow + fallback$narrow
     out
   })
+  .warn_bounds(n_inverted, n_narrow)
   if (fallback$cells > 0L) {
     warning(
       "The mixture fit did not converge in ", fallback$cells, " of ",
@@ -311,7 +319,8 @@ rt_summary <- function(rt, response = NULL,
 
 # One row of rt_summary(): the call on one set of trials, which have a response
 # time. Called once without `.by` and once per cell with it; `fallback` is the
-# environment that counts the cell's mixture fallback instead of warning.
+# environment that counts the cell's mixture fallback and bound problems
+# instead of warning.
 .summary_cell <- function(rt, is_upper, weights, method, version, distribution,
                           robust_scale, trim, min_trials, mixture_args,
                           fallback = NULL) {
@@ -327,10 +336,21 @@ rt_summary <- function(rt, response = NULL,
   # component's density depend on which side had the wider range, so the two
   # halves would be fitted against different models. bmm does the same. With
   # `.by` the pool is the cell.
-  bound <- if (method == "mixture" && n_trials > 0L) {
-    .resolve_bounds(mixture_args$bound, rt)$bound
-  } else {
-    NULL
+  bound <- NULL
+  if (method == "mixture" && n_trials > 0L) {
+    resolved <- .resolve_bounds(mixture_args$bound, rt)
+    bound <- resolved$bound
+    # a cell below `min_trials` is never fitted, so its bounds are not reported
+    if (n_trials >= min_trials) {
+      n_inverted <- as.integer(resolved$inverted)
+      n_narrow <- as.integer(resolved$excludes_fast || resolved$excludes_slow)
+      if (is.null(fallback)) {
+        .warn_bounds(n_inverted, n_narrow)
+      } else {
+        fallback$inverted <- n_inverted
+        fallback$narrow <- n_narrow
+      }
+    }
   }
 
   moments <- function(x, w) {
