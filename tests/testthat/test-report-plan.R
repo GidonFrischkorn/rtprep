@@ -309,6 +309,28 @@ test_that("a dropped citations clause takes its keys with it", {
   }
 })
 
+test_that("a plan says which trials a participant criterion will be computed over", {
+  plan <- report_screening(
+    rule_mad(2.5),
+    participants = list(
+      participant_accuracy(0.6, trials = "kept"),
+      participant_chance(0.5, alpha = 0.05, trials = "all")
+    )
+  )
+  expect_match(
+    plan$text,
+    paste0(
+      "for accuracy below 0.6, to be computed over the trials the ",
+      "trial-level screen will keep;"
+    ),
+    fixed = TRUE
+  )
+  expect_match(plan$text, "(one-sided exact binomial test, alpha = 0.05), to be computed over all trials",
+    fixed = TRUE
+  )
+  expect_no_match(plan$text, "computed over the trials the trial-level screen kept")
+})
+
 test_that("plan sentences for participants carry no count and no past tense", {
   plan <- report_screening(
     rule_mad(2.5),
