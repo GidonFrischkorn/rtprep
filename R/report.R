@@ -845,7 +845,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   # the missing-data sentence still says something.
   if (inherits(rule, "rtprep_rule_none")) {
     if (num$n_missing > 0L) {
-      out$missing <- .missing_clause(num)
+      out$missing <- .missing_clause(num, rule, groups)
     }
     return(closing(out))
   }
@@ -906,7 +906,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   }
 
   if (num$n_missing > 0L) {
-    out$missing <- .missing_clause(num)
+    out$missing <- .missing_clause(num, rule, groups)
   }
 
   out <- closing(out)
@@ -1012,12 +1012,22 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   )
 }
 
-.missing_clause <- function(num) {
+# What a trial can lack depends on what the rule reads and on whether the
+# screen was grouped; the screen records only that the trial was missing.
+.missing_kinds <- function(rule, groups) {
+  .join_prose(c(
+    "response time",
+    if (length(groups) > 0L) "grouping key",
+    if (isTRUE(attr(rule, "needs_response"))) "response"
+  ), last = "or")
+}
+
+.missing_clause <- function(num, rule, groups) {
   paste0(
     "A further ", num$n_missing, " of ", num$n_total, " trials (",
     .fmt_pct(num$n_missing / num$n_total),
-    ") had a missing response time or grouping key and were excluded before ",
-    "screening rather than by the criterion."
+    ") had a missing ", .missing_kinds(rule, groups), " and were excluded ",
+    "before screening rather than by the criterion."
   )
 }
 

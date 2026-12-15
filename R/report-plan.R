@@ -131,8 +131,7 @@ report_screening.rtprep_rule <- function(x, groups = NULL, participants = NULL,
       .residual_clauses(rule, NULL, tense = "future")
     )
     out$missing <- paste0(
-      "Trials with a missing response time",
-      if (!is.null(groups)) " or grouping key",
+      "Trials with a missing ", .missing_kinds(rule, groups),
       " will be excluded before screening rather than by the criterion."
     )
     out$accuracy <- .accuracy_clause(rule, "future")

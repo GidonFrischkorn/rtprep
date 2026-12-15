@@ -58,6 +58,37 @@ test_that("the rules with no published reference are named, not skipped", {
   }
 })
 
+test_that("the missing-data clause names what the screen could not use", {
+  withr::local_seed(11)
+  n <- 300
+  rt <- rexp(n, 3) + 0.3
+  response <- rbinom(n, 1, 0.8)
+  response[c(5, 50, 90)] <- NA
+  no_groups <- suppressWarnings(
+    rt_screen(rt, rule_ewma(), response = response)
+  )
+  text <- report_screening(no_groups)$text
+  expect_match(text, "had a missing response time or response and were",
+    fixed = TRUE
+  )
+  expect_false(grepl("grouping key", text, fixed = TRUE))
+
+  rt[7] <- NA
+  with_groups <- suppressWarnings(
+    rt_screen(rt, rule_ewma(), response = response, .by = list(id = rep(1:3, 100)))
+  )
+  expect_match(report_screening(with_groups)$text,
+    "had a missing response time, grouping key, or response and were",
+    fixed = TRUE
+  )
+
+  only_rt <- suppressWarnings(rt_screen(rt, rule_cutoff(0.2, 5)))
+  expect_match(report_screening(only_rt)$text,
+    "had a missing response time and were excluded",
+    fixed = TRUE
+  )
+})
+
 test_that("an unknown key is an error rather than a silent gap", {
   expect_error(.ref_entry("nosuchkey"), "No stored reference")
 })

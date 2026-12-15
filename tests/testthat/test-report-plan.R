@@ -106,6 +106,16 @@ test_that("a plan states what will be reported and the missing data", {
   expect_match(with_by$text, "missing response time or grouping key",
     fixed = TRUE
   )
+  expect_match(
+    report_screening(rule_ewma(), groups = plan_groups)$text,
+    "Trials with a missing response time, grouping key, or response will be",
+    fixed = TRUE
+  )
+  expect_match(
+    report_screening(rule_ewma())$text,
+    "Trials with a missing response time or response will be",
+    fixed = TRUE
+  )
   both <- report_screening(rule, groups = plan_groups, table_by = plan_groups)
   expect_match(both$text, "reported per participant and condition.",
     fixed = TRUE
