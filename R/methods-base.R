@@ -126,9 +126,11 @@ print.summary.rtprep_screen <- function(x, ...) {
     stale,
     paste0(
       "This screen lost its per-group diagnostics to row subsetting or to a ",
-      "column added with mutate(), or its rows changed after screening, so ",
-      "the counts would describe rows that are no longer here. Use ", method,
-      "() on the screen before filtering it or adding columns."
+      "column added with mutate(), or its rows changed after screening (as when ",
+      "screens are joined with bind_rows()), so the counts would describe rows ",
+      "that are no longer here. Use ", method, "() on the screen before ",
+      "filtering it or adding columns, and on each screen before combining ",
+      "them."
     )
   )
   invisible(x)

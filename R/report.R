@@ -152,10 +152,12 @@
 #'   `NULL`, with a note, for a screen that predates the cell index or whose
 #'   rows were changed after screening: the index is dropped by `[` with rows,
 #'   by [as.data.frame()] and by dplyr's row verbs. A join that keeps the
-#'   attributes is caught when it changes the trials or drops of any cell,
-#'   which is compared with `fits`; a change that keeps every per-cell count
-#'   (for example swapping two rows of different cells that have the same
-#'   decision) is not detected, so report a screen before changing its rows.
+#'   attributes, such as `dplyr::bind_rows()` of two screens, is an error when
+#'   it changes the trials or drops of any cell, which is compared with `fits`:
+#'   report each screen, or screen the combined data in one call. A change that
+#'   keeps every per-cell count (for example swapping two rows of different
+#'   cells that have the same decision) is not detected, so report a screen
+#'   before changing its rows.
 #'   `counts` is also `NULL`, with a note, when a grouping column or a reason is
 #'   named like one of its count columns.
 #'
@@ -259,6 +261,9 @@ report_screening.rtprep_screen <- function(x, rule = NULL, groups = NULL,
       "and filter afterwards: report_screening(scr), then scr[scr$.keep, ]."
     )
   )
+  # dplyr::bind_rows() keeps the first screen's table over rows it does not
+  # describe
+  .check_current_screen(x, "report_screening")
 
   rule <- rule %||% attr(x, "rule")
   .stopif(

@@ -99,17 +99,6 @@
     journal = "Psychonomic Bulletin & Review",
     year = "2002", volume = "9", number = "3", pages = "438--481",
     doi = "10.3758/bf03196302"
-  ),
-  liu2020 = list(
-    bibtype = "Article", author = "Liu, Yue; Cheng, Ying; Liu, Hongyun",
-    title = paste(
-      "Identifying effortful individuals with mixture modeling response",
-      "accuracy and response time simultaneously to improve item parameter",
-      "estimation"
-    ),
-    journal = "Educational and Psychological Measurement",
-    year = "2020", volume = "80", number = "4", pages = "775--807",
-    doi = "10.1177/0013164419895068"
   )
 )
 

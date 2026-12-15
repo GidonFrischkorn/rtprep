@@ -113,7 +113,7 @@ test_that("the data frame method survives the same names", {
   expect_null(rep$counts)
 })
 
-test_that("an index that a join left in place on other rows gives no counts", {
+test_that("an index that a join left in place on other rows is refused", {
   skip_if_not_installed("dplyr")
   cells <- rt_example[c("id", "condition")]
   scr <- rt_screen(rt_example$rt, rule_mad(2.5), .by = cells)
@@ -126,9 +126,7 @@ test_that("an index that a join left in place on other rows gives no counts", {
   expect_identical(nrow(joined), nrow(scr))
   expect_false(is.null(attr(joined, "group_id")))
 
-  rep <- report_screening(joined)
-  expect_null(rep$counts)
-  expect_match(paste(rep$notes, collapse = " "), "does not agree")
+  expect_error(report_screening(joined), "lost its per-group diagnostics")
 
   # the untouched screen still has its counts
   expect_false(is.null(report_screening(scr)$counts))
@@ -163,7 +161,7 @@ test_that("the table is kept when the stored fits are in another order", {
   expect_equal(rep$counts, expected_counts())
 })
 
-test_that("a cell the fits do not have is not accepted as an extra row", {
+test_that("a cell the fits do not have is refused, not accepted as an extra row", {
   scr <- rt_screen(rt, rule, .by = by)
   keys <- attr(scr, "group_keys")
   ids <- attr(scr, "group_id")
@@ -173,9 +171,7 @@ test_that("a cell the fits do not have is not accepted as an extra row", {
   )
   ids[4] <- 5L
   attr(scr, "group_id") <- ids
-  rep <- report_screening(scr)
-  expect_null(rep$counts)
-  expect_match(paste(rep$notes, collapse = " "), "does not agree")
+  expect_error(report_screening(scr), "lost its per-group diagnostics")
 })
 
 # --- what the agreement check must catch ------------------------------------
@@ -204,7 +200,7 @@ test_that("a stored index without keys does not make a report fail", {
   expect_match(paste(rep$notes, collapse = " "), "does not agree")
 })
 
-test_that("a trial the index puts in the missing-key cell is not accepted", {
+test_that("a trial the index puts in the missing-key cell is refused", {
   scr <- tampered(function(s) {
     # trial 1 leaves its cell, and the fits are edited to agree with that
     ids <- attr(s, "group_id")
@@ -215,9 +211,7 @@ test_that("a trial the index puts in the missing-key cell is not accepted", {
     attr(s, "fits") <- f
     s
   })
-  rep <- report_screening(scr)
-  expect_null(rep$counts)
-  expect_match(paste(rep$notes, collapse = " "), "does not agree")
+  expect_error(report_screening(scr), "lost its per-group diagnostics")
 })
 
 test_that("a cell the counts do not have is not matched to another", {
@@ -230,22 +224,22 @@ test_that("a cell the counts do not have is not matched to another", {
   expect_null(report_screening(scr)$counts)
 })
 
-test_that("a different number of drops alone is a mismatch", {
+test_that("a different number of drops alone is refused", {
   scr <- tampered(function(s) {
     f <- attr(s, "fits")
     f$n_dropped[2] <- f$n_dropped[2] + 1L
     attr(s, "fits") <- f
     s
   })
-  expect_null(report_screening(scr)$counts)
+  expect_error(report_screening(scr), "lost its per-group diagnostics")
 })
 
-test_that("a different number of trials alone is a mismatch", {
+test_that("a different number of trials alone is refused", {
   scr <- tampered(function(s) {
     f <- attr(s, "fits")
     f$n_trials[2] <- f$n_trials[2] + 1L
     attr(s, "fits") <- f
     s
   })
-  expect_null(report_screening(scr)$counts)
+  expect_error(report_screening(scr), "lost its per-group diagnostics")
 })
