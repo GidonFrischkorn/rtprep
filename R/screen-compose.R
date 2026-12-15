@@ -36,8 +36,10 @@
     }
     if (!is.null(extra)) {
       e <- extra[[i]]
-      names(e) <- paste0("r", i, "_", names(e))
-      parts[[length(parts) + 1L]] <- e
+      if (!is.null(e)) {
+        names(e) <- paste0("r", i, "_", names(e))
+        parts[[length(parts) + 1L]] <- e
+      }
     }
   }
   if (length(parts) == 0L) {
@@ -123,9 +125,14 @@ apply_rule.rtprep_rule_then <- function(rule, rt, response = NULL) {
     # earlier flag is never overwritten by a stage never shown the trial
     prob[alive] <- part$prob[alive]
     reasons[[i]] <- part$reason
-    fits[[i]] <- part$fit
+    # list() keeps the slot when the stage reports no fit; assigning NULL
+    # would delete it and number the later stages wrongly
+    fits[i] <- list(part$fit)
     flagged <- alive & part$prob <= rule$threshold
-    counts[[i]] <- data.frame(n_seen = sum(alive), n_flagged = sum(flagged))
+    # a stage shown no trial reports nothing, as one without a fit does
+    if (any(alive)) {
+      counts[[i]] <- data.frame(n_seen = sum(alive), n_flagged = sum(flagged))
+    }
     alive <- alive & !flagged
   }
 

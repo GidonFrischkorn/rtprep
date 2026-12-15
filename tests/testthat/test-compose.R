@@ -201,3 +201,28 @@ test_that("rule_then() checks its threshold and its stages", {
   expect_error(rule_then(rule_sd(2.5)), "at least two rules")
   expect_error(rule_then(rule_sd(2.5), "mad"), "must be a rule object")
 })
+
+test_that("a last stage that reports no fit still has its counts and its sentence", {
+  # a custom rule returns no diagnostics of its own
+  late <- rule_custom("slow2", function(rt) rt < 2)
+  rule <- rule_then(rule_cutoff(0.3), late)
+  d <- rt_example
+  scr <- rt_screen(d$rt, rule, .by = d$id)
+
+  fits <- screen_fits(d$rt, rule, .by = d$id)
+  expect_true(all(c("r2_n_seen", "r2_n_flagged") %in% names(fits)))
+  survivors <- sum(d$rt >= 0.3)
+  expect_identical(sum(fits$r2_n_seen), as.integer(survivors))
+  expect_identical(sum(fits$r2_n_flagged), as.integer(sum(d$rt >= 0.3 & d$rt >= 2)))
+
+  text <- report_screening(scr)$text
+  expect_match(text, "first stage flagged", fixed = TRUE)
+  expect_match(text, "second stage flagged", fixed = TRUE)
+})
+
+test_that("a middle stage without a fit does not renumber the stages after it", {
+  mid <- rule_custom("mid", function(rt) rt < 2.5)
+  rule <- rule_then(rule_cutoff(0.3), mid, rule_sd(2.5))
+  fits <- screen_fits(rt_example$rt, rule)
+  expect_true(all(c("r1_lower", "r2_n_seen", "r3_center", "r3_n_seen") %in% names(fits)))
+})
