@@ -65,8 +65,7 @@
 #'   whose weights are all zero gives `NA` moments rather than an error, and the
 #'   mixture's fallback warning is given once for all cells.
 #' @param ... Passed to the mixture fit: `bound`, `init`, `max_prop`, `maxit`,
-#'   `tol`, as documented in [rule_mixture()] and with the same defaults,
-#'   including `maxit = 500` where `bmm::ezdm_summary_stats()` uses 100.
+#'   `tol`, as documented in [rule_mixture()] and with the same defaults.
 #'
 #' @return A one-row `data.frame` holding the inputs [ez_ddm()] needs; with
 #'   `.by`, one row per cell with the grouping columns first.
@@ -131,6 +130,18 @@
 #' `bmm::ezdm_summary_stats()` defaults to `method = "mixture"`; this function
 #' defaults to `"simple"`. A package about preprocessing choices should not
 #' make one of the choices silently.
+#'
+#' With `method = "mixture"` the counts differ. From `bmm` 1.4 on,
+#' `bmm::ezdm_summary_stats()` returns `n_upper` and `n_trials` with the
+#' estimated contaminants already taken out: the expected number of
+#' contaminants, `n_trials * contaminant_prop`, comes off `n_trials`, and with
+#' `version = "3par"` the share of them that would have been correct, at its
+#' `guess_rate`, comes off `n_upper`, both rounded. This function returns the
+#' counts of the trials passed in, whatever `method`, and leaves the correction
+#' to [adjust_accuracy()]. The mixture moments and `contaminant_prop` agree
+#' with `bmm`'s to the optimiser's tolerance, so the same data give a larger
+#' `n_trials` here than there; the counts of the other methods are identical.
+#' Apply the correction once: to this function's counts, not to `bmm`'s.
 #'
 #' For `version = "4par"` with `method = "mixture"`, the contaminant bounds are
 #' resolved once on the pooled response times before the split. Resolving them
@@ -547,8 +558,11 @@ rt_summary <- function(rt, response = NULL,
 #'
 #' @description
 #' Removes the estimated contaminant trials from the accuracy counts, on the
-#' assumption that contaminants respond correctly at `guess_rate`. A port of
-#' `bmm::adjust_ezdm_accuracy()`.
+#' assumption that contaminants respond correctly at `guess_rate`. It
+#' corresponds to `bmm::adjust_ezdm_accuracy()`, which `bmm` 1.4 deprecates:
+#' `bmm::ezdm_summary_stats()` now returns counts with the estimated
+#' contaminants already removed, as expected numbers, where this function draws
+#' them at random and starts from the raw counts that [rt_summary()] returns.
 #'
 #' @param n_upper Count of correct responses. Vectorised: the
 #'   three count and proportion arguments recycle to a common length, one row
@@ -569,12 +583,13 @@ rt_summary <- function(rt, response = NULL,
 #' **Stochastic by design.** How many trials were contaminants, and how many of
 #' those happened to be correct, are both binomial draws, so repeated calls
 #' differ. That is faithful to the uncertainty in a mixture estimate, which a
-#' point estimate would understate, and it matches `bmm`. See "Randomness" in
-#' [rtprep-package].
+#' point estimate would understate, and it is how `bmm::adjust_ezdm_accuracy()`
+#' worked. See "Randomness" in [rtprep-package].
 #'
 #' Each row draws independently. For a single row the two draws are made in
 #' the same order as `bmm::adjust_ezdm_accuracy()`, so the two functions give
-#' the same answer from the same random seed.
+#' the same answer from the same random seed for as long as `bmm` keeps its
+#' deprecated function.
 #'
 #' @seealso [rt_summary()] for the counts and the proportion, [ez_ddm()] for
 #'   what to do with them.

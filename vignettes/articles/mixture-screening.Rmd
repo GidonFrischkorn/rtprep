@@ -198,7 +198,8 @@ impatient |>
   select(.group, converged, iterations, n_dropped)
 ```
 
-The default is `maxit = 500`; `bmm::flag_contaminant_rts()` uses 100.
+The default is `maxit = 500`, as in `bmm::flag_contaminant_rts()` since `bmm`
+1.4, which used 100 before.
 Whether the cap binds depends on the data. Shifted-exponential response
 times are a shape the lognormal core fits slowly, and on 50 groups of 100
 such trials the two caps leave different numbers of groups unconverged:

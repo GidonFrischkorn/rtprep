@@ -50,8 +50,10 @@ of a fitted contaminant mixture, and its estimated contaminant
 proportion.
 }}
 
-\item{version}{\code{"3par"} pools the two response boundaries; \code{"4par"}
-summarises each separately.}
+\item{version}{\code{"3par"} pools correct and error responses; \code{"4par"}
+summarises each separately, the \verb{_upper} columns for the correct responses
+and the \verb{_lower} columns for the errors. \code{response} is read as accuracy,
+as in \code{\link[=rt_screen]{rt_screen()}}.}
 
 \item{distribution}{Core distribution for \code{method = "mixture"}; see
 \code{\link[=rule_mixture]{rule_mixture()}}.}
@@ -83,8 +85,7 @@ whose weights are all zero gives \code{NA} moments rather than an error, and the
 mixture's fallback warning is given once for all cells.}
 
 \item{...}{Passed to the mixture fit: \code{bound}, \code{init}, \code{max_prop}, \code{maxit},
-\code{tol}, as documented in \code{\link[=rule_mixture]{rule_mixture()}} and with the same defaults,
-including \code{maxit = 500} where \code{bmm::ezdm_summary_stats()} uses 100.}
+\code{tol}, as documented in \code{\link[=rule_mixture]{rule_mixture()}} and with the same defaults.}
 }
 \value{
 A one-row \code{data.frame} holding the inputs \code{\link[=ez_ddm]{ez_ddm()}} needs; with
@@ -101,7 +102,7 @@ A one-row \code{data.frame} holding the inputs \code{\link[=ez_ddm]{ez_ddm()}} n
 only one that estimates it.
 
 \code{n_trials} counts the trials passed in that have a response time and
-\code{n_upper} those of them with an upper-boundary response, whatever \code{method}
+\code{n_upper} those of them with a correct response, whatever \code{method}
 and \code{weights}; neither is reduced by trimming, by weights of zero or by the
 mixture's contaminant trials. \code{mean_rt} is over all of these trials, not
 over correct trials only, and under \code{method = "robust"} it holds the
@@ -160,6 +161,18 @@ surviving count per boundary is about \code{(1 - 2 * trim)} of what arrived; set
 \code{bmm::ezdm_summary_stats()} defaults to \code{method = "mixture"}; this function
 defaults to \code{"simple"}. A package about preprocessing choices should not
 make one of the choices silently.
+
+With \code{method = "mixture"} the counts differ. From \code{bmm} 1.4 on,
+\code{bmm::ezdm_summary_stats()} returns \code{n_upper} and \code{n_trials} with the
+estimated contaminants already taken out: the expected number of
+contaminants, \code{n_trials * contaminant_prop}, comes off \code{n_trials}, and with
+\code{version = "3par"} the share of them that would have been correct, at its
+\code{guess_rate}, comes off \code{n_upper}, both rounded. This function returns the
+counts of the trials passed in, whatever \code{method}, and leaves the correction
+to \code{\link[=adjust_accuracy]{adjust_accuracy()}}. The mixture moments and \code{contaminant_prop} agree
+with \code{bmm}'s to the optimiser's tolerance, so the same data give a larger
+\code{n_trials} here than there; the counts of the other methods are identical.
+Apply the correction once: to this function's counts, not to \code{bmm}'s.
 
 For \code{version = "4par"} with \code{method = "mixture"}, the contaminant bounds are
 resolved once on the pooled response times before the split. Resolving them

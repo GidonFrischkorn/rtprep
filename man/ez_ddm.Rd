@@ -13,8 +13,7 @@ of \code{\link[=rt_summary]{rt_summary()}} pools both boundaries, which is equiv
 unbiased diffusion and not otherwise. Use \code{version = "4par"} if the
 starting point may be off centre.}
 
-\item{accuracy}{Proportion of upper-boundary (correct) responses, in
-\verb{[0, 1]}.}
+\item{accuracy}{Proportion of correct responses, in \verb{[0, 1]}.}
 
 \item{n_trials}{Number of trials the statistics came from. Required: it sets
 the size of the edge correction.}
@@ -24,8 +23,8 @@ units convention, not a modelling one: \code{drift} and \code{bound} scale linea
 with \code{s} and \code{ndt} does not, so a drift of 0.1 at \code{s = 0.1} and a drift of
 1.0 at \code{s = 1} describe the same process.}
 
-\item{n_upper}{Alternative to \code{accuracy}: the number of upper-boundary
-(correct) responses, whole numbers of at least 0 and at most \code{n_trials},
+\item{n_upper}{Alternative to \code{accuracy}: the number of correct responses,
+whole numbers of at least 0 and at most \code{n_trials},
 \code{NA} allowed. It is the \code{n_upper} column of \code{\link[=rt_summary]{rt_summary()}}, so that its
 output goes in without a division; the function computes
 \code{n_upper / n_trials} and proceeds as for \code{accuracy}, edge correction

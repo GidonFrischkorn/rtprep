@@ -230,8 +230,9 @@ adjust_accuracy(n_upper = 84, n_trials = 100, contaminant_prop = NA)
 
 The function is vectorised over its rows and draws each row independently,
 so it takes the columns of a summary table directly. For a single row the
-two draws are made in the same order as `bmm::adjust_ezdm_accuracy()`, and
-the two functions agree draw for draw from the same seed.
+two draws are made in the same order as `bmm::adjust_ezdm_accuracy()`, which
+`bmm` 1.4 deprecates, and the two functions agree draw for draw from the same
+seed.
 
 ## `ez_ddm()` and the scaling constant
 
@@ -398,10 +399,13 @@ flagged trials first instead.
 
 `bmm::ezdm_summary_stats()` returns the same columns under the same names,
 and the two functions are compared over the full grid of methods, versions,
-and cores in `rtprep`'s test suite. Three defaults differ. `rt_summary()`
+and cores in `rtprep`'s test suite. Three things differ. `rt_summary()`
 defaults to `method = "simple"` where `bmm` defaults to `"mixture"`, because
 a package about preprocessing choices should not make one of them silently.
-The mixture route defaults to `maxit = 500` where `bmm` uses 100. And for
+With `method = "mixture"`, `bmm` 1.4 returns `n_upper` and `n_trials` with
+the estimated contaminants already removed, where `rt_summary()` returns the
+counts of the trials passed in and leaves the correction to
+`adjust_accuracy()`. And for
 `version = "4par"` with mixture moments, the contaminant bounds are resolved
 once on the pooled response times before the split, so that the two halves
 are fitted against the same uniform component. The correspondence between
