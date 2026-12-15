@@ -1308,6 +1308,10 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   if (p > 0 && round(100 * p, 1) == 0) {
     return("<0.1%")
   }
+  # and a share short of everything must not read as all
+  if (p < 1 && round(100 * p, 1) == 100) {
+    return(">99.9%")
+  }
   paste0(format(round(100 * p, 1), trim = TRUE, nsmall = 1), "%")
 }
 

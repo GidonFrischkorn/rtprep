@@ -434,6 +434,16 @@ test_that("a share that rounds to zero is printed as below 0.1%, not as 0.0%", {
   expect_match(text, "removed 1 of the 5001 trials it screened \\(<0.1%\\)")
   expect_no_match(text, "(0.0%)", fixed = TRUE)
 
+  # the upper end has the same guard: all but one trial is not 100.0%
+  rt <- seq(0.3, 1.5, length.out = 2000)
+  scr <- rt_screen(rt, rule_custom("fastest", function(rt) rt == min(rt)))
+  text <- report_screening(scr)$text
+  expect_match(text, "removed 1999 of the 2000 trials it screened \\(>99.9%\\)")
+  expect_no_match(text, "100.0%", fixed = TRUE)
+  # every trial removed is 100.0% and stays so
+  scr <- rt_screen(rt, rule_custom("none", function(rt) rep(FALSE, length(rt))))
+  expect_match(report_screening(scr)$text, "\\(100\\.0%\\)")
+
   # an exclusion that rounds to 0.1% or more keeps its figure
   rt <- seq(0.3, 1.5, length.out = 1000)
   scr <- rt_screen(rt, rule_custom("slowest", function(rt) rt < max(rt)))
