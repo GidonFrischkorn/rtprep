@@ -95,6 +95,13 @@ test_that("a wrong reference key fails where it is typed", {
   )
 })
 
+test_that("the key of a paper no rule cites is not offered to custom rules", {
+  expect_error(
+    rule_custom("x", function(rt) rt > 0, references = "liu2020"),
+    "No stored reference for key 'liu2020'"
+  )
+})
+
 test_that("a bibentry without a key gets one from author and year", {
   ref <- utils::bibentry(
     "Misc",
@@ -345,8 +352,16 @@ test_that("screens saved by 0.1.0 report as they did", {
   o <- old()
   for (nm in names(o$screens)) {
     rep <- report_screening(o$screens[[nm]])
-    expect_identical(rep$text, o$reports[[nm]]$text, info = nm)
-    expect_identical(rep$references, o$reports[[nm]]$references, info = nm)
+    then <- o$reports[[nm]]
+    # the one declared difference: 0.1.0 also cited Liu et al. (2020) for the
+    # accuracy-informed mixture, a paper that does not describe it
+    if (nm == "mix_accuracy") {
+      then$text <- sub(" and Liu et al. (2020)", "", then$text, fixed = TRUE)
+      then$references <- "ratcliff2002"
+      then$bibtex <- then$bibtex[1:10]
+    }
+    expect_identical(rep$text, then$text, info = nm)
+    expect_identical(rep$references, then$references, info = nm)
     # the one addition: a saved screen has no cell index
     expect_identical(
       rep$notes[seq_along(o$reports[[nm]]$notes)], o$reports[[nm]]$notes,
@@ -355,7 +370,7 @@ test_that("screens saved by 0.1.0 report as they did", {
     expect_match(rep$notes[length(rep$notes)], "cell index", info = nm)
     expect_null(rep$counts, info = nm)
     expect_identical(
-      unclass(utils::toBibtex(rep)), o$reports[[nm]]$bibtex,
+      unclass(utils::toBibtex(rep)), then$bibtex,
       info = nm
     )
   }
@@ -411,6 +426,8 @@ test_that("the DOIs on the rule help pages are those of the references", {
     gregexpr("10\\.[0-9]{4,9}/[^[:space:]{}<>\"\\\\,)]+", text[pages])
   ), use.names = FALSE)
   found <- tolower(unique(sub("[.]$", "", found)))
+  # listed on ?rule_mixture as related work; no rule cites it
+  found <- setdiff(found, "10.1177/0013164419895068")
 
   # every reference a rule can cite, read from what the report lists
   every_rule <- rule_all(

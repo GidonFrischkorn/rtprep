@@ -171,6 +171,12 @@
   named a fixed version, so a citation copied from it could carry the wrong
   one.
 
+* The Methods paragraph for `rule_mixture(use_accuracy = TRUE)` cited Liu et
+  al. (2020) as describing the criterion. That paper models effort at the
+  level of persons and does not describe this trial-level mixture, so the
+  paragraph now cites Ratcliff and Tuerlinckx (2002) alone. If you pasted the
+  earlier paragraph or reference into a manuscript, check your reference list.
+
 # rtprep 0.1.1
 
 * `check_guessing()` no longer counts a trial with a missing response as an
