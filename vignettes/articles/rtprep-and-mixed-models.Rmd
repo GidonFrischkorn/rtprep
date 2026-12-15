@@ -349,11 +349,13 @@ on the sample is not answered here.
 
 ### Starting values
 
-EZ estimates (the closed-form diffusion estimates of `ez_ddm()`) from the screened data can serve as starting values for a `brms`
-fit; check that the EZ `ndt` lies below the fastest kept response time first
-([CITATION NEEDED]: no source is cited for this advice). `rt_summary()` with
-`.by` returns each condition's mean, variance and counts, the inputs of
-`ez_ddm()`, and the check is one comparison:
+EZ estimates (the closed-form diffusion estimates of `ez_ddm()`) from the
+screened data can serve as starting values for a `brms` fit; check that the EZ
+`ndt` lies below the fastest kept response time first (a response faster than
+`ndt` has zero density under a shifted response time distribution, so a
+starting `ndt` at or above the fastest kept response time is an impossible
+start). `rt_summary()` with `.by` returns each condition's mean, variance and
+counts, the inputs of `ez_ddm()`, and the check is one comparison:
 
 ```{r ez}
 by_condition <- rt_summary(kept$rt, kept$response, .by = kept["condition"])
