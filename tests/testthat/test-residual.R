@@ -1114,3 +1114,31 @@ test_that("the help page cites the two articles by their DOIs", {
     found, c(.ref_data$miller2023$doi, "10.21500/20112084.807")
   )
 })
+
+test_that("an na.exclude model of the stage-1 survivors works in rule_then()", {
+  d2 <- d
+  d2$log_rt[!keep1] <- NA
+  fit_ex <- stats::lm(
+    log_rt ~ condition + id, data = d2, na.action = stats::na.exclude
+  )
+  expect_identical(unname(is.na(stats::residuals(fit_ex))), !keep1)
+
+  staged <- rt_screen(d$rt, rule_then(stage1, rule_residual(fit_ex, 2.5)))
+  with_keep <- rt_screen(
+    d$rt, rule_then(stage1, rule_residual(fit1, 2.5, keep = keep1))
+  )
+  expect_identical(staged$.keep, with_keep$.keep)
+  expect_identical(staged$.reason, with_keep$.reason)
+})
+
+test_that("residuals for trials an earlier stage removed are still refused", {
+  d2 <- d
+  d2$log_rt[1] <- NA
+  fit_one <- stats::lm(
+    log_rt ~ condition + id, data = d2, na.action = stats::na.exclude
+  )
+  expect_error(
+    rt_screen(d$rt, rule_then(stage1, rule_residual(fit_one, 2.5))),
+    "earlier stage removed"
+  )
+})

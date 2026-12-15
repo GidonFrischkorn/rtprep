@@ -4,7 +4,7 @@
 \alias{screen_counts}
 \title{Exclusion counts per cell, from the columns of a screen}
 \usage{
-screen_counts(keep, reason, .by = NULL)
+screen_counts(keep, reason, .by = NULL, reasons = NULL)
 }
 \arguments{
 \item{keep}{Logical vector without missing values: the \code{.keep} column of a
@@ -17,6 +17,16 @@ trial carries no reason: the \code{.reason} column of the same screen.}
 accepts for \code{.by} and the length of \code{keep}. Without it all trials form one
 cell and the result has one row and no key column, which is the form
 \code{dplyr::reframe(.by = )} needs.}
+
+\item{reasons}{Optional character vector of further reasons that always get
+a count column, 0 where a cell has none. A reason found in the data gets a
+column anyway, but inside \code{dplyr::reframe(.by = )} each cell is counted on
+its own, so a reason that only some cells have, such as \code{"outliers"} or
+\code{"not_fitted"} from \code{\link[=rule_residual]{rule_residual()}}, would be a column in some cells and
+missing in others, and the cells bind with \code{NA}. Naming the reasons here
+gives every cell the same columns: inside \code{reframe()}, call
+\code{screen_counts(keep, reason, reasons = c("not_fitted", "outliers"))} to get
+the same columns in every cell.}
 }
 \value{
 A plain \code{data.frame}, one row per cell.
@@ -40,8 +50,8 @@ Two keys with one name, or a key named like a count column, is an error.
 keys the rule could not use;
 \item \code{n_too_fast}, \code{n_too_slow}, \code{n_contaminant}: trials with that reason,
 present and 0 when none, so that the cells of a \code{reframe()} bind;
-\item \verb{n_<reason>}: one further column per other reason found, as a custom
-rule's, in alphabetical order.
+\item \verb{n_<reason>}: one further column per other reason found or named in
+\code{reasons}, as a custom rule's, in alphabetical order.
 }
 
 \code{n_trials}, \code{n_dropped} and \code{prop_dropped} have the meaning and the values
@@ -76,6 +86,9 @@ screen_counts(scr$.keep, scr$.reason)
 
 # per condition, with the rule's own reasons
 screen_counts(scr$.keep, scr$.reason, .by = rt_example["condition"])
+
+# a reason that this subset does not have, so that cells bind
+screen_counts(scr$.keep, scr$.reason, reasons = "outliers")
 }
 \seealso{
 \code{\link[=rt_screen]{rt_screen()}} for the columns it takes, \code{\link[=screen_fits]{screen_fits()}} for the
