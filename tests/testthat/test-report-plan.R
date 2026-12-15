@@ -608,6 +608,7 @@ test_that("a plan with participant_rt() speaks in the future tense", {
 })
 
 test_that("report() of a plan is a screening plan", {
+  skip_if_not_installed("report")
   out <- report::report(rule_mad(2.5))
   expect_identical(attr(out, "summary"), "screening plan")
 })
