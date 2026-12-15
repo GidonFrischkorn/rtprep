@@ -684,5 +684,17 @@ test_that("screens that describe their rows are still reported with their own co
     seen <- is.na(scr$.reason) | scr$.reason != "missing"
     expect_identical(rep$n_excluded, sum(!scr$.keep & seen), info = nm)
     expect_identical(rep$n_screened, sum(seen), info = nm)
+    # the cell count and the per-cell range, from the screen's own columns
+    expect_match(rep$text, "(8 cells)", fixed = TRUE, info = nm)
+    per_cell <- tapply(!scr$.keep & seen, id, sum) / tapply(seen, id, sum)
+    spread <- if (diff(range(per_cell)) == 0) {
+      sprintf("the same %.1f%% from every cell", 100 * per_cell[[1]])
+    } else {
+      sprintf(
+        "between %.0f%% and %.0f%% per cell",
+        100 * min(per_cell), 100 * max(per_cell)
+      )
+    }
+    expect_match(rep$text, spread, fixed = TRUE, info = nm)
   }
 })

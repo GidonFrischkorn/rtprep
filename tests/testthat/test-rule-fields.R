@@ -353,8 +353,8 @@ test_that("screens saved by 0.1.0 report as they did", {
   for (nm in names(o$screens)) {
     rep <- report_screening(o$screens[[nm]])
     then <- o$reports[[nm]]
-    # the one declared difference: 0.1.0 also cited Liu et al. (2020) for the
-    # accuracy-informed mixture, a paper that does not describe it
+    # the fixture predates the change of this rule's references, so that one
+    # declared difference is applied before comparing
     if (nm == "mix_accuracy") {
       then$text <- sub(" and Liu et al. (2020)", "", then$text, fixed = TRUE)
       then$references <- "ratcliff2002"
@@ -427,7 +427,8 @@ test_that("the DOIs on the rule help pages are those of the references", {
     gregexpr("10\\.[0-9]{4,9}/[^[:space:]{}<>\"\\\\,)]+", text[pages])
   ), use.names = FALSE)
   found <- tolower(unique(sub("[.]$", "", found)))
-  # listed on ?rule_mixture as related work; no rule cites it
+  # Listed on ?rule_mixture as related work; no rule cites it, and this test
+  # then checks nothing about that DOI.
   found <- setdiff(found, "10.1177/0013164419895068")
 
   # every reference a rule can cite, read from what the report lists
