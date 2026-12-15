@@ -299,7 +299,9 @@ report_screening.rtprep_screen <- function(x, rule = NULL, groups = NULL,
     threshold = attr(x, "threshold") %||% 0.5,
     max_words = max_words, staged = TRUE, citations = citations, id = id,
     participants = participants, table_by = table_by, counts = counts,
-    trial_keys = if (indexed && !is.null(keys)) keys[cell_id, , drop = FALSE]
+    trial_keys = if (indexed && !is.null(keys)) keys[cell_id, , drop = FALSE],
+    # a screen grouped by an unnamed vector has no names but was grouped
+    grouped = !is.null(groups) || !is.null(attr(x, "group_names"))
   )
   rep["counts"] <- list(counts)
   if (!indexed) {
@@ -496,7 +498,8 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 .report_core <- function(rule, keep, reason, fits, prob, groups,
                          policy, threshold, max_words, staged,
                          citations = "text", id = NULL, participants = NULL,
-                         table_by = NULL, counts = NULL, trial_keys = NULL) {
+                         table_by = NULL, counts = NULL, trial_keys = NULL,
+                         grouped = !is.null(groups)) {
   .check_count(max_words, "max_words")
   rule <- .refresh_rule(rule)
   .stop_if_planned(rule)
@@ -589,7 +592,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   }
   clauses <- .report_clauses(
     rule, num, groups, prob, policy, threshold, fits, entries, staged,
-    citations, people
+    citations, people, grouped
   )
   clauses <- .report_assemble(
     clauses,
@@ -810,7 +813,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 
 .report_clauses <- function(rule, num, groups, prob, policy, threshold,
                             fits, entries, staged, citations = "text",
-                            people = NULL) {
+                            people = NULL, grouped = length(groups) > 0L) {
   cells <- num$cells
   has_grouping <- .estimates_per_group(rule) && cells$n > 1L
   scoped <- .fitted_outside(rule)
@@ -845,7 +848,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   # the missing-data sentence still says something.
   if (inherits(rule, "rtprep_rule_none")) {
     if (num$n_missing > 0L) {
-      out$missing <- .missing_clause(num, rule, groups)
+      out$missing <- .missing_clause(num, rule, grouped)
     }
     return(closing(out))
   }
@@ -906,7 +909,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   }
 
   if (num$n_missing > 0L) {
-    out$missing <- .missing_clause(num, rule, groups)
+    out$missing <- .missing_clause(num, rule, grouped)
   }
 
   out <- closing(out)
@@ -1014,19 +1017,19 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 
 # What a trial can lack depends on what the rule reads and on whether the
 # screen was grouped; the screen records only that the trial was missing.
-.missing_kinds <- function(rule, groups) {
+.missing_kinds <- function(rule, grouped) {
   .join_prose(c(
     "response time",
-    if (length(groups) > 0L) "grouping key",
+    if (grouped) "grouping key",
     if (isTRUE(attr(rule, "needs_response"))) "response"
   ), last = "or")
 }
 
-.missing_clause <- function(num, rule, groups) {
+.missing_clause <- function(num, rule, grouped) {
   paste0(
     "A further ", num$n_missing, " of ", num$n_total, " trials (",
     .fmt_pct(num$n_missing / num$n_total),
-    ") had a missing ", .missing_kinds(rule, groups), " and were excluded ",
+    ") had a missing ", .missing_kinds(rule, grouped), " and were excluded ",
     "before screening rather than by the criterion."
   )
 }

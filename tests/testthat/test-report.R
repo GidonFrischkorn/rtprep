@@ -82,6 +82,15 @@ test_that("the missing-data clause names what the screen could not use", {
     fixed = TRUE
   )
 
+  # a grouping vector without a name is a grouping all the same
+  unnamed <- suppressWarnings(
+    rt_screen(rt, rule_cutoff(0.2, 5), .by = rep(1:3, 100))
+  )
+  expect_match(report_screening(unnamed)$text,
+    "had a missing response time or grouping key and were",
+    fixed = TRUE
+  )
+
   only_rt <- suppressWarnings(rt_screen(rt, rule_cutoff(0.2, 5)))
   expect_match(report_screening(only_rt)$text,
     "had a missing response time and were excluded",
