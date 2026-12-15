@@ -66,7 +66,8 @@ per rule, so downstream analysis needs nothing else.}
 reason that shares a name with one of the other columns gets a suffix,
 such as \code{n_trials_1}.}
 \item{\code{agreement}}{one row per rule pair: \code{agree}, \code{jaccard}, and the
-counts behind them.}
+counts behind them, computed on the trials both rules could use (see
+Details).}
 \item{\code{fits}}{the per-group fit diagnostics, stacked, with a \code{.rule}
 column.}
 }
@@ -99,6 +100,19 @@ matters. Two rules that each drop 2\% of trials and never the same one agree
 on 96\% of decisions, and have a Jaccard index of zero. Agreement alone would
 call them interchangeable. Jaccard is \code{NA}, not 1, when neither rule dropped
 anything: no overlap can be computed from two empty sets.
+
+Each pair is compared on the trials both rules could use: those for which
+neither rule gives the reason \code{"missing"} (a missing response time, a
+missing \code{.by} key, or a missing \code{response} for a rule that reads it). A trial
+that is missing for either rule of a pair is left out of that pair, so a
+trial missing for one rule only still counts in that rule's pairs with rules
+that could use it. In \code{agreement}, \code{agree} is the share of the compared
+trials that the two rules keep or drop alike; \code{n_only_x} and \code{n_only_y}
+count the compared trials that only the first or only the second rule drops,
+and \code{n_both} those that both drop; \code{jaccard} is \code{n_both} over the compared
+trials that at least one rule drops. When no trial can be compared, \code{agree}
+is \code{NA}. \code{keep}, \code{prob}, \code{reason} and \code{drops} cover every trial, missing
+ones included.
 }
 \section{Units}{
 
