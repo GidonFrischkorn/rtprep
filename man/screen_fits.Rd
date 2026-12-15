@@ -20,10 +20,15 @@ that the times may be in milliseconds; see "Units".}
 
 \item{rule}{A rule object; see \link{rules}.}
 
-\item{response}{Optional response coding of the same length as \code{rt}, given as
-numeric 0/1, logical, or a character or factor using labels such as
-\code{"correct"}/\code{"error"} or \code{"upper"}/\code{"lower"}. Required by \code{\link[=rule_ewma]{rule_ewma()}} and
-by \code{\link[=rule_mixture]{rule_mixture()}} with \code{use_accuracy = TRUE}.}
+\item{response}{Optional accuracy of each trial, of the same length as \code{rt}:
+\code{1}, \code{TRUE} or a label such as \code{"correct"} for a correct response, and \code{0},
+\code{FALSE} or \code{"error"} for an error. A numeric value other than 0 or 1 is
+an error. The labels \code{"upper"} and \code{"lower"} are accepted as synonyms of
+\code{"correct"} and \code{"error"}: \code{response} is always read as accuracy, never
+as the boundary reached, so a column that codes the boundary is right only
+when the upper boundary is the correct response. A missing value marks a
+trial without a response. Required by \code{\link[=rule_ewma]{rule_ewma()}} and by
+\code{\link[=rule_mixture]{rule_mixture()}} with \code{use_accuracy = TRUE}.}
 
 \item{.by}{Optional grouping of the same length as \code{rt}: a vector, factor,
 list of vectors, or data frame. Rules are fitted separately within each

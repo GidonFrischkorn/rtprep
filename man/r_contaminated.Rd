@@ -90,8 +90,12 @@ the two agree in accuracy and in the response time quantiles.}
 A \code{data.frame} with \code{n} rows:
 \itemize{
 \item \code{rt} is the response time in seconds,
-\item \code{response} is \code{1} for a correct (upper-boundary / winning-accumulator)
-response and \code{0} otherwise,
+\item \code{response} is \code{1} when the diffusion process reached the upper boundary
+(\code{"ddm"}) or the correct accumulator won (\code{"rdm"}), and \code{0} otherwise.
+With a positive \code{drift} the upper boundary is the correct response, so
+this is accuracy as \code{\link[=rt_screen]{rt_screen()}} reads \code{response}; with a negative
+\code{"ddm"} drift most trials end at the lower boundary and the mean of
+\code{response} is low, although it is still read as accuracy,
 \item \code{contaminant} is the logical ground truth,
 \item \code{process} is \code{"clean"} or the generating contaminant process per trial.
 }

@@ -368,8 +368,12 @@
 #' @return A `data.frame` with `n` rows:
 #'
 #'   * `rt` is the response time in seconds,
-#'   * `response` is `1` for a correct (upper-boundary / winning-accumulator)
-#'     response and `0` otherwise,
+#'   * `response` is `1` when the diffusion process reached the upper boundary
+#'     (`"ddm"`) or the correct accumulator won (`"rdm"`), and `0` otherwise.
+#'     With a positive `drift` the upper boundary is the correct response, so
+#'     this is accuracy as [rt_screen()] reads `response`; with a negative
+#'     `"ddm"` drift most trials end at the lower boundary and the mean of
+#'     `response` is low, although it is still read as accuracy,
 #'   * `contaminant` is the logical ground truth,
 #'   * `process` is `"clean"` or the generating contaminant process per trial.
 #'

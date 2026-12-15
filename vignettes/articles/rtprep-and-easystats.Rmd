@@ -46,12 +46,13 @@ two disagree. It then points to what `rtprep` adds, and shows how a screened
 data set moves on into `datawizard`, `report` and the `tidy()` and `glance()`
 methods (generics from the `generics` package).
 
-The page needs the development version of `rtprep`,
-`remotes::install_github("GidonFrischkorn/rtprep", ref = "develop")`, and the
-packages it compares against, `install.packages(c("performance", "datawizard",
-"trimr", "report", "generics"))`; the last chunk prints the versions it ran
-with. Some functions used here are not in the CRAN release of `rtprep`, and
-the counts quoted in the prose are those of the version printed at the end:
+The page needs `rtprep` 0.2.0 or later, from CRAN with
+`install.packages("rtprep")` (the development version,
+`remotes::install_github("GidonFrischkorn/rtprep", ref = "develop")`, also
+works), and the packages it compares against,
+`install.packages(c("performance", "datawizard", "trimr", "report",
+"generics"))`; the last chunk prints the versions it ran with. The counts
+quoted in the prose are those of the version printed at the end:
 the same seed gives the same data within one version of `rtprep`, not
 necessarily across versions.
 
