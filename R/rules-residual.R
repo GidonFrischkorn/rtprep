@@ -143,8 +143,10 @@
 #' stage removed, the screen stops: the criterion was fixed before the screen
 #' ran, so the staged form would only add the claim that the model came after
 #' those stages. Fit the model to the trials the earlier stages left, or
-#' combine the rules with [rule_all()]. A trial the stage sees and the model
-#' did not follows `unfitted`.
+#' combine the rules with [rule_all()]. Without `keep`, the trials the model
+#' was fitted to are those with a residual, so a model fitted with
+#' `na.action = na.exclude` to the trials the earlier stages left is accepted.
+#' A trial the stage sees and the model did not follows `unfitted`.
 #'
 #' @section What the rule cannot know:
 #' * Whether each residual belongs to its trial. Between `keep` and the model
@@ -408,7 +410,9 @@ rule_residual <- function(x, n_sd = 2.5, keep = NULL,
 # The values at the positions of the trials they belong to, NA elsewhere
 .place_residuals <- function(z, keep, is_model, noun) {
   if (is.null(keep)) {
-    return(list(z = z, in_keep = rep(TRUE, length(z))))
+    # without 'keep' the trials the model used are those with a value, which
+    # is what na.exclude leaves for the rows a model dropped
+    return(list(z = z, in_keep = !is.na(z)))
   }
   .stopif(
     !is.logical(keep) || anyNA(keep),
