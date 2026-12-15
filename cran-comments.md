@@ -48,11 +48,17 @@ allows it. No function's result changed for this fix.
 
 ## R CMD check results
 
-0 errors | 0 warnings | 1 note
+0 errors | 0 warnings | 0 notes on win-builder (R-devel, R-release and
+R-oldrelease).
 
-The note is "Found the following (possibly) invalid URLs" for the ORCID
-address in `man/rtprep-package.Rd`. It was raised on the machine below, which
-reaches the internet only through a proxy; the address is correct.
+Two notes came up elsewhere, neither about the package itself:
+
+* On the local machine below, "Found the following (possibly) invalid URLs"
+  for the ORCID address in `man/rtprep-package.Rd`. That machine reaches the
+  internet only through a proxy; the address is correct and was not flagged
+  on win-builder.
+* In GitHub Actions, the spelling test (`tests/spelling.R`, skipped on CRAN)
+  flags the possessive "dplyr's" in one help page.
 
 ## Test environments
 
@@ -62,11 +68,12 @@ reaches the internet only through a proxy; the address is correct.
   With the suggested packages made unloadable, the tests gave 4630 passed,
   0 failed, 71 skipped, 0 errors, so every test that needs one of them is
   guarded.
-* [TO FILL BEFORE SUBMISSION: win-builder R-devel, R-release and R-oldrelease,
-  with the status of each.]
-* [TO FILL BEFORE SUBMISSION: GitHub Actions legs of the release pull request
-  (ubuntu-latest devel, release and oldrel-1; macos-latest release;
-  windows-latest release).]
+* win-builder: R-devel (2026-12-14 r91093 ucrt), R 4.6.2 (2026-10-29 ucrt)
+  and R 4.5.3 (2026-03-11 ucrt). Status OK on each.
+* GitHub Actions on the release pull request, with `NOT_CRAN=true`:
+  ubuntu-latest with R-devel (2026-12-13 r91077), R 4.6.2 and R 4.5.3;
+  macos-latest and windows-latest with R 4.6.2. 0 errors, 0 warnings and the
+  spelling note above on each.
 * R 4.5 on macOS arm64, the flavour that failed: not available to me.
 
 ## Reverse dependencies
@@ -82,4 +89,4 @@ None: the CRAN package page for rtprep lists no reverse dependencies (read
   (`skip_on_cran()`); they run in the package's continuous integration.
 * The new methods for `tidy()`, `glance()` and `report::report()` are
   registered with `@exportS3Method` on generics from packages in `Suggests`;
-  they are not used unless the package is attached.
+  they are not used unless that package is loaded.
