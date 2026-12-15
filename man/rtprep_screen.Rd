@@ -189,8 +189,10 @@ call \code{check_outliers()} on the response times themselves.
 one rule and the stacked rows come from several. It says so, once, when the
 screens were made with different rules. \code{dplyr::bind_rows()} has no such
 method here: it keeps the class and attributes of the first screen, so the
-result reports that screen's rule for all its rows. Use \code{rbind()} or
-\code{as.data.frame()} first.
+result carries that screen's rule and per-cell table for all its rows.
+\code{\link[=report_screening]{report_screening()}}, \code{summary()}, \code{tidy()}, \code{glance()} and \code{plot()} refuse
+it. Use \code{rbind()} or \code{as.data.frame()} first, or screen the combined data in
+one call.
 }
 
 \examples{

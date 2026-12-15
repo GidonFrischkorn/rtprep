@@ -731,6 +731,11 @@ rule_ez_support <- function(c_ndt = 1, refit = TRUE) {
 #' responsibility-weighted mean of `y`, so the extension costs the EM almost
 #' nothing; the fitted value comes back as `p_correct` in `attr(x, "fits")`.
 #'
+#' The accuracy term is this package's own. Liu et al. (2020), listed under
+#' References, are related work: they classify test-takers as effortful or not
+#' with a latent class model of each person's accuracy and response times
+#' across items. The unit they classify is the person, not a single response.
+#'
 #' ## What is known so far, and it is not all good
 #'
 #' The staging is deliberate, and the reasons are concrete. Three things hold
@@ -834,7 +839,7 @@ rule_mixture <- function(
       },
       if (use_accuracy) ", with accuracy in the likelihood (experimental)"
     ),
-    references = c("ratcliff2002", if (use_accuracy) "liu2020"),
+    references = "ratcliff2002",
     needs_response = use_accuracy
   )
 }

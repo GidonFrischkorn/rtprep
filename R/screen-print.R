@@ -91,8 +91,10 @@
 #' one rule and the stacked rows come from several. It says so, once, when the
 #' screens were made with different rules. `dplyr::bind_rows()` has no such
 #' method here: it keeps the class and attributes of the first screen, so the
-#' result reports that screen's rule for all its rows. Use `rbind()` or
-#' `as.data.frame()` first.
+#' result carries that screen's rule and per-cell table for all its rows.
+#' [report_screening()], `summary()`, `tidy()`, `glance()` and `plot()` refuse
+#' it. Use `rbind()` or `as.data.frame()` first, or screen the combined data in
+#' one call.
 #'
 #' @param x,object A screening result from [rt_screen()], or for
 #'   `print()` of a summary a `summary.rtprep_screen`.

@@ -641,3 +641,60 @@ test_that("the probabilistic policy is named in the summary", {
   })
   expect_match(paste(format(scr), collapse = " "), "probabilistic")
 })
+
+test_that("a bind_rows() of two screens is not reported, whatever their rules", {
+  skip_if_not_installed("dplyr")
+  withr::local_seed(21)
+  a <- r_contaminated(200, rate = 0.02)
+  b <- r_contaminated(300, rate = 0.3, process = "delay")
+  ida <- rep(paste0("a", 1:4), each = 50)
+  idb <- rep(paste0("b", 1:6), each = 50)
+  sa <- rt_screen(a$rt, rule_mad(2.5), .by = ida)
+  same <- dplyr::bind_rows(sa, rt_screen(b$rt, rule_mad(2.5), .by = idb))
+  other <- dplyr::bind_rows(sa, rt_screen(b$rt, rule_cutoff(0.2, 3), .by = idb))
+  for (joined in list(same, other)) {
+    expect_error(report_screening(joined), "report_screening\\(\\) on the screen")
+    expect_error(report_screening(joined, groups = "participant"), "rows changed")
+  }
+})
+
+test_that("screens that describe their rows are still reported with their own counts", {
+  withr::local_seed(7)
+  d <- r_contaminated(400, rate = 0.1)
+  id <- rep(paste0("p", 1:8), each = 50)
+  rt_missing <- d$rt
+  rt_missing[c(3, 77)] <- NA
+  screens <- list(
+    plain = rt_screen(d$rt, rule_mad(2.5), .by = id),
+    probabilistic = rt_screen(
+      d$rt, rule_mad(2.5), .by = id, policy = "probabilistic"
+    ),
+    certain = rt_screen(d$rt, rule_mad(2.5), .by = id, threshold = 1),
+    missing = rt_screen(rt_missing, rule_mad(2.5), .by = id),
+    composite = rt_screen(
+      d$rt, rule_then(rule_cutoff(0.2, 3), rule_mad(2.5)), .by = id
+    )
+  )
+  screens$no_index <- screens$plain
+  attr(screens$no_index, "group_id") <- NULL
+  attr(screens$no_index, "group_keys") <- NULL
+  for (nm in names(screens)) {
+    scr <- screens[[nm]]
+    rep <- report_screening(scr, groups = "participant")
+    seen <- is.na(scr$.reason) | scr$.reason != "missing"
+    expect_identical(rep$n_excluded, sum(!scr$.keep & seen), info = nm)
+    expect_identical(rep$n_screened, sum(seen), info = nm)
+    # the cell count and the per-cell range, from the screen's own columns
+    expect_match(rep$text, "(8 cells)", fixed = TRUE, info = nm)
+    per_cell <- tapply(!scr$.keep & seen, id, sum) / tapply(seen, id, sum)
+    spread <- if (diff(range(per_cell)) == 0) {
+      sprintf("the same %.1f%% from every cell", 100 * per_cell[[1]])
+    } else {
+      sprintf(
+        "between %.0f%% and %.0f%% per cell",
+        100 * min(per_cell), 100 * max(per_cell)
+      )
+    }
+    expect_match(rep$text, spread, fixed = TRUE, info = nm)
+  }
+})

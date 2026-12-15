@@ -474,3 +474,24 @@ test_that("format() wraps the paragraph, never narrower than 40 characters", {
   expect_identical(format(rpt, width = 5), format(rpt, width = 40))
   expect_identical(paste(narrow, collapse = " "), as.character(rpt))
 })
+
+test_that("the accuracy-informed mixture is reported with Ratcliff and Tuerlinckx alone", {
+  withr::local_seed(11)
+  sim <- r_contaminated(300, rate = 0.1)
+  rule <- rule_mixture(use_accuracy = TRUE)
+  reports <- list(
+    plan = report_screening(rule),
+    screen = report_screening(
+      rt_screen(sim$rt, rule, response = sim$response)
+    )
+  )
+  for (rep in reports) {
+    expect_match(rep$text, "Ratcliff and Tuerlinckx (2002)", fixed = TRUE)
+    expect_false(grepl("Liu", rep$text, fixed = TRUE))
+    expect_identical(rep$references, "ratcliff2002")
+    bib <- paste(as.character(utils::toBibtex(rep)), collapse = "\n")
+    expect_false(grepl("Liu", bib, fixed = TRUE))
+  }
+  keyed <- report_screening(rule, citations = "pandoc")
+  expect_false(grepl("liu2020", keyed$text, fixed = TRUE))
+})

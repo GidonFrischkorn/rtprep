@@ -349,6 +349,11 @@ and \eqn{p_c} the estimated accuracy of the decision process:
 \eqn{\gamma} is fixed, not estimated. The M-step for \eqn{p_c} is the
 responsibility-weighted mean of \code{y}, so the extension costs the EM almost
 nothing; the fitted value comes back as \code{p_correct} in \code{attr(x, "fits")}.
+
+The accuracy term is this package's own. Liu et al. (2020), listed under
+References, are related work: they classify test-takers as effortful or not
+with a latent class model of each person's accuracy and response times
+across items. The unit they classify is the person, not a single response.
 \subsection{What is known so far, and it is not all good}{
 
 The staging is deliberate, and the reasons are concrete. Three things hold

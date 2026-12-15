@@ -167,6 +167,21 @@
   error for a rule built from a function now names that rule, not a method it
   does not have.
 
+* `citation("rtprep")` now gives the version you have installed. The entry
+  named a fixed version, so a citation copied from it could carry the wrong
+  one.
+
+* The Methods paragraph for `rule_mixture(use_accuracy = TRUE)` cited Liu et
+  al. (2020) as describing the criterion. That paper models effort at the
+  level of persons and does not describe this trial-level mixture, so the
+  paragraph now cites Ratcliff and Tuerlinckx (2002) alone. If you pasted the
+  earlier paragraph or reference into a manuscript, check your reference list.
+
+* `report_screening()` now stops on a screen made with `dplyr::bind_rows()`.
+  It wrote a paragraph with the first screen's number of cells and range of
+  exclusions, for rows that held more cells. Report each screen, or screen the
+  combined data in one call.
+
 # rtprep 0.1.1
 
 * `check_guessing()` no longer counts a trial with a missing response as an

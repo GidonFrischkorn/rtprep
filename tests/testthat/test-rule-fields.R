@@ -95,6 +95,13 @@ test_that("a wrong reference key fails where it is typed", {
   )
 })
 
+test_that("the key of a paper no rule cites is not offered to custom rules", {
+  expect_error(
+    rule_custom("x", function(rt) rt > 0, references = "liu2020"),
+    "No stored reference for key 'liu2020'"
+  )
+})
+
 test_that("a bibentry without a key gets one from author and year", {
   ref <- utils::bibentry(
     "Misc",
@@ -345,8 +352,16 @@ test_that("screens saved by 0.1.0 report as they did", {
   o <- old()
   for (nm in names(o$screens)) {
     rep <- report_screening(o$screens[[nm]])
-    expect_identical(rep$text, o$reports[[nm]]$text, info = nm)
-    expect_identical(rep$references, o$reports[[nm]]$references, info = nm)
+    then <- o$reports[[nm]]
+    # the fixture predates the change of this rule's references, so that one
+    # declared difference is applied before comparing
+    if (nm == "mix_accuracy") {
+      then$text <- sub(" and Liu et al. (2020)", "", then$text, fixed = TRUE)
+      then$references <- "ratcliff2002"
+      then$bibtex <- then$bibtex[1:10]
+    }
+    expect_identical(rep$text, then$text, info = nm)
+    expect_identical(rep$references, then$references, info = nm)
     # the one addition: a saved screen has no cell index
     expect_identical(
       rep$notes[seq_along(o$reports[[nm]]$notes)], o$reports[[nm]]$notes,
@@ -355,7 +370,7 @@ test_that("screens saved by 0.1.0 report as they did", {
     expect_match(rep$notes[length(rep$notes)], "cell index", info = nm)
     expect_null(rep$counts, info = nm)
     expect_identical(
-      unclass(utils::toBibtex(rep)), o$reports[[nm]]$bibtex,
+      unclass(utils::toBibtex(rep)), then$bibtex,
       info = nm
     )
   }
@@ -374,10 +389,11 @@ test_that("a rule built by 0.1.0 screens the way it did", {
       response = if (needs) rt_example$response, .by = by
     ))
     expect_identical(got$.keep, o$screens[[nm]]$.keep, info = nm)
-    expect_identical(
-      report_screening(got)$text, o$reports[[nm]]$text,
-      info = nm
-    )
+    then <- o$reports[[nm]]$text
+    if (nm == "mix_accuracy") {
+      then <- sub(" and Liu et al. (2020)", "", then, fixed = TRUE)
+    }
+    expect_identical(report_screening(got)$text, then, info = nm)
   }
 })
 
@@ -411,6 +427,9 @@ test_that("the DOIs on the rule help pages are those of the references", {
     gregexpr("10\\.[0-9]{4,9}/[^[:space:]{}<>\"\\\\,)]+", text[pages])
   ), use.names = FALSE)
   found <- tolower(unique(sub("[.]$", "", found)))
+  # Listed on ?rule_mixture as related work; no rule cites it, and this test
+  # then checks nothing about that DOI.
+  found <- setdiff(found, "10.1177/0013164419895068")
 
   # every reference a rule can cite, read from what the report lists
   every_rule <- rule_all(
