@@ -16,6 +16,13 @@
 #'   accepts for `.by` and the length of `keep`. Without it all trials form one
 #'   cell and the result has one row and no key column, which is the form
 #'   `dplyr::reframe(.by = )` needs.
+#' @param reasons Optional character vector of further reasons that always get
+#'   a count column, 0 where a cell has none. A reason found in the data gets a
+#'   column anyway, but inside `dplyr::reframe(.by = )` each cell is counted on
+#'   its own, so a reason that only some cells have, such as `"outliers"` or
+#'   `"not_fitted"` from [rule_residual()], would be a column in some cells and
+#'   missing in others, and the cells bind with `NA`. Naming the reasons here
+#'   gives every cell the same columns.
 #'
 #' @return A plain `data.frame`, one row per cell.
 #'
@@ -38,8 +45,8 @@
 #'     keys the rule could not use;
 #'   * `n_too_fast`, `n_too_slow`, `n_contaminant`: trials with that reason,
 #'     present and 0 when none, so that the cells of a `reframe()` bind;
-#'   * `n_<reason>`: one further column per other reason found, as a custom
-#'     rule's, in alphabetical order.
+#'   * `n_<reason>`: one further column per other reason found or named in
+#'     `reasons`, as a custom rule's, in alphabetical order.
 #'
 #'   `n_trials`, `n_dropped` and `prop_dropped` have the meaning and the values
 #'   of the same columns of [screen_fits()]. `n_trials + n_missing` is the
@@ -69,8 +76,11 @@
 #'
 #' # per condition, with the rule's own reasons
 #' screen_counts(scr$.keep, scr$.reason, .by = rt_example["condition"])
+#'
+#' # a reason that this subset does not have, so that cells bind
+#' screen_counts(scr$.keep, scr$.reason, reasons = "outliers")
 #' @export
-screen_counts <- function(keep, reason, .by = NULL) {
+screen_counts <- function(keep, reason, .by = NULL, reasons = NULL) {
   .stopif(!is.logical(keep), "'keep' must be a logical vector.")
   .stopif(
     anyNA(keep),
@@ -98,8 +108,19 @@ screen_counts <- function(keep, reason, .by = NULL) {
     )
   )
 
+  .stopif(
+    !is.null(reasons) &&
+      (!is.character(reasons) || anyNA(reasons) || !all(nzchar(reasons)) ||
+        "missing" %in% reasons),
+    paste0(
+      "'reasons' must be a character vector of reasons other than ",
+      "\"missing\", without missing values."
+    )
+  )
   builtin <- c("too_fast", "too_slow", "contaminant")
-  custom <- sort(setdiff(unique(reason[!is.na(reason)]), c("missing", builtin)))
+  custom <- sort(setdiff(
+    union(unique(reason[!is.na(reason)]), reasons), c("missing", builtin)
+  ))
   taken <- custom[custom %in% c("trials", "dropped")]
   if (length(taken) > 0L) {
     .stop_name_clash(paste0(
