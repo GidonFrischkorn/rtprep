@@ -177,6 +177,11 @@
   paragraph now cites Ratcliff and Tuerlinckx (2002) alone. If you pasted the
   earlier paragraph or reference into a manuscript, check your reference list.
 
+* `report_screening()` now stops on a screen made with `dplyr::bind_rows()`.
+  It wrote a paragraph with the first screen's number of cells and range of
+  exclusions, for rows that held more cells. Report each screen, or screen the
+  combined data in one call.
+
 # rtprep 0.1.1
 
 * `check_guessing()` no longer counts a trial with a missing response as an

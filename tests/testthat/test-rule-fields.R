@@ -389,10 +389,11 @@ test_that("a rule built by 0.1.0 screens the way it did", {
       response = if (needs) rt_example$response, .by = by
     ))
     expect_identical(got$.keep, o$screens[[nm]]$.keep, info = nm)
-    expect_identical(
-      report_screening(got)$text, o$reports[[nm]]$text,
-      info = nm
-    )
+    then <- o$reports[[nm]]$text
+    if (nm == "mix_accuracy") {
+      then <- sub(" and Liu et al. (2020)", "", then, fixed = TRUE)
+    }
+    expect_identical(report_screening(got)$text, then, info = nm)
   }
 })
 
