@@ -52,13 +52,16 @@ reaching for a model-fitting package.
 }
 \details{
 The equations divide by \code{logit(accuracy)} and break down at accuracies of 0,
-0.5, and 1. Wagenmakers et al.'s edge correction moves the offending value by
-\code{1 / (2 * n_trials)}: 1 becomes \verb{1 - 1/(2n)}, 0 becomes \verb{1/(2n)}, and 0.5
-becomes \verb{0.5 + 1/(2n)}. It is applied silently, because it is the published
-behaviour and a warning per cell would bury a simulation run. Which cells
-were corrected comes back in the \code{edge_corrected} column, so a script
-can count them. It is a column rather than an attribute so that it survives
-\code{[}, \code{rbind()}, and the dplyr verbs.
+0.5, and 1. Wagenmakers et al. correct the case of 1 only, replacing it with
+a value worth half an error, \code{1 - 1/(2 * n_trials)}. The corrections at 0 and
+0.5 are this package's own: 0 becomes \code{1/(2 * n_trials)}, by symmetry with 1,
+and 0.5 becomes \code{0.5 + 1/(2 * n_trials)}. A cell at an accuracy of exactly
+0.5 therefore comes back with a small positive drift whose sign is set by
+the correction, not by the data. The correction is applied silently, because
+a warning per cell would bury a simulation run. Which cells were corrected
+comes back in the \code{edge_corrected} column, so a script can count them. It is
+a column rather than an attribute so that it survives \code{[}, \code{rbind()}, and
+the dplyr verbs.
 
 EZ is fragile under contamination: a handful of fast guesses moves the drift
 estimate a long way (Ratcliff, 2008). That fragility is the point of the
