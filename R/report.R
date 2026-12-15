@@ -1345,7 +1345,10 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 #'   `n_screened`, `n_excluded`, `prop_excluded`, one `n_<reason>` column per
 #'   reason present in alphabetical order (none when nothing was excluded),
 #'   `n_cells`, and `prop_dropped_min` and `prop_dropped_max`, the range of the
-#'   proportion dropped per cell. For a report of a participants table they are
+#'   proportion dropped per cell. A report made with `participants` adds
+#'   `n_participants`, `n_participants_excluded`, `n_participants_kept` and
+#'   `n_trials_final`, the numbers of participants and trials in the final
+#'   sample (`NA` when the paragraph could not count trials). For a report of a participants table they are
 #'   the scalar elements under their own names (`n_participants`,
 #'   `n_participants_excluded`, `prop_participants_excluded`,
 #'   `n_participants_kept`, `n_overlap`, `n_trials`, `n_trials_excluded`,
