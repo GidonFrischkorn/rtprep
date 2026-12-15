@@ -167,8 +167,8 @@ bind_rows(lapply(c("exgaussian", "lognormal", "invgaussian"), function(core) {
 ```
 
 The `...` arguments go to the fit as in `rule_mixture()`, with the same
-defaults, including `maxit = 500` where `bmm::ezdm_summary_stats()` uses
-100. When the fit fails the moments fall back to the robust ones with a
+defaults, `maxit = 500` among them, as in `bmm::ezdm_summary_stats()`
+since `bmm` 1.4. When the fit fails the moments fall back to the robust ones with a
 warning, as in `bmm`. That differs from `rt_screen()`, where the analogous
 failure keeps every trial, and the difference is deliberate: a screen that
 cannot be evaluated should remove nothing, but a summary still has to
