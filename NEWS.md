@@ -167,6 +167,10 @@
   error for a rule built from a function now names that rule, not a method it
   does not have.
 
+* `citation("rtprep")` now gives the version you have installed. The entry
+  named a fixed version, so a citation copied from it could carry the wrong
+  one.
+
 # rtprep 0.1.1
 
 * `check_guessing()` no longer counts a trial with a missing response as an
