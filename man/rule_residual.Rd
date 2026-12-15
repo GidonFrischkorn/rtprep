@@ -192,8 +192,10 @@ trials the stage sees. When the model was fitted to trials that an earlier
 stage removed, the screen stops: the criterion was fixed before the screen
 ran, so the staged form would only add the claim that the model came after
 those stages. Fit the model to the trials the earlier stages left, or
-combine the rules with \code{\link[=rule_all]{rule_all()}}. A trial the stage sees and the model
-did not follows \code{unfitted}.
+combine the rules with \code{\link[=rule_all]{rule_all()}}. Without \code{keep}, the trials the model
+was fitted to are those with a residual, so a model fitted with
+\code{na.action = na.exclude} to the trials the earlier stages left is accepted.
+A trial the stage sees and the model did not follows \code{unfitted}.
 }
 
 \section{What the rule cannot know}{
