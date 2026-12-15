@@ -1115,10 +1115,12 @@ test_that("the help page cites the two articles by their DOIs", {
   )
 })
 
-test_that("a model fitted with na.exclude to what an earlier stage left works inside rule_then()", {
+test_that("an na.exclude model of the stage-1 survivors works in rule_then()", {
   d2 <- d
   d2$log_rt[!keep1] <- NA
-  fit_ex <- stats::lm(log_rt ~ condition + id, data = d2, na.action = stats::na.exclude)
+  fit_ex <- stats::lm(
+    log_rt ~ condition + id, data = d2, na.action = stats::na.exclude
+  )
   expect_identical(unname(is.na(stats::residuals(fit_ex))), !keep1)
 
   staged <- rt_screen(d$rt, rule_then(stage1, rule_residual(fit_ex, 2.5)))
@@ -1129,10 +1131,12 @@ test_that("a model fitted with na.exclude to what an earlier stage left works in
   expect_identical(staged$.reason, with_keep$.reason)
 })
 
-test_that("a model with residuals for trials an earlier stage removed is still refused", {
+test_that("residuals for trials an earlier stage removed are still refused", {
   d2 <- d
   d2$log_rt[1] <- NA
-  fit_one <- stats::lm(log_rt ~ condition + id, data = d2, na.action = stats::na.exclude)
+  fit_one <- stats::lm(
+    log_rt ~ condition + id, data = d2, na.action = stats::na.exclude
+  )
   expect_error(
     rt_screen(d$rt, rule_then(stage1, rule_residual(fit_one, 2.5))),
     "earlier stage removed"

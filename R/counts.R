@@ -111,7 +111,7 @@ screen_counts <- function(keep, reason, .by = NULL, reasons = NULL) {
   .stopif(
     !is.null(reasons) &&
       (!is.character(reasons) || anyNA(reasons) || !all(nzchar(reasons)) ||
-        "missing" %in% reasons),
+         "missing" %in% reasons),
     paste0(
       "'reasons' must be a character vector of reasons other than ",
       "\"missing\", without missing values."

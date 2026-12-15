@@ -355,7 +355,9 @@ test_that("a trial missing for one rule only is left out of that pair", {
 })
 
 test_that("no trial seen by both rules gives no agreement", {
-  cmp <- screen_compare(c(NA_real_, NA_real_), list(a = rule_none(), b = rule_none()))
+  cmp <- screen_compare(
+    c(NA_real_, NA_real_), list(a = rule_none(), b = rule_none())
+  )
   expect_true(is.na(cmp$agreement$agree))
   expect_true(is.na(cmp$agreement$jaccard))
   expect_identical(cmp$agreement$n_both, 0L)

@@ -207,7 +207,11 @@ test_that("a cell without a reason gets 0 in a column that another cell has", {
   by_route <- screen_counts(scr$.keep, scr$.reason, .by = d_cells$g)
   per_cell <- do.call(rbind, lapply(
     split(seq_len(nrow(d_cells)), d_cells$g),
-    function(i) screen_counts(scr$.keep[i], scr$.reason[i], reasons = c("not_fitted", "outliers"))
+    function(i) {
+      screen_counts(
+        scr$.keep[i], scr$.reason[i], reasons = c("not_fitted", "outliers")
+      )
+    }
   ))
   expect_false(anyNA(per_cell$n_outliers))
   expect_identical(per_cell$n_outliers, by_route$n_outliers)
@@ -224,5 +228,7 @@ test_that("'reasons' adds a column of zeros for a reason that is not there", {
       "n_too_slow", "n_contaminant", "n_outliers")
   )
   expect_error(screen_counts(TRUE, NA_character_, reasons = "trials"), "count")
-  expect_error(screen_counts(TRUE, NA_character_, reasons = NA_character_), "reasons")
+  expect_error(
+    screen_counts(TRUE, NA_character_, reasons = NA_character_), "reasons"
+  )
 })
