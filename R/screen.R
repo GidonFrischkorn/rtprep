@@ -447,6 +447,19 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
   unname(as.list(fits[hit]))
 }
 
+# The two bound problems of the mixture, said once per call by rt_screen() and
+# by rt_summary() alike.
+.warn_bounds <- function(n_inverted, n_narrow) {
+  .warnif(n_inverted > 0L, paste0(
+    "Contaminant bounds resolved to lower >= upper for ", n_inverted,
+    " group(s); the buffered data range was used instead."
+  ))
+  .warnif(n_narrow > 0L, paste0(
+    "Contaminant bounds exclude observed trials in ", n_narrow,
+    " group(s); those trials cannot be classified as contaminants."
+  ))
+}
+
 # Failed fits are reported once for the whole call rather than once per group,
 # where a warning inside the group loop would emit one per subject. The
 # per-group detail stays in attr(x, "fits"). Bounds are resolved once per group,
@@ -458,22 +471,15 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
 .warn_fits <- function(fits) {
   total <- function(cols) sum(vapply(cols, sum, numeric(1), na.rm = TRUE))
 
-  n_bounds <- total(.fit_cols(fits, "bound_inverted"))
-  .warnif(n_bounds > 0L, paste0(
-    "Contaminant bounds resolved to lower >= upper for ", n_bounds,
-    " group(s); the buffered data range was used instead."
-  ))
+  n_narrow <- 0
   if (length(.fit_cols(fits, "bound_inverted")) > 0L) {
     fast <- .fit_cols(fits, "bound_excludes_fast")
     slow <- .fit_cols(fits, "bound_excludes_slow")
     n_narrow <- sum(vapply(seq_along(fast), function(i) {
       sum(fast[[i]] | slow[[i]], na.rm = TRUE)
     }, numeric(1)))
-    .warnif(n_narrow > 0L, paste0(
-      "Contaminant bounds exclude observed trials in ", n_narrow,
-      " group(s); those trials cannot be classified as contaminants."
-    ))
   }
+  .warn_bounds(total(.fit_cols(fits, "bound_inverted")), n_narrow)
 
   n_swapped <- total(.fit_cols(fits, "accuracy_inverted"))
   .warnif(n_swapped > 0L, paste0(

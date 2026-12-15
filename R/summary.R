@@ -37,8 +37,10 @@
 #'   * `"mixture"` gives the analytic moments of the response time component
 #'     of a fitted contaminant mixture, and its estimated contaminant
 #'     proportion.
-#' @param version `"3par"` pools the two response boundaries; `"4par"`
-#'   summarises each separately.
+#' @param version `"3par"` pools correct and error responses; `"4par"`
+#'   summarises each separately, the `_upper` columns for the correct responses
+#'   and the `_lower` columns for the errors. `response` is read as accuracy,
+#'   as in [rt_screen()].
 #' @param distribution Core distribution for `method = "mixture"`; see
 #'   [rule_mixture()].
 #' @param robust_scale Spread statistic for `method = "robust"`.
@@ -60,11 +62,10 @@
 #'   on that cell's trials: `min_trials`, `trim`, the split of
 #'   `version = "4par"` and the mixture's contaminant bounds are all per cell.
 #'   See [rt_describe()] for how the key columns are named and ordered. A cell
-#'   whose weights are all zero gives `NA` moments rather than an error, and the
-#'   mixture's fallback warning is given once for all cells.
+#'   whose weights are all zero gives `NA` moments rather than an error, and
+#'   the mixture's fallback and bound warnings are given once for all cells.
 #' @param ... Passed to the mixture fit: `bound`, `init`, `max_prop`, `maxit`,
-#'   `tol`, as documented in [rule_mixture()] and with the same defaults,
-#'   including `maxit = 500` where `bmm::ezdm_summary_stats()` uses 100.
+#'   `tol`, as documented in [rule_mixture()] and with the same defaults.
 #'
 #' @return A one-row `data.frame` holding the inputs [ez_ddm()] needs; with
 #'   `.by`, one row per cell with the grouping columns first.
@@ -80,7 +81,7 @@
 #'   only one that estimates it.
 #'
 #'   `n_trials` counts the trials passed in that have a response time and
-#'   `n_upper` those of them with an upper-boundary response, whatever `method`
+#'   `n_upper` those of them with a correct response, whatever `method`
 #'   and `weights`; neither is reduced by trimming, by weights of zero or by the
 #'   mixture's contaminant trials. `mean_rt` is over all of these trials, not
 #'   over correct trials only, and under `method = "robust"` it holds the
@@ -129,6 +130,18 @@
 #' `bmm::ezdm_summary_stats()` defaults to `method = "mixture"`; this function
 #' defaults to `"simple"`. A package about preprocessing choices should not
 #' make one of the choices silently.
+#'
+#' With `method = "mixture"` the counts differ. From `bmm` 1.4 on,
+#' `bmm::ezdm_summary_stats()` returns `n_upper` and `n_trials` with the
+#' estimated contaminants already taken out: the expected number of
+#' contaminants, `n_trials * contaminant_prop`, comes off `n_trials`, and with
+#' `version = "3par"` the share of them that would have been correct, at its
+#' `guess_rate`, comes off `n_upper`, both rounded. This function returns the
+#' counts of the trials passed in, whatever `method`, and leaves the correction
+#' to [adjust_accuracy()]. The mixture moments and `contaminant_prop` agree
+#' with `bmm`'s to the optimiser's tolerance, so the same data give a larger
+#' `n_trials` here than there; the counts of the other methods are identical.
+#' Apply the correction once: to this function's counts, not to `bmm`'s.
 #'
 #' For `version = "4par"` with `method = "mixture"`, the contaminant bounds are
 #' resolved once on the pooled response times before the split. Resolving them
@@ -265,7 +278,8 @@ rt_summary <- function(rt, response = NULL,
   }
 
   # One row per cell, each the call on that cell's trials. The mixture's
-  # fallback is counted rather than warned about, so a call gives one warning.
+  # fallback and its bound problems are counted rather than warned about, so a
+  # call gives one warning of each.
   columns <- .summary_columns(version)
   index <- .cell_index(.by, length(rt), columns)
   is_upper_all <- NULL
@@ -275,13 +289,20 @@ rt_summary <- function(rt, response = NULL,
   }
   fallback <- new.env(parent = emptyenv())
   fallback$cells <- 0L
+  n_inverted <- 0L
+  n_narrow <- 0L
   rows <- lapply(unname(index$cells), function(i) {
     i <- i[complete[i]]
     fallback$hit <- FALSE
+    fallback$inverted <- 0L
+    fallback$narrow <- 0L
     out <- cell(rt[i], is_upper_all[i], weights[i], fallback)
     fallback$cells <- fallback$cells + as.integer(fallback$hit)
+    n_inverted <<- n_inverted + fallback$inverted
+    n_narrow <<- n_narrow + fallback$narrow
     out
   })
+  .warn_bounds(n_inverted, n_narrow)
   if (fallback$cells > 0L) {
     warning(
       "The mixture fit did not converge in ", fallback$cells, " of ",
@@ -311,7 +332,8 @@ rt_summary <- function(rt, response = NULL,
 
 # One row of rt_summary(): the call on one set of trials, which have a response
 # time. Called once without `.by` and once per cell with it; `fallback` is the
-# environment that counts the cell's mixture fallback instead of warning.
+# environment that counts the cell's mixture fallback and bound problems
+# instead of warning.
 .summary_cell <- function(rt, is_upper, weights, method, version, distribution,
                           robust_scale, trim, min_trials, mixture_args,
                           fallback = NULL) {
@@ -327,10 +349,21 @@ rt_summary <- function(rt, response = NULL,
   # component's density depend on which side had the wider range, so the two
   # halves would be fitted against different models. bmm does the same. With
   # `.by` the pool is the cell.
-  bound <- if (method == "mixture" && n_trials > 0L) {
-    .resolve_bounds(mixture_args$bound, rt)$bound
-  } else {
-    NULL
+  bound <- NULL
+  if (method == "mixture" && n_trials > 0L) {
+    resolved <- .resolve_bounds(mixture_args$bound, rt)
+    bound <- resolved$bound
+    # a cell below `min_trials` is never fitted, so its bounds are not reported
+    if (n_trials >= min_trials) {
+      n_inverted <- as.integer(resolved$inverted)
+      n_narrow <- as.integer(resolved$excludes_fast || resolved$excludes_slow)
+      if (is.null(fallback)) {
+        .warn_bounds(n_inverted, n_narrow)
+      } else {
+        fallback$inverted <- n_inverted
+        fallback$narrow <- n_narrow
+      }
+    }
   }
 
   moments <- function(x, w) {
@@ -525,10 +558,13 @@ rt_summary <- function(rt, response = NULL,
 #'
 #' @description
 #' Removes the estimated contaminant trials from the accuracy counts, on the
-#' assumption that contaminants respond correctly at `guess_rate`. A port of
-#' `bmm::adjust_ezdm_accuracy()`.
+#' assumption that contaminants respond correctly at `guess_rate`. It
+#' corresponds to `bmm::adjust_ezdm_accuracy()`, which `bmm` 1.4 deprecates:
+#' `bmm::ezdm_summary_stats()` now returns counts with the estimated
+#' contaminants already removed, as expected numbers, where this function draws
+#' them at random and starts from the raw counts that [rt_summary()] returns.
 #'
-#' @param n_upper Count of upper-boundary (correct) responses. Vectorised: the
+#' @param n_upper Count of correct responses. Vectorised: the
 #'   three count and proportion arguments recycle to a common length, one row
 #'   per element, so the function takes the columns of a summary table
 #'   directly.
@@ -547,12 +583,13 @@ rt_summary <- function(rt, response = NULL,
 #' **Stochastic by design.** How many trials were contaminants, and how many of
 #' those happened to be correct, are both binomial draws, so repeated calls
 #' differ. That is faithful to the uncertainty in a mixture estimate, which a
-#' point estimate would understate, and it matches `bmm`. See "Randomness" in
-#' [rtprep-package].
+#' point estimate would understate, and it is how `bmm::adjust_ezdm_accuracy()`
+#' worked. See "Randomness" in [rtprep-package].
 #'
 #' Each row draws independently. For a single row the two draws are made in
 #' the same order as `bmm::adjust_ezdm_accuracy()`, so the two functions give
-#' the same answer from the same random seed.
+#' the same answer from the same random seed for as long as `bmm` keeps its
+#' deprecated function.
 #'
 #' @seealso [rt_summary()] for the counts and the proportion, [ez_ddm()] for
 #'   what to do with them.
@@ -645,12 +682,11 @@ adjust_accuracy <- function(n_upper, n_trials, contaminant_prop,
 #'   of [rt_summary()] pools both boundaries, which is equivalent under an
 #'   unbiased diffusion and not otherwise. Use `version = "4par"` if the
 #'   starting point may be off centre.
-#' @param accuracy Proportion of upper-boundary (correct) responses, in
-#'   `[0, 1]`.
+#' @param accuracy Proportion of correct responses, in `[0, 1]`.
 #' @param n_trials Number of trials the statistics came from. Required: it sets
 #'   the size of the edge correction.
-#' @param n_upper Alternative to `accuracy`: the number of upper-boundary
-#'   (correct) responses, whole numbers of at least 0 and at most `n_trials`,
+#' @param n_upper Alternative to `accuracy`: the number of correct responses,
+#'   whole numbers of at least 0 and at most `n_trials`,
 #'   `NA` allowed. It is the `n_upper` column of [rt_summary()], so that its
 #'   output goes in without a division; the function computes
 #'   `n_upper / n_trials` and proceeds as for `accuracy`, edge correction
