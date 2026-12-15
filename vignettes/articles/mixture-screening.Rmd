@@ -478,9 +478,10 @@ $\gamma / p_c$, which is below 1 whenever $p_c$ is above chance, so a joint
 fit that reports a smaller proportion than the RT-only fit is doing what
 the equation says rather than finding a cleaner data set. Two further
 things the variant cannot enforce: it assumes contaminants respond at
-`chance`, and `response` must be coded correct/error rather than
-upper/lower boundary, which `rtprep` cannot tell apart because both are
-0/1. When a fit returns $p_c$ below chance the component labels have
+`chance`, and `response` must be accuracy, 1 for a correct response and 0 for an
+error. `rtprep` reads the labels `"upper"` and `"lower"` as correct and error
+too, so a column that codes the boundary reached is right only when the upper
+boundary is the correct response. When a fit returns $p_c$ below chance the component labels have
 swapped, and `accuracy_inverted` says so. `check_guessing()` is the
 diagnostic counterpart of this variant: it tests the accuracy of the
 removed fast trials after the flagging, and because it does not enter the
