@@ -795,6 +795,17 @@ test_that("a declaration of standard deviation units is checked", {
   expect_s3_class(as_given(unit * 3 / 2 * 0.999), "rtprep_rule_residual")
   expect_error(as_given(unit * 3), "Leave 'standardised' at FALSE")
   expect_error(as_given(unit / 3), "Leave 'standardised' at FALSE")
+
+  # the band is [2/3, 3/2] for the standard deviation or the median absolute
+  # deviation: a scale of 1.7, or of 0.6, is outside both statistics
+  normal <- stats::qnorm(stats::ppoints(401))
+  normal <- normal / stats::mad(normal)
+  for (scale in c(0.6, 1.7)) {
+    v <- normal * scale
+    expect_false(any(c(stats::sd(v), stats::mad(v)) >= 2 / 3 &
+      c(stats::sd(v), stats::mad(v)) <= 3 / 2))
+    expect_error(as_given(v), "Leave 'standardised' at FALSE")
+  }
 })
 
 # --- arguments ---------------------------------------------------------------

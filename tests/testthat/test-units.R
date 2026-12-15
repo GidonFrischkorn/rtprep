@@ -60,6 +60,13 @@ test_that("the median decides, so one slow trial does not warn", {
   )
 })
 
+test_that("the data finding starts at a median above 10", {
+  expect_length(unit_warnings(rt_screen(c(9, 10, 11), rule_none())), 0L)
+  expect_length(unit_warnings(rt_screen(c(10.5, 11, 12), rule_none())), 1L)
+  # tens of milliseconds are still milliseconds
+  expect_length(unit_warnings(rt_screen(c(30, 40, 50), rule_none())), 1L)
+})
+
 test_that("ez_ddm() warns for a mean in milliseconds, and not in seconds", {
   w <- unit_warnings(out <- ez_ddm(533, 62000, 0.9, 100))
   expect_length(w, 1L)

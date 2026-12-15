@@ -89,6 +89,20 @@ test_that("the guessing criterion is the Bayes factor of check_guessing()", {
   expect_equal(kept$bf_01_kept[2], ref$bf_01, tolerance = 1e-8)
 })
 
+test_that("the guessing criterion divides by the prior density at the chance rate", {
+  d <- participant_cases()
+  # p2 has 10 of 20 correct. With a Beta(2, 2) prior the posterior is
+  # Beta(12, 12), whose density at 0.5 is 23 * choose(22, 11) / 2^22, and the
+  # prior density there is 1.5; a Beta(1, 1) prior would make the divisor 1.
+  tab <- screen_cases(
+    d, participant_guessing(0.5, 3, prior_alpha = 2, prior_beta = 2,
+                            trials = "kept")
+  )
+  expect_equal(
+    tab$bf_01_kept[2], 23 * choose(22, 11) / 2^22 / 1.5, tolerance = 1e-8
+  )
+})
+
 test_that("the share lost is a ratio of counts and the bound is inclusive", {
   d <- participant_cases()
   lost <- function(max) excluded(screen_cases(d, participant_lost(max)))
