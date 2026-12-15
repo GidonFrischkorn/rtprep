@@ -190,11 +190,18 @@ report_screening.rtprep_participants <- function(x, max_words = 300L,
 .participant_clause <- function(cr, n, fit, has_keep, planned = FALSE) {
   count <- if (planned) "" else paste0(n, " ")
   where <- if (isTRUE(has_keep) && !is.null(cr$trials)) {
-    paste0(", computed over ", if (cr$trials == "kept") {
-      "the trials the trial-level screen kept"
-    } else {
-      "all trials"
-    })
+    paste0(
+      if (planned) ", to be computed over " else ", computed over ",
+      if (cr$trials == "kept") {
+        if (planned) {
+          "the trials the trial-level screen will keep"
+        } else {
+          "the trials the trial-level screen kept"
+        }
+      } else {
+        "all trials"
+      }
+    )
   } else {
     ""
   }

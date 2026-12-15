@@ -86,7 +86,9 @@ and fits that would flag more than half the group all remove nothing, with
 because the mean never sits more than one standard deviation above the
 median while the implied decision-time mean always exceeds it.
 
-This rule requires \code{response}, coded as correct/error.
+This rule requires \code{response}, read as accuracy: 1 for a correct response and
+0 for an error. \code{"upper"} and \code{"lower"} are accepted as synonyms of
+\code{"correct"} and \code{"error"}, never as the boundary reached.
 }
 
 \keyword{internal}

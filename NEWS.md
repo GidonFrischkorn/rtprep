@@ -182,6 +182,34 @@
   exclusions, for rows that held more cells. Report each screen, or screen the
   combined data in one call.
 
+* `screen_compare()` no longer counts missing trials as dropped by both rules.
+  `agree`, `jaccard`, `n_only_x`, `n_only_y` and `n_both` compare each pair of
+  rules on the trials neither reports as missing. With missing data `jaccard`
+  and `n_both` fall and `agree` changes; without missing trials nothing
+  changes.
+
+* `screen_fits()` and `report_screening()` of a `rule_then()` whose last stage
+  returns no fit, a custom rule for example, now include that stage's counts of
+  trials seen and flagged and its sentence. They were missing.
+
+* `rt_summary(method = "mixture")` now gives the warnings `rt_screen()` gives
+  about `bound`, once per call: when `bound` leaves trials outside it and when
+  it resolves to a lower value that is not below the upper one. The values it
+  returns are unchanged.
+
+* The sentence in `report_screening()` about trials excluded before screening
+  now names what they lacked: the response time, the grouping key when the
+  screen was grouped, and the response when the rule reads accuracy. It always
+  said "response time or grouping key" before.
+
+* `report_screening()` writes ">99.9%" for a share of exclusions that rounds
+  to 100.0% although some trials were kept, instead of "100.0%".
+
+* A custom rule may return `ifelse(condition, "reason", NA)` as its reason. In
+  a group where no trial was flagged the result is logical, and the call used
+  to stop with "returned 'reason' of length ...; it must be a character
+  vector"; an `NA` reason of the right length is now accepted.
+
 # rtprep 0.1.1
 
 * `check_guessing()` no longer counts a trial with a missing response as an

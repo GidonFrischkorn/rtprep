@@ -58,6 +58,46 @@ test_that("the rules with no published reference are named, not skipped", {
   }
 })
 
+test_that("the missing-data clause names what the screen could not use", {
+  withr::local_seed(11)
+  n <- 300
+  rt <- rexp(n, 3) + 0.3
+  response <- rbinom(n, 1, 0.8)
+  response[c(5, 50, 90)] <- NA
+  no_groups <- suppressWarnings(
+    rt_screen(rt, rule_ewma(), response = response)
+  )
+  text <- report_screening(no_groups)$text
+  expect_match(text, "had a missing response time or response and were",
+    fixed = TRUE
+  )
+  expect_false(grepl("grouping key", text, fixed = TRUE))
+
+  rt[7] <- NA
+  with_groups <- suppressWarnings(
+    rt_screen(rt, rule_ewma(), response = response, .by = list(id = rep(1:3, 100)))
+  )
+  expect_match(report_screening(with_groups)$text,
+    "had a missing response time, grouping key, or response and were",
+    fixed = TRUE
+  )
+
+  # a grouping vector without a name is a grouping all the same
+  unnamed <- suppressWarnings(
+    rt_screen(rt, rule_cutoff(0.2, 5), .by = rep(1:3, 100))
+  )
+  expect_match(report_screening(unnamed)$text,
+    "had a missing response time or grouping key and were",
+    fixed = TRUE
+  )
+
+  only_rt <- suppressWarnings(rt_screen(rt, rule_cutoff(0.2, 5)))
+  expect_match(report_screening(only_rt)$text,
+    "had a missing response time and were excluded",
+    fixed = TRUE
+  )
+})
+
 test_that("an unknown key is an error rather than a silent gap", {
   expect_error(.ref_entry("nosuchkey"), "No stored reference")
 })
@@ -402,6 +442,16 @@ test_that("a share that rounds to zero is printed as below 0.1%, not as 0.0%", {
 
   expect_match(text, "removed 1 of the 5001 trials it screened \\(<0.1%\\)")
   expect_no_match(text, "(0.0%)", fixed = TRUE)
+
+  # the upper end has the same guard: all but one trial is not 100.0%
+  rt <- seq(0.3, 1.5, length.out = 2000)
+  scr <- rt_screen(rt, rule_custom("fastest", function(rt) rt == min(rt)))
+  text <- report_screening(scr)$text
+  expect_match(text, "removed 1999 of the 2000 trials it screened \\(>99.9%\\)")
+  expect_no_match(text, "100.0%", fixed = TRUE)
+  # every trial removed is 100.0% and stays so
+  scr <- rt_screen(rt, rule_custom("none", function(rt) rep(FALSE, length(rt))))
+  expect_match(report_screening(scr)$text, "\\(100\\.0%\\)")
 
   # an exclusion that rounds to 0.1% or more keeps its figure
   rt <- seq(0.3, 1.5, length.out = 1000)

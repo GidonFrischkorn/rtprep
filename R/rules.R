@@ -65,9 +65,8 @@
 #' @param init Starting value for the contaminant proportion.
 #' @param max_prop Upper bound on the estimated contaminant proportion.
 #' @param maxit Maximum number of EM iterations. A fit that reaches `maxit` is
-#'   reported as unconverged and keeps every trial in its group.
-#'   `bmm::flag_contaminant_rts()` uses 100; pass `maxit` explicitly when
-#'   comparing the two packages.
+#'   reported as unconverged and keeps every trial in its group. The default
+#'   is the one `bmm::flag_contaminant_rts()` has (500, as of `bmm` 1.4.2).
 #' @param tol Convergence tolerance on the log-likelihood.
 #'
 #' @return An object of class `c("rtprep_rule_<name>", "rtprep_rule")`: a list
@@ -381,7 +380,8 @@ rule_iqr <- function(k = 1.5, transform = c("none", "log", "inverse")) {
 #' 25, 30, 35, 50, and 100 trials), linearly interpolated between the tabulated
 #' sample sizes as the table's note instructs and as `trimr` does. Below 4 no
 #' criterion exists and nothing is flagged; above 100 the value for 100 is
-#' used.
+#' used. At one size the values follow `trimr` and not the article: for the
+#' moving criterion at 10 trials `trimr` has 2.17 where Table 4 prints 2.173.
 #'
 #' * `type = "moving"` is their non-recursive moving criterion: one pass, with
 #'   the multiplier read off the table for the group's trial count.
@@ -389,7 +389,9 @@ rule_iqr <- function(k = 1.5, transform = c("none", "log", "inverse")) {
 #'   remaining response time is *temporarily set aside* while the mean and
 #'   standard deviation are computed, the most extreme trial at each end is
 #'   removed if it falls outside the resulting bounds, and the procedure repeats
-#'   until nothing is removed or fewer than five trials remain. The temporary
+#'   until nothing is removed or fewer than five trials remain. That stop
+#'   follows `trimr`, which also stops below five; the article stops when the
+#'   sample falls below four. The temporary
 #'   exclusion is what makes the rule bite, so it applies whatever `include_max`
 #'   says; `include_max` governs `type = "moving"` only.
 #' * `type = "hybrid"` averages the two. Per trial, `.prob` is the mean of the
@@ -483,8 +485,9 @@ rule_recursive <- function(type = c("moving", "modified", "hybrid"),
 #' this rule has not found much use; `rtprep` ships it as the published
 #' accuracy-based comparator, not as a recommendation.
 #'
-#' This rule requires `response`, coded as correct/error rather than as an
-#' upper/lower boundary.
+#' This rule requires `response`, read as accuracy: 1 for a correct response and
+#' 0 for an error. `"upper"` and `"lower"` are accepted as synonyms of
+#' `"correct"` and `"error"`, never as the boundary reached.
 #'
 #' @references
 #' Vandekerckhove, J., & Tuerlinckx, F. (2007). Fitting the Ratcliff diffusion
@@ -641,7 +644,9 @@ rule_adaptive_trim <- function(q_cut = 0.05, s_accept = 0.5) {
 #' because the mean never sits more than one standard deviation above the
 #' median while the implied decision-time mean always exceeds it.
 #'
-#' This rule requires `response`, coded as correct/error.
+#' This rule requires `response`, read as accuracy: 1 for a correct response and
+#' 0 for an error. `"upper"` and `"lower"` are accepted as synonyms of
+#' `"correct"` and `"error"`, never as the boundary reached.
 #'
 #' @keywords internal
 rule_ez_support <- function(c_ndt = 1, refit = TRUE) {
@@ -767,8 +772,10 @@ rule_ez_support <- function(c_ndt = 1, refit = TRUE) {
 #'
 #' * It assumes contaminants respond at `chance`. Get `chance` wrong, by
 #'   screening a four-alternative task at 0.5, and detection degrades sharply.
-#' * `response` must be coded **correct/error**, not upper/lower boundary. Both
-#'   are 0/1, so `rtprep` cannot tell them apart.
+#' * `response` is read as accuracy, 1 for correct and 0 for error.
+#'   `"upper"` and `"lower"` are accepted as synonyms of `"correct"` and
+#'   `"error"`, never as the boundary reached, so a column that codes the
+#'   boundary is right only when the upper boundary is the correct response.
 #'
 #' Nothing forces the valid component to be the accurate one either. When a fit
 #' comes back with \eqn{p_c} below `chance` the labels have swapped, which

@@ -326,7 +326,18 @@ test_that("a screen's report keeps its elements and gains the new ones", {
     groups = small_groups, id = "participant",
     participants = small_table(scr)
   )
-  expect_identical(as.data.frame(full), as.data.frame(rep))
+  # the row of a trial report keeps its columns and gains the participant
+  # numbers the paragraph quotes
+  plain <- as.data.frame(rep)
+  wide <- as.data.frame(full)
+  expect_identical(wide[names(plain)], plain)
+  expect_identical(
+    setdiff(names(wide), names(plain)),
+    c(
+      "n_participants", "n_participants_excluded", "n_participants_kept",
+      "n_trials_final"
+    )
+  )
   expect_null(full$n_participants)
 })
 

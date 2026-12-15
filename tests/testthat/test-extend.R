@@ -88,6 +88,38 @@ test_that("the return contract is enforced rather than merely documented", {
   expect_error(rt_screen(rt_example$rt, rows), "one-row data frame")
 })
 
+test_that("a reason that is NA throughout is accepted whatever its type", {
+  # ifelse(cond, "x", NA) is logical in a group where nothing is flagged
+  make <- function(subclass, reason, env = parent.frame()) {
+    r <- new_rule(subclass, label = subclass)
+    local_s3_method(
+      "apply_rule", paste0("rtprep_rule_", subclass),
+      function(rule, rt, response = NULL) {
+        list(prob = rep(1, length(rt)), reason = reason(rt), fit = NULL)
+      },
+      envir = env
+    )
+    r
+  }
+  untyped <- make("test_untyped", function(rt) ifelse(rt < 0, "too_fast", NA))
+  by <- rep(c("a", "b"), length.out = nrow(rt_example))
+  scr <- rt_screen(rt_example$rt, untyped, .by = by)
+  expect_true(all(scr$.keep))
+  expect_type(scr$.reason, "character")
+  expect_true(all(is.na(scr$.reason)))
+  # composed, the untyped reason travels through the combinators too
+  both <- rt_screen(
+    rt_example$rt, rule_any(untyped, rule_cutoff(0.2, 2)), .by = by
+  )
+  expect_type(both$.reason, "character")
+
+  # a reason that says something must still be text
+  number <- make("test_number_reason", function(rt) rep(1, length(rt)))
+  expect_error(rt_screen(rt_example$rt, number), "must be a character vector")
+  short <- make("test_short_reason", function(rt) NA)
+  expect_error(rt_screen(rt_example$rt, short), "must be a character vector")
+})
+
 test_that("a method that returns NA for a probability is rejected by name", {
   r <- new_rule("test_na_prob", label = "na-prob")
   local_s3_method(

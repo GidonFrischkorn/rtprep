@@ -85,6 +85,38 @@ test_that("a report row's per-cell range is the cells' own drop rates", {
   expect_equal(out$prop_dropped_max, max(rate))
 })
 
+test_that("as.data.frame() of a report with participants has the numbers it quotes", {
+  withr::local_seed(3)
+  sim <- r_contaminated_simulation(
+    8, 80, rate = c(0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5)
+  )
+  scr <- rt_screen(sim$rt, rule_mad(2.5), .by = sim$id)
+  crit <- list(participant_lost(0.1))
+  tab <- screen_participants(
+    sim$id, crit, response = sim$response, keep = scr$.keep
+  )
+  rep <- report_screening(scr, groups = "id", id = "id", participants = tab)
+  out <- as.data.frame(rep)
+
+  kept_ids <- tab$id[tab$.keep]
+  expect_gt(sum(!tab$.keep), 0L)
+  expect_identical(out$n_participants, 8L)
+  expect_identical(out$n_participants_excluded, sum(!tab$.keep))
+  expect_identical(out$n_participants_kept, sum(tab$.keep))
+  expect_identical(
+    out$n_trials_final, sum(scr$.keep & sim$id %in% kept_ids)
+  )
+  expect_match(rep$text, paste0(
+    "The final sample comprised ", out$n_participants_kept, " participants and ",
+    out$n_trials_final, " trials."
+  ), fixed = TRUE)
+  expect_false(any(vapply(out, is.list, logical(1))))
+  # a report without participants keeps the columns it had
+  expect_false(
+    any(grepl("participants|_final", names(as.data.frame(report_screening(scr)))))
+  )
+})
+
 test_that("as.data.frame() of a participant report is the scalar elements", {
   dat <- participant_cases()
   tab <- suppressMessages(screen_cases(dat))

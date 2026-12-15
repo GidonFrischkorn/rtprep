@@ -110,9 +110,10 @@ that and nothing else. It can supply:
 \item{\code{rt}}{the response times of one group, in seconds, with missing
 values already removed and never empty. The function therefore does no
 validation of its own.}
-\item{\code{response}}{accuracy for the same trials, already coerced to 0/1, or
-\code{NULL}. Declaring it makes it mandatory; see "Declaring what a rule
-needs".}
+\item{\code{response}}{accuracy for the same trials, coerced to 0/1 when the rule
+needs it (\code{needs_response = TRUE}, which is the default for a function
+that declares \code{response}) and as it was passed otherwise, or \code{NULL}.
+Declaring it makes it mandatory; see "Declaring what a rule needs".}
 \item{\code{rule}}{the rule object itself, for a function that would rather read
 \code{rule$name} than take parameters one by one.}
 \item{\code{idx_by_group}}{for a \code{grouped = TRUE} rule only: a list of integer
@@ -187,9 +188,10 @@ routes are equivalent; a registered \verb{apply_rule.rtprep_rule_<subclass>()}
 method takes precedence, and a \code{fun} on the same rule is then ignored.
 
 \code{apply_rule()} is called once per group, with \code{rt} already stripped of
-missing values and guaranteed non-empty, and \code{response} already coerced to
-0/1 (or \code{NULL}). Methods therefore do no validation of their own. A method
-returns a list of three elements:
+missing values and guaranteed non-empty, and \code{response} coerced to 0/1 when
+the rule was built with \code{needs_response = TRUE} and as it was passed
+otherwise (or \code{NULL}). Methods therefore do no validation of their own. A
+method returns a list of three elements:
 
 \describe{
 \item{\code{prob}}{numeric, \code{length(rt)}, in [0, 1]: the probability that the
@@ -197,6 +199,8 @@ trial came from the decision process. Note the direction: this is
 P(valid), not P(contaminant). A deterministic rule returns 0 and 1.
 \code{NA} is an error, whichever route the rule takes.}
 \item{\code{reason}}{character, \code{length(rt)}, \code{NA} wherever the trial is valid.
+A vector that is \code{NA} throughout is accepted whatever its type, so a
+group with no flagged trial can return \code{ifelse(cond, "x", NA)}.
 \code{rtprep}'s own rules use \code{"too_fast"}, \code{"too_slow"} and \code{"contaminant"};
 a new rule may use any label.}
 \item{\code{fit}}{a one-row \code{data.frame} of whatever the rule estimated for that
@@ -298,7 +302,8 @@ apply_rule.rtprep_rule_bounded <- function(rule, rt, response = NULL) {
   list(
     prob = as.numeric(rt >= b[1] & rt <= b[2]),
     reason = ifelse(
-      rt < b[1], "too_fast", ifelse(rt > b[2], "too_slow", NA)
+      rt < b[1], "too_fast",
+      ifelse(rt > b[2], "too_slow", NA_character_)
     ),
     fit = data.frame(lower = b[1], upper = b[2])
   )
