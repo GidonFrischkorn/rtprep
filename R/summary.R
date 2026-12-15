@@ -62,8 +62,8 @@
 #'   on that cell's trials: `min_trials`, `trim`, the split of
 #'   `version = "4par"` and the mixture's contaminant bounds are all per cell.
 #'   See [rt_describe()] for how the key columns are named and ordered. A cell
-#'   whose weights are all zero gives `NA` moments rather than an error, and the
-#'   mixture's fallback warning is given once for all cells.
+#'   whose weights are all zero gives `NA` moments rather than an error, and
+#'   the mixture's fallback and bound warnings are given once for all cells.
 #' @param ... Passed to the mixture fit: `bound`, `init`, `max_prop`, `maxit`,
 #'   `tol`, as documented in [rule_mixture()] and with the same defaults.
 #'
