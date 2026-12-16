@@ -50,14 +50,17 @@ allows it. No function's result changed for this fix.
 
 ## R CMD check results
 
-0 errors | 0 warnings | 1 note on the local machine described below.
+0 errors | 0 warnings | 0 notes on win-builder (R-devel, R-release and
+R-oldrelease) and on GitHub Actions (five platforms, listed below).
 
-The note reads "Found the following (possibly) invalid URLs" for
+On the local machine described below the check gave 1 note. It reads
+"Found the following (possibly) invalid URLs" for
 `https://orcid.org/0000-0002-5055-9764` (from `man/rtprep-package.Rd`) and
 "Found the following (possibly) invalid ORCID iDs" for the same iD (from
 `DESCRIPTION` and `inst/CITATION`). That machine reaches the internet only
 through a proxy, which answered the lookup with "CONNECT tunnel failed,
-response 403"; the iD is correct and its check digit is valid.
+response 403"; the iD is correct and its check digit is valid, and neither
+win-builder nor GitHub Actions reported it.
 
 ## Test environments
 
@@ -67,13 +70,12 @@ response 403"; the iD is correct and its check digit is valid.
   With the suggested packages made unloadable (`NOT_CRAN=true`), the tests
   gave 4740 passed, 0 failed, 72 skipped, 0 errors, so every test that needs
   one of them is guarded.
-* [TO FILL BEFORE SUBMISSION] win-builder on the pushed head of
-  `release/0.2.0`: R-devel, R-release and R-oldrelease, with the status of each
-  and whether the ORCID note of the local check appears.
-* [TO FILL BEFORE SUBMISSION] GitHub Actions on the release pull request, all
-  five legs (ubuntu-latest with R-devel, R-release and R-oldrelease;
-  macos-latest and windows-latest with R-release), with the status, notes and
-  spelling-test result of each.
+* win-builder: R-devel (2026-12-15 r91103 ucrt), R 4.6.2 (2026-10-29 ucrt)
+  and R 4.5.3 (2026-03-11 ucrt). Status OK on each.
+* GitHub Actions on the release pull request, with `NOT_CRAN=true`:
+  ubuntu-latest with R-devel (2026-12-14 r91092), R 4.6.2 and R 4.5.3;
+  macos-latest and windows-latest with R 4.6.2. Status OK on each: 0 errors,
+  0 warnings, 0 notes, and the spelling test reports no word.
 * R 4.5 on macOS arm64, the flavour that failed: not available to me.
 
 ## Reverse dependencies
