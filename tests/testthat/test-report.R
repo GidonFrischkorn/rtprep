@@ -3,11 +3,6 @@
 # The paragraph is prose, so most of what matters here is that the numbers in it
 # are the numbers in the fits table and that no branch produces a sentence with
 # an "NA" or a dangling range in it.
-#
-# Mutation-checked, by breaking the implementation and confirming the test goes
-# red: the roster completeness check, the missing-data decomposition, the
-# NA-free claim, the composite prose shapes, the staged counts, the agreement
-# between the two methods, the accuracy clause, and the author-year derivation.
 
 screened <- function(rule, data = .engine_data(), grouped = TRUE,
                      needs_response = FALSE, ...) {
@@ -20,22 +15,34 @@ screened <- function(rule, data = .engine_data(), grouped = TRUE,
 }
 
 test_that("every rule in the roster gets a real phrase and resolvable refs", {
-  # The point of the completeness check: a rule with no method would fall back
-  # to its label, which is legible but is not a description, and the paragraph
-  # would say nothing about what the rule does.
+  # The point of the completeness check: a rule built without a phrase would
+  # fall back to its label, which is legible but is not a description, and the
+  # paragraph would say nothing about what the rule does.
   for (nm in names(.engine_roster())) {
-    rule <- .engine_roster()[[nm]]$rule
-    phrase <- .rule_phrase(rule)
-    expect_type(phrase, "character")
-    expect_length(phrase, 1L)
-    expect_false(is.na(phrase))
-    expect_true(nzchar(phrase))
-    expect_no_match(phrase, "^the rule \"", info = nm)
+    spec <- .engine_roster()[[nm]]
+    rep <- report_screening(screened(
+      spec$rule,
+      grouped = isTRUE(spec$grouped),
+      needs_response = isTRUE(spec$needs_response)
+    ))
+    expect_type(rep$text, "character")
+    expect_length(rep$text, 1L)
+    expect_false(is.na(rep$text))
+    expect_true(nzchar(rep$text))
+    expect_no_match(rep$text, "the rule \"", info = nm)
 
-    keys <- .rule_reference(rule)
-    for (key in keys) {
-      expect_s3_class(.ref_entry(key), "bibentry")
-      expect_match(.ref_cite(key), "\\(\\d{4}\\)$")
+    # every key the paragraph cites resolves to a stored reference and is
+    # written as author-year
+    expect_length(rep$bibliography, length(rep$references))
+    for (i in seq_along(rep$references)) {
+      entry <- rep$bibliography[[i]]
+      expect_s3_class(entry, "bibentry")
+      # the paragraph cites this key as "<first author> ... (<year>)"
+      expect_match(
+        rep$text,
+        paste0(entry$author[[1]]$family, "[^()]*\\(", entry$year, "\\)"),
+        info = paste(nm, rep$references[i])
+      )
     }
   }
 })
@@ -43,12 +50,51 @@ test_that("every rule in the roster gets a real phrase and resolvable refs", {
 test_that("the rules with no published reference are named, not skipped", {
   # Asserted by name so that giving one of them a reference later is a visible
   # test change rather than a silent one.
-  expect_identical(.rule_reference(rule_none()), character())
-  expect_identical(
-    .rule_reference(rule_hierarchical(2.5, n0 = 20)), character()
+  oracle <- rule_oracle(.engine_data()$contaminant)
+  for (rule in list(rule_none(), rule_hierarchical(2.5, n0 = 20), oracle)) {
+    rep <- report_screening(screened(rule))
+    expect_identical(rep$references, character(), info = rule$label)
+    expect_no_match(rep$text, "described by", info = rule$label)
+  }
+})
+
+test_that("the missing-data clause names what the screen could not use", {
+  withr::local_seed(11)
+  n <- 300
+  rt <- rexp(n, 3) + 0.3
+  response <- rbinom(n, 1, 0.8)
+  response[c(5, 50, 90)] <- NA
+  no_groups <- suppressWarnings(
+    rt_screen(rt, rule_ewma(), response = response)
   )
-  expect_identical(
-    .rule_reference(rule_oracle(rep(FALSE, 3))), character()
+  text <- report_screening(no_groups)$text
+  expect_match(text, "had a missing response time or response and were",
+    fixed = TRUE
+  )
+  expect_false(grepl("grouping key", text, fixed = TRUE))
+
+  rt[7] <- NA
+  with_groups <- suppressWarnings(
+    rt_screen(rt, rule_ewma(), response = response, .by = list(id = rep(1:3, 100)))
+  )
+  expect_match(report_screening(with_groups)$text,
+    "had a missing response time, grouping key, or response and were",
+    fixed = TRUE
+  )
+
+  # a grouping vector without a name is a grouping all the same
+  unnamed <- suppressWarnings(
+    rt_screen(rt, rule_cutoff(0.2, 5), .by = rep(1:3, 100))
+  )
+  expect_match(report_screening(unnamed)$text,
+    "had a missing response time or grouping key and were",
+    fixed = TRUE
+  )
+
+  only_rt <- suppressWarnings(rt_screen(rt, rule_cutoff(0.2, 5)))
+  expect_match(report_screening(only_rt)$text,
+    "had a missing response time and were excluded",
+    fixed = TRUE
   )
 })
 
@@ -156,8 +202,6 @@ test_that("a rule nested more than two deep falls back to its label", {
     rule_then(rule_all(rule_mad(2.5), rule_iqr()), rule_cutoff(0.2)),
     rule_sd(3)
   )
-  expect_identical(.rule_depth(deep), 3L)
-
   rep <- report_screening(screened(deep))
   expect_match(rep$text, 'the rule "all(sd(2.5, median, mad), iqr(1.5))"',
     fixed = TRUE
@@ -257,25 +301,54 @@ test_that("the grouping clause says what it can and no more", {
   expect_no_match(fixed_bounds$text, "computed separately")
 })
 
+# report_screening() checks the nesting depth itself and names a deep rule by
+# its label before any phrase is built, and describes rule_none() in its own
+# sentence, so these three fallbacks and the phrase of rule_none() are not
+# reached through the export. They stay as direct tests until the code is
+# removed or the report reaches them.
+test_that("a phrase asked for at depth 3 falls back to the rule's label", {
+  parts <- list(rule_mad(2.5), rule_iqr())
+  for (rule in list(
+    do.call(rule_all, parts), do.call(rule_any, parts),
+    do.call(rule_then, parts)
+  )) {
+    expect_match(
+      .rule_phrase(rule, depth = 3L), paste0("the rule \"", rule$label, "\""),
+      fixed = TRUE
+    )
+  }
+  expect_identical(.rule_phrase(rule_none()), "no screening")
+})
+
 test_that("author-year follows the number of authors", {
   # two authors take "and" in running prose, three or more take et al.
-  expect_identical(.ref_cite("miller1991"), "Miller (1991)")
-  expect_identical(
-    .ref_cite("ulrich1994"), "Ulrich and Miller (1994)"
+  expect_match(
+    report_screening(screened(rule_sd(2.5)))$text, "described by Miller (1991)",
+    fixed = TRUE
   )
-  expect_identical(.ref_cite("leys2013"), "Leys et al. (2013)")
+  expect_match(
+    report_screening(screened(rule_cutoff(0.2, 2)))$text,
+    "Ulrich and Miller (1994)",
+    fixed = TRUE
+  )
+  expect_match(
+    report_screening(screened(rule_mad(2.5)))$text, "Leys et al. (2013)",
+    fixed = TRUE
+  )
 })
 
 test_that("references are collected over a composite and de-duplicated", {
   # both components cite Miller (1991); it must appear once
   both <- rule_all(rule_sd(2.5), rule_mad(2.5))
-  keys <- .rule_reference(both)
+  keys <- report_screening(screened(both))$references
   expect_identical(sum(keys == "miller1991"), 1L)
   expect_true("leys2013" %in% keys)
 
   # the MAD criterion cites Leys et al., which argues against the SD criterion,
   # so a mean/SD screen must not cite it
-  expect_false("leys2013" %in% .rule_reference(rule_sd(2.5)))
+  expect_false(
+    "leys2013" %in% report_screening(screened(rule_sd(2.5)))$references
+  )
 
   rep <- report_screening(screened(rule_recursive("modified")))
   expect_match(paste(utils::toBibtex(rep), collapse = " "), "Van Selst")
@@ -346,4 +419,129 @@ test_that("the policy clause appears only when it changes the answer", {
     policy = "probabilistic"
   ))
   expect_match(drawn$text, "single draw")
+})
+
+test_that("equal drop rates in every cell read as one rate, not twice", {
+  # each cell drops its slowest trial: 1 of 20 in every one of the three cells
+  rt <- rep(seq(0.3, 1.2, length.out = 20), 3)
+  scr <- rt_screen(
+    rt, rule_custom("slowest", function(rt) rt < max(rt)),
+    .by = rep(c("a", "b", "c"), each = 20)
+  )
+  text <- report_screening(scr, groups = "participant")$text
+
+  expect_match(text, "\\(5\\.0%\\), the same 5\\.0% from every cell\\.")
+  expect_no_match(text, "every cell per cell", fixed = TRUE)
+  expect_no_match(text, "every cell across", fixed = TRUE)
+})
+
+test_that("a share that rounds to zero is printed as below 0.1%, not as 0.0%", {
+  rt <- seq(0.3, 1.5, length.out = 5001)
+  scr <- rt_screen(rt, rule_custom("slowest", function(rt) rt < max(rt)))
+  text <- report_screening(scr)$text
+
+  expect_match(text, "removed 1 of the 5001 trials it screened \\(<0.1%\\)")
+  expect_no_match(text, "(0.0%)", fixed = TRUE)
+
+  # the upper end has the same guard: all but one trial is not 100.0%
+  rt <- seq(0.3, 1.5, length.out = 2000)
+  scr <- rt_screen(rt, rule_custom("fastest", function(rt) rt == min(rt)))
+  text <- report_screening(scr)$text
+  expect_match(text, "removed 1999 of the 2000 trials it screened \\(>99.9%\\)")
+  expect_no_match(text, "100.0%", fixed = TRUE)
+  # every trial removed is 100.0% and stays so
+  scr <- rt_screen(rt, rule_custom("none", function(rt) rep(FALSE, length(rt))))
+  expect_match(report_screening(scr)$text, "\\(100\\.0%\\)")
+
+  # an exclusion that rounds to 0.1% or more keeps its figure
+  rt <- seq(0.3, 1.5, length.out = 1000)
+  scr <- rt_screen(rt, rule_custom("slowest", function(rt) rt < max(rt)))
+  expect_match(report_screening(scr)$text, "\\(0\\.1%\\)")
+
+  # the missing-data sentence uses the same rule
+  rt <- seq(0.3, 1.5, length.out = 5001)
+  rt[1] <- NA
+  scr <- rt_screen(rt, rule_sd(2.5))
+  expect_match(report_screening(scr)$text, "\\(<0\\.1%\\) had a missing")
+})
+
+test_that("references are listed only when the paragraph cites them", {
+  scr <- screened(rule_mad(2.5))
+  full <- report_screening(scr, groups = "participant")
+  expect_match(full$text, "described by")
+  expect_gt(length(full$references), 0L)
+  expect_identical(length(full$bibliography), length(full$references))
+
+  # a cap that drops the citation clause takes the references with it
+  short <- report_screening(scr, groups = "participant", max_words = 40)
+  expect_no_match(short$text, "described by")
+  expect_identical(short$references, character())
+  expect_length(short$bibliography, 0L)
+  expect_length(utils::toBibtex(short), 0L)
+  expect_match(
+    paste(utils::capture.output(print(short)), collapse = "\n"),
+    "0 references"
+  )
+
+  # nothing screened: no criterion ran, so none is cited
+  empty <- report_screening(rt_screen(rep(NA_real_, 5), rule_sd()))
+  expect_no_match(empty$text, "described by")
+  expect_identical(empty$references, character())
+  expect_length(empty$bibliography, 0L)
+})
+
+test_that("a reason the package does not word appears as the rule wrote it", {
+  rt <- seq(0.1, 1.2, length.out = 200)
+  one <- rule_custom("fast", function(rt) rt >= 0.35, reason = "anticipations")
+  text <- report_screening(rt_screen(rt, one))$text
+  expect_match(text, "All the exclusions were anticipations\\.")
+  expect_no_match(text, "NA", fixed = TRUE)
+
+  # two reasons, one the package words and one it does not
+  both <- rule_custom("both", function(rt) {
+    list(
+      prob = as.numeric(rt >= 0.35 & rt <= 1),
+      reason = ifelse(rt < 0.35, "anticipations",
+                      ifelse(rt > 1, "too_slow", NA)),
+      fit = NULL
+    )
+  })
+  text <- report_screening(rt_screen(rt, both))$text
+  expect_match(text, "were anticipations and .* were slow trials")
+  expect_no_match(text, "NA", fixed = TRUE)
+})
+
+test_that("format() wraps the paragraph, never narrower than 40 characters", {
+  rpt <- report_screening(screened(rule_mad(2.5)), groups = "participant")
+
+  wrapped <- format(rpt, width = 60)
+  expect_gt(length(wrapped), 1L)
+  expect_lte(max(nchar(wrapped)), 60L)
+  expect_identical(paste(wrapped, collapse = " "), rpt$text)
+
+  narrow <- format(rpt, width = 5)
+  expect_lte(max(nchar(narrow)), 40L)
+  expect_identical(format(rpt, width = 5), format(rpt, width = 40))
+  expect_identical(paste(narrow, collapse = " "), as.character(rpt))
+})
+
+test_that("the accuracy-informed mixture is reported with Ratcliff and Tuerlinckx alone", {
+  withr::local_seed(11)
+  sim <- r_contaminated(300, rate = 0.1)
+  rule <- rule_mixture(use_accuracy = TRUE)
+  reports <- list(
+    plan = report_screening(rule),
+    screen = report_screening(
+      rt_screen(sim$rt, rule, response = sim$response)
+    )
+  )
+  for (rep in reports) {
+    expect_match(rep$text, "Ratcliff and Tuerlinckx (2002)", fixed = TRUE)
+    expect_false(grepl("Liu", rep$text, fixed = TRUE))
+    expect_identical(rep$references, "ratcliff2002")
+    bib <- paste(as.character(utils::toBibtex(rep)), collapse = "\n")
+    expect_false(grepl("Liu", bib, fixed = TRUE))
+  }
+  keyed <- report_screening(rule, citations = "pandoc")
+  expect_false(grepl("liu2020", keyed$text, fixed = TRUE))
 })

@@ -36,8 +36,10 @@
     }
     if (!is.null(extra)) {
       e <- extra[[i]]
-      names(e) <- paste0("r", i, "_", names(e))
-      parts[[length(parts) + 1L]] <- e
+      if (!is.null(e)) {
+        names(e) <- paste0("r", i, "_", names(e))
+        parts[[length(parts) + 1L]] <- e
+      }
     }
   }
   if (length(parts) == 0L) {
@@ -91,14 +93,46 @@ apply_rule.rtprep_rule_then <- function(rule, rt, response = NULL) {
   counts <- vector("list", length(rule$rules))
 
   for (i in seq_along(rule$rules)) {
+    # A model fitted outside the screen says which trials it saw. Its criterion
+    # does not move with the stage, so running it after some of those trials
+    # were removed would change no decision and would report an order that
+    # never was.
+    for (r in .residual_leaves(rule$rules[[i]])) {
+      n_removed <- sum(r$in_keep & !alive)
+      if (n_removed > 0L) {
+        found <- paste0(
+          "Rule '", r$label, "' has ",
+          if (is.null(r$source)) "residuals" else "values", " for ", n_removed,
+          " trial", if (n_removed != 1L) "s", " that an earlier stage removed"
+        )
+        advice <- paste0(
+          ". ",
+          if (is.null(r$source)) "Fit the model to" else "Compute them on",
+          " the trials the earlier stages left, or combine the rules with ",
+          "rule_all()."
+        )
+        stop(structure(
+          class = c("rtprep_removed_trials", "error", "condition"),
+          list(
+            message = paste0(found, advice), call = NULL,
+            found = found, advice = advice
+          )
+        ))
+      }
+    }
     part <- .run_component(rule$rules[[i]], rt, response, alive)
     # a stage's verdict is recorded only for the trials it actually saw, so an
     # earlier flag is never overwritten by a stage never shown the trial
     prob[alive] <- part$prob[alive]
     reasons[[i]] <- part$reason
-    fits[[i]] <- part$fit
+    # list() keeps the slot when the stage reports no fit; assigning NULL
+    # would delete it and number the later stages wrongly
+    fits[i] <- list(part$fit)
     flagged <- alive & part$prob <= rule$threshold
-    counts[[i]] <- data.frame(n_seen = sum(alive), n_flagged = sum(flagged))
+    # a stage shown no trial reports nothing, as one without a fit does
+    if (any(alive)) {
+      counts[[i]] <- data.frame(n_seen = sum(alive), n_flagged = sum(flagged))
+    }
     alive <- alive & !flagged
   }
 

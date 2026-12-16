@@ -12,7 +12,7 @@
 #'   [rt_screen()]. Note this is the *keep* flag, not a contaminant flag, which
 #'   is `rtprep`'s convention throughout, so a screen's output drops straight
 #'   in.
-#' @param rt Numeric vector of response times, in seconds.
+#' @inheritParams rt_screen
 #' @param response Response coding of the same length, in any form
 #'   [rt_screen()] accepts.
 #' @param threshold_type Whether `rt_threshold` is a quantile of the response
@@ -50,9 +50,9 @@
 #' neither a correct response nor an error.
 #'
 #' This is the diagnostic counterpart of `rule_mixture(use_accuracy = TRUE)`:
-#' one checks accuracy after flagging, the other uses it during. The package's
-#' own tests found that the latter collapses on overlapping contamination and
-#' actively hurts when contaminants keep their accuracy, which makes this
+#' one checks accuracy after flagging, the other uses it during. In the
+#' generated cases we tried, the latter collapses on overlapping contamination
+#' and actively hurts when contaminants keep their accuracy, which makes this
 #' currently the safer of the two instruments.
 #'
 #' When no trial with a response is both excluded and fast, the row comes back
@@ -63,6 +63,10 @@
 #' @references
 #' Jeffreys, H. (1961). *Theory of Probability* (3rd ed.). Oxford University
 #' Press.
+#'
+#' @section Units:
+#' Every time is in seconds. See "Units" in [rt_screen()] for what is checked
+#' and how often it warns.
 #'
 #' @seealso [rt_screen()] for the `keep` vector, [rule_ewma()] for a rule that
 #'   uses accuracy to screen rather than to check.
@@ -86,6 +90,7 @@ check_guessing <- function(keep, rt, response,
     !is.logical(keep) || length(keep) == 0L,
     "'keep' must be a non-empty logical vector."
   )
+  .check_rt(rt)
   .stopif(
     length(rt) != length(keep) || length(response) != length(keep),
     "'rt' and 'response' must have the same length as 'keep'."

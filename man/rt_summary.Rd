@@ -14,11 +14,14 @@ rt_summary(
   trim = 0.1,
   weights = NULL,
   min_trials = 10,
+  .by = NULL,
   ...
 )
 }
 \arguments{
-\item{rt}{Numeric vector of response times \strong{in seconds}.}
+\item{rt}{Numeric vector of response times \strong{in seconds}. \code{NA} is allowed;
+non-positive and infinite values are an error, and a median above 10 warns
+that the times may be in milliseconds; see "Units".}
 
 \item{response}{Optional response coding of the same length as \code{rt}, in any
 form \code{\link[=rt_screen]{rt_screen()}} accepts. Required for \code{version = "4par"}; without it
@@ -27,7 +30,10 @@ boundary and is left out of both, but still counts towards \code{n_trials}, as
 in \code{bmm}, so \code{n_upper / n_trials} understates accuracy when responses are
 missing. Drop those trials first if that matters.}
 
-\item{method}{How the moments are computed.
+\item{method}{How the moments are computed. Whichever it is, \code{n_upper} and
+\code{n_trials} count the trials passed in, trimmed, Winsorized or contaminant
+trials included, and \code{mean_rt} is a mean over all of them rather than over
+correct trials only. With \code{"robust"} it holds the median.
 \itemize{
 \item \code{"simple"} gives the sample mean and variance. The baseline, and what
 almost everyone does.
@@ -44,8 +50,10 @@ of a fitted contaminant mixture, and its estimated contaminant
 proportion.
 }}
 
-\item{version}{\code{"3par"} pools the two response boundaries; \code{"4par"}
-summarises each separately.}
+\item{version}{\code{"3par"} pools correct and error responses; \code{"4par"}
+summarises each separately, the \verb{_upper} columns for the correct responses
+and the \verb{_lower} columns for the errors. \code{response} is read as accuracy,
+as in \code{\link[=rt_screen]{rt_screen()}}.}
 
 \item{distribution}{Core distribution for \code{method = "mixture"}; see
 \code{\link[=rule_mixture]{rule_mixture()}}.}
@@ -57,19 +65,31 @@ summarises each separately.}
 \code{\link[base:mean]{base::mean()}}. \code{floor(n * trim)} trials go from each end.}
 
 \item{weights}{Optional per-trial weights, typically the \code{.prob} column of
-\code{\link[=rt_screen]{rt_screen()}}. Defined for \code{method = "simple"} only.}
+\code{\link[=rt_screen]{rt_screen()}}. Defined for \code{method = "simple"} only. Weights enter the
+moments and not the counts: a trial with weight 0 still counts in
+\code{n_upper} and \code{n_trials}. To count only the trials a screen kept, subset
+them first (see the examples).}
 
 \item{min_trials}{Below this many trials the moments are \code{NA} rather than
 noise; \code{n_trials} is still reported. With \code{weights}, the comparison uses
 Kish's effective sample size \code{sum(w)^2 / sum(w^2)}, so two unit weights
 among ninety-eight zeros count as two trials rather than a hundred.}
 
+\item{.by}{Optional grouping, as in \code{\link[=rt_describe]{rt_describe()}}: a vector, a factor, a
+list of vectors or a data frame, each as long as \code{rt}. The result then has
+one row per cell, with the grouping columns first, and each row is the call
+on that cell's trials: \code{min_trials}, \code{trim}, the split of
+\code{version = "4par"} and the mixture's contaminant bounds are all per cell.
+See \code{\link[=rt_describe]{rt_describe()}} for how the key columns are named and ordered. A cell
+whose weights are all zero gives \code{NA} moments rather than an error, and
+the mixture's fallback and bound warnings are given once for all cells.}
+
 \item{...}{Passed to the mixture fit: \code{bound}, \code{init}, \code{max_prop}, \code{maxit},
-\code{tol}, as documented in \code{\link[=rule_mixture]{rule_mixture()}} and with the same defaults,
-including \code{maxit = 500} where \code{bmm::ezdm_summary_stats()} uses 100.}
+\code{tol}, as documented in \code{\link[=rule_mixture]{rule_mixture()}} and with the same defaults.}
 }
 \value{
-A one-row \code{data.frame} holding the inputs \code{\link[=ez_ddm]{ez_ddm()}} needs.
+A one-row \code{data.frame} holding the inputs \code{\link[=ez_ddm]{ez_ddm()}} needs; with
+\code{.by}, one row per cell with the grouping columns first.
 
 \code{version = "3par"}: \code{mean_rt}, \code{var_rt}, \code{n_upper}, \code{n_trials},
 \code{contaminant_prop}.
@@ -80,6 +100,13 @@ A one-row \code{data.frame} holding the inputs \code{\link[=ez_ddm]{ez_ddm()}} n
 
 \code{contaminant_prop} is \code{NA} for every method but \code{"mixture"}, which is the
 only one that estimates it.
+
+\code{n_trials} counts the trials passed in that have a response time and
+\code{n_upper} those of them with a correct response, whatever \code{method}
+and \code{weights}; neither is reduced by trimming, by weights of zero or by the
+mixture's contaminant trials. \code{mean_rt} is over all of these trials, not
+over correct trials only, and under \code{method = "robust"} it holds the
+median.
 }
 \description{
 Screening decides which trials survive; aggregation decides what the
@@ -87,6 +114,11 @@ survivors are summarised \emph{as}. They fail differently, so \code{rtprep} keep
 apart and makes both comparable: the same trials summarised three ways can
 give three different parameter estimates, and that is a preprocessing choice
 as consequential as the exclusion rule.
+
+This function returns the inputs of the EZ-diffusion equations. For
+per-cell means, medians, standard deviations, accuracy and quantiles of the
+correct response times, as a classical analysis needs them, use
+\code{\link[=rt_describe]{rt_describe()}}.
 }
 \section{Two ways of not letting contaminants count}{
 \code{method = "mixture"} reads its moments from the \emph{parametric component}, not
@@ -130,6 +162,18 @@ surviving count per boundary is about \code{(1 - 2 * trim)} of what arrived; set
 defaults to \code{"simple"}. A package about preprocessing choices should not
 make one of the choices silently.
 
+With \code{method = "mixture"} the counts differ. From \code{bmm} 1.4 on,
+\code{bmm::ezdm_summary_stats()} returns \code{n_upper} and \code{n_trials} with the
+estimated contaminants already taken out: the expected number of
+contaminants, \code{n_trials * contaminant_prop}, comes off \code{n_trials}, and with
+\code{version = "3par"} the share of them that would have been correct, at its
+\code{guess_rate}, comes off \code{n_upper}, both rounded. This function returns the
+counts of the trials passed in, whatever \code{method}, and leaves the correction
+to \code{\link[=adjust_accuracy]{adjust_accuracy()}}. The mixture moments and \code{contaminant_prop} agree
+with \code{bmm}'s to the optimiser's tolerance, so the same data give a larger
+\code{n_trials} here than there; the counts of the other methods are identical.
+Apply the correction once: to this function's counts, not to \code{bmm}'s.
+
 For \code{version = "4par"} with \code{method = "mixture"}, the contaminant bounds are
 resolved once on the pooled response times before the split. Resolving them
 per boundary would make the uniform component's density depend on which side
@@ -140,6 +184,12 @@ When the mixture fit fails the moments fall back to \code{"robust"} with a
 warning, as in \code{bmm}. \code{\link[=rt_screen]{rt_screen()}} resolves the analogous failure the other
 way and keeps every trial (see \link{extending}). The two layers differ because a
 screen can decline to act, and a summary still has to return a number.
+}
+
+\section{Units}{
+
+Every time is in seconds. See "Units" in \code{\link[=rt_screen]{rt_screen()}} for what is checked
+and how often it warns.
 }
 
 \examples{
@@ -153,6 +203,21 @@ rt_summary(rt, correct, method = "robust", min_trials = 5)
 scr <- rt_screen(rt, rule = rule_sd(2))
 rt_summary(rt, correct, weights = scr$.prob, min_trials = 5)
 
+# weights leave the counts alone; subsetting to the kept trials changes them
+kept <- scr$.keep
+rt_summary(rt, correct, weights = as.numeric(kept), min_trials = 5)
+rt_summary(rt[kept], correct[kept], min_trials = 5)
+
+# one row per participant and condition, ready for ez_ddm()
+cells <- rt_summary(
+  rt_example$rt, rt_example$response,
+  .by = rt_example[c("id", "condition")], min_trials = 5
+)
+head(ez_ddm(
+  cells$mean_rt, cells$var_rt,
+  n_trials = cells$n_trials, n_upper = cells$n_upper
+))
+
 }
 \references{
 Wagenmakers, E.-J., van der Maas, H. L. J., Dolan, C. V., & Grasman, R. P. P.
@@ -164,6 +229,7 @@ Bayesian hypothesis testing with the hierarchical EZ-DDM. \emph{Behavior Researc
 Methods}, \emph{58}(7), 177. \doi{10.3758/s13428-026-03066-1}
 }
 \seealso{
+\code{\link[=rt_describe]{rt_describe()}} for descriptive statistics per cell,
 \code{\link[=ez_ddm]{ez_ddm()}} to invert these statistics into parameters,
 \code{\link[=adjust_accuracy]{adjust_accuracy()}} to correct the counts for contamination,
 \code{\link[=rt_screen]{rt_screen()}} to decide which trials get here.

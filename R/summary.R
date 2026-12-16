@@ -7,14 +7,22 @@
 #' give three different parameter estimates, and that is a preprocessing choice
 #' as consequential as the exclusion rule.
 #'
-#' @param rt Numeric vector of response times **in seconds**.
+#' This function returns the inputs of the EZ-diffusion equations. For
+#' per-cell means, medians, standard deviations, accuracy and quantiles of the
+#' correct response times, as a classical analysis needs them, use
+#' [rt_describe()].
+#'
+#' @inheritParams rt_screen
 #' @param response Optional response coding of the same length as `rt`, in any
 #'   form [rt_screen()] accepts. Required for `version = "4par"`; without it
 #'   `n_upper` is `NA`. A trial whose response is missing belongs to neither
 #'   boundary and is left out of both, but still counts towards `n_trials`, as
 #'   in `bmm`, so `n_upper / n_trials` understates accuracy when responses are
 #'   missing. Drop those trials first if that matters.
-#' @param method How the moments are computed.
+#' @param method How the moments are computed. Whichever it is, `n_upper` and
+#'   `n_trials` count the trials passed in, trimmed, Winsorized or contaminant
+#'   trials included, and `mean_rt` is a mean over all of them rather than over
+#'   correct trials only. With `"robust"` it holds the median.
 #'
 #'   * `"simple"` gives the sample mean and variance. The baseline, and what
 #'     almost everyone does.
@@ -29,13 +37,18 @@
 #'   * `"mixture"` gives the analytic moments of the response time component
 #'     of a fitted contaminant mixture, and its estimated contaminant
 #'     proportion.
-#' @param version `"3par"` pools the two response boundaries; `"4par"`
-#'   summarises each separately.
+#' @param version `"3par"` pools correct and error responses; `"4par"`
+#'   summarises each separately, the `_upper` columns for the correct responses
+#'   and the `_lower` columns for the errors. `response` is read as accuracy,
+#'   as in [rt_screen()].
 #' @param distribution Core distribution for `method = "mixture"`; see
 #'   [rule_mixture()].
 #' @param robust_scale Spread statistic for `method = "robust"`.
 #' @param weights Optional per-trial weights, typically the `.prob` column of
-#'   [rt_screen()]. Defined for `method = "simple"` only.
+#'   [rt_screen()]. Defined for `method = "simple"` only. Weights enter the
+#'   moments and not the counts: a trial with weight 0 still counts in
+#'   `n_upper` and `n_trials`. To count only the trials a screen kept, subset
+#'   them first (see the examples).
 #' @param trim Proportion of trials cut from *each* tail by
 #'   `method = "trimmed"` and `method = "winsorized"`, as in
 #'   [base::mean()]. `floor(n * trim)` trials go from each end.
@@ -43,11 +56,19 @@
 #'   noise; `n_trials` is still reported. With `weights`, the comparison uses
 #'   Kish's effective sample size `sum(w)^2 / sum(w^2)`, so two unit weights
 #'   among ninety-eight zeros count as two trials rather than a hundred.
+#' @param .by Optional grouping, as in [rt_describe()]: a vector, a factor, a
+#'   list of vectors or a data frame, each as long as `rt`. The result then has
+#'   one row per cell, with the grouping columns first, and each row is the call
+#'   on that cell's trials: `min_trials`, `trim`, the split of
+#'   `version = "4par"` and the mixture's contaminant bounds are all per cell.
+#'   See [rt_describe()] for how the key columns are named and ordered. A cell
+#'   whose weights are all zero gives `NA` moments rather than an error, and
+#'   the mixture's fallback and bound warnings are given once for all cells.
 #' @param ... Passed to the mixture fit: `bound`, `init`, `max_prop`, `maxit`,
-#'   `tol`, as documented in [rule_mixture()] and with the same defaults,
-#'   including `maxit = 500` where `bmm::ezdm_summary_stats()` uses 100.
+#'   `tol`, as documented in [rule_mixture()] and with the same defaults.
 #'
-#' @return A one-row `data.frame` holding the inputs [ez_ddm()] needs.
+#' @return A one-row `data.frame` holding the inputs [ez_ddm()] needs; with
+#'   `.by`, one row per cell with the grouping columns first.
 #'
 #'   `version = "3par"`: `mean_rt`, `var_rt`, `n_upper`, `n_trials`,
 #'   `contaminant_prop`.
@@ -58,6 +79,13 @@
 #'
 #'   `contaminant_prop` is `NA` for every method but `"mixture"`, which is the
 #'   only one that estimates it.
+#'
+#'   `n_trials` counts the trials passed in that have a response time and
+#'   `n_upper` those of them with a correct response, whatever `method`
+#'   and `weights`; neither is reduced by trimming, by weights of zero or by the
+#'   mixture's contaminant trials. `mean_rt` is over all of these trials, not
+#'   over correct trials only, and under `method = "robust"` it holds the
+#'   median.
 #'
 #' @details
 #' # Two ways of not letting contaminants count
@@ -103,6 +131,18 @@
 #' defaults to `"simple"`. A package about preprocessing choices should not
 #' make one of the choices silently.
 #'
+#' With `method = "mixture"` the counts differ. From `bmm` 1.4 on,
+#' `bmm::ezdm_summary_stats()` returns `n_upper` and `n_trials` with the
+#' estimated contaminants already taken out: the expected number of
+#' contaminants, `n_trials * contaminant_prop`, comes off `n_trials`, and with
+#' `version = "3par"` the share of them that would have been correct, at its
+#' `guess_rate`, comes off `n_upper`, both rounded. This function returns the
+#' counts of the trials passed in, whatever `method`, and leaves the correction
+#' to [adjust_accuracy()]. The mixture moments and `contaminant_prop` agree
+#' with `bmm`'s to the optimiser's tolerance, so the same data give a larger
+#' `n_trials` here than there; the counts of the other methods are identical.
+#' Apply the correction once: to this function's counts, not to `bmm`'s.
+#'
 #' For `version = "4par"` with `method = "mixture"`, the contaminant bounds are
 #' resolved once on the pooled response times before the split. Resolving them
 #' per boundary would make the uniform component's density depend on which side
@@ -123,7 +163,12 @@
 #' Bayesian hypothesis testing with the hierarchical EZ-DDM. *Behavior Research
 #' Methods*, *58*(7), 177. \doi{10.3758/s13428-026-03066-1}
 #'
-#' @seealso [ez_ddm()] to invert these statistics into parameters,
+#' @section Units:
+#' Every time is in seconds. See "Units" in [rt_screen()] for what is checked
+#' and how often it warns.
+#'
+#' @seealso [rt_describe()] for descriptive statistics per cell,
+#'   [ez_ddm()] to invert these statistics into parameters,
 #'   [adjust_accuracy()] to correct the counts for contamination,
 #'   [rt_screen()] to decide which trials get here.
 #'
@@ -138,6 +183,21 @@
 #' scr <- rt_screen(rt, rule = rule_sd(2))
 #' rt_summary(rt, correct, weights = scr$.prob, min_trials = 5)
 #'
+#' # weights leave the counts alone; subsetting to the kept trials changes them
+#' kept <- scr$.keep
+#' rt_summary(rt, correct, weights = as.numeric(kept), min_trials = 5)
+#' rt_summary(rt[kept], correct[kept], min_trials = 5)
+#'
+#' # one row per participant and condition, ready for ez_ddm()
+#' cells <- rt_summary(
+#'   rt_example$rt, rt_example$response,
+#'   .by = rt_example[c("id", "condition")], min_trials = 5
+#' )
+#' head(ez_ddm(
+#'   cells$mean_rt, cells$var_rt,
+#'   n_trials = cells$n_trials, n_upper = cells$n_upper
+#' ))
+#'
 #' @export
 rt_summary <- function(rt, response = NULL,
                        method = c(
@@ -148,7 +208,8 @@ rt_summary <- function(rt, response = NULL,
                          "exgaussian", "lognormal", "invgaussian"
                        ),
                        robust_scale = c("iqr", "mad"),
-                       trim = 0.1, weights = NULL, min_trials = 10, ...) {
+                       trim = 0.1, weights = NULL, min_trials = 10,
+                       .by = NULL, ...) {
   method <- match.arg(method)
   version <- match.arg(version)
   distribution <- match.arg(distribution)
@@ -191,18 +252,91 @@ rt_summary <- function(rt, response = NULL,
   }
   mixture_args <- .check_mixture_args(list(...))
 
+  cell <- function(rt, is_upper, weights, fallback = NULL) {
+    .summary_cell(
+      rt, is_upper, weights, method, version, distribution, robust_scale,
+      trim, min_trials, mixture_args, fallback
+    )
+  }
+
   complete <- !is.na(rt)
-  rt <- rt[complete]
   if (!is.null(weights)) {
-    weights <- weights[complete]
     weights[is.na(weights)] <- 0
     .stopif(
-      sum(weights) <= 0,
+      sum(weights[complete]) <= 0,
       "'weights' must include at least one positive value."
     )
   }
 
-  is_upper <- if (is.null(response)) NULL else .as_upper(response[complete])
+  if (is.null(.by)) {
+    is_upper <- if (is.null(response)) {
+      NULL
+    } else {
+      .as_upper(response[complete])
+    }
+    return(cell(rt[complete], is_upper, weights[complete]))
+  }
+
+  # One row per cell, each the call on that cell's trials. The mixture's
+  # fallback and its bound problems are counted rather than warned about, so a
+  # call gives one warning of each.
+  columns <- .summary_columns(version)
+  index <- .cell_index(.by, length(rt), columns)
+  is_upper_all <- NULL
+  if (!is.null(response)) {
+    is_upper_all <- rep(NA, length(rt))
+    is_upper_all[complete] <- .as_upper(response[complete])
+  }
+  fallback <- new.env(parent = emptyenv())
+  fallback$cells <- 0L
+  n_inverted <- 0L
+  n_narrow <- 0L
+  rows <- lapply(unname(index$cells), function(i) {
+    i <- i[complete[i]]
+    fallback$hit <- FALSE
+    fallback$inverted <- 0L
+    fallback$narrow <- 0L
+    out <- cell(rt[i], is_upper_all[i], weights[i], fallback)
+    fallback$cells <- fallback$cells + as.integer(fallback$hit)
+    n_inverted <<- n_inverted + fallback$inverted
+    n_narrow <<- n_narrow + fallback$narrow
+    out
+  })
+  .warn_bounds(n_inverted, n_narrow)
+  if (fallback$cells > 0L) {
+    warning(
+      "The mixture fit did not converge in ", fallback$cells, " of ",
+      length(rows), " cells; using robust moments there.",
+      call. = FALSE
+    )
+  }
+  values <- do.call(rbind, rows)
+  structure(
+    c(index$keys, as.list(values)),
+    class = "data.frame", row.names = seq_len(nrow(values))
+  )
+}
+
+# The result's own columns, which a key may not be named like.
+.summary_columns <- function(version) {
+  if (version == "3par") {
+    c("mean_rt", "var_rt", "n_upper", "n_trials", "contaminant_prop")
+  } else {
+    c(
+      "mean_rt_upper", "mean_rt_lower", "var_rt_upper", "var_rt_lower",
+      "n_upper", "n_trials", "contaminant_prop_upper",
+      "contaminant_prop_lower"
+    )
+  }
+}
+
+# One row of rt_summary(): the call on one set of trials, which have a response
+# time. Called once without `.by` and once per cell with it; `fallback` is the
+# environment that counts the cell's mixture fallback and bound problems
+# instead of warning.
+.summary_cell <- function(rt, is_upper, weights, method, version, distribution,
+                          robust_scale, trim, min_trials, mixture_args,
+                          fallback = NULL) {
   n_upper <- if (is.null(is_upper)) {
     NA_integer_
   } else {
@@ -213,17 +347,29 @@ rt_summary <- function(rt, response = NULL,
   # The contaminant bounds are resolved once, on the pooled response times,
   # before any split. Resolving them per boundary would make the uniform
   # component's density depend on which side had the wider range, so the two
-  # halves would be fitted against different models. bmm does the same.
-  bound <- if (method == "mixture" && n_trials > 0L) {
-    .resolve_bounds(mixture_args$bound, rt)$bound
-  } else {
-    NULL
+  # halves would be fitted against different models. bmm does the same. With
+  # `.by` the pool is the cell.
+  bound <- NULL
+  if (method == "mixture" && n_trials > 0L) {
+    resolved <- .resolve_bounds(mixture_args$bound, rt)
+    bound <- resolved$bound
+    # a cell below `min_trials` is never fitted, so its bounds are not reported
+    if (n_trials >= min_trials) {
+      n_inverted <- as.integer(resolved$inverted)
+      n_narrow <- as.integer(resolved$excludes_fast || resolved$excludes_slow)
+      if (is.null(fallback)) {
+        .warn_bounds(n_inverted, n_narrow)
+      } else {
+        fallback$inverted <- n_inverted
+        fallback$narrow <- n_narrow
+      }
+    }
   }
 
   moments <- function(x, w) {
     .rt_moments(
       x, w, method, distribution, robust_scale, trim, min_trials, bound,
-      mixture_args
+      mixture_args, fallback
     )
   }
 
@@ -255,59 +401,81 @@ rt_summary <- function(rt, response = NULL,
 # trials. Below min_trials everything is NA: a summary computed from three
 # trials is noise wearing a number's clothes.
 .rt_moments <- function(x, w, method, distribution, robust_scale, trim,
-                        min_trials, bound, mixture_args) {
-  empty <- list(mean = NA_real_, var = NA_real_, contaminant_prop = NA_real_)
+                        min_trials, bound, mixture_args, fallback = NULL) {
   # Weights are counted by Kish's effective sample size, sum(w)^2 / sum(w^2),
   # not by how many rows arrived. Two trials at weight 1 among 98 at weight 0
   # is two trials' worth of information, and min_trials exists precisely to
   # stop that being reported as a number.
-  effective_n <- if (is.null(w)) length(x) else .effective_n(w)
+  effective_n <- if (is.null(w)) {
+    length(x)
+  } else if (sum(w) <= 0) {
+    0
+  } else {
+    sum(w)^2 / sum(w^2)
+  }
   if (length(x) < min_trials || effective_n < min_trials) {
-    return(empty)
+    return(list(mean = NA_real_, var = NA_real_, contaminant_prop = NA_real_))
   }
 
-  simple <- function() {
-    if (is.null(w)) {
-      list(mean = mean(x), var = stats::var(x), contaminant_prop = NA_real_)
-    } else {
-      .weighted_moments(x, w)
-    }
-  }
-  robust <- function() {
-    scale <- switch(robust_scale,
-      iqr = (stats::IQR(x) / 1.349)^2,
-      mad = stats::mad(x)^2
+  if (method == "mixture") {
+    # analytic moments of the fitted response time component
+    fit <- .fit_rt_mixture(
+      x, distribution, bound,
+      mixture_args$init, mixture_args$max_prop, mixture_args$maxit,
+      mixture_args$tol
     )
-    list(mean = stats::median(x), var = scale, contaminant_prop = NA_real_)
-  }
-
-  trimmed <- function() {
-    w <- .winsorized_moments(x, trim)
-    list(mean = w$mean_trimmed, var = w$var, contaminant_prop = NA_real_)
-  }
-  winsorized <- function() {
-    w <- .winsorized_moments(x, trim)
-    list(mean = w$mean_winsorized, var = w$var, contaminant_prop = NA_real_)
+    if (fit$converged) {
+      m <- .dist_moments(fit$par, distribution)
+      return(list(
+        mean = unname(m$mean), var = unname(m$var),
+        contaminant_prop = fit$contaminant_prop
+      ))
+    }
+    if (is.null(fallback)) {
+      warning(
+        "The mixture fit did not converge; using robust moments instead.",
+        call. = FALSE
+      )
+    } else {
+      fallback$hit <- TRUE
+    }
+    method <- "robust"
   }
 
   switch(method,
-    simple = simple(),
-    robust = robust(),
-    trimmed = trimmed(),
-    winsorized = winsorized(),
-    mixture = {
-      fit <- .mixture_moments(x, distribution, bound, mixture_args)
-      if (is.null(fit)) {
-        warning(
-          "The mixture fit did not converge; using robust moments instead.",
-          call. = FALSE
-        )
-        robust()
-      } else {
-        fit
-      }
+    simple = if (is.null(w)) {
+      list(mean = mean(x), var = stats::var(x), contaminant_prop = NA_real_)
+    } else {
+      .weighted_moments(x, w)
+    },
+    robust = list(
+      mean = stats::median(x),
+      var = switch(robust_scale,
+        iqr = (stats::IQR(x) / 1.349)^2,
+        mad = stats::mad(x)^2
+      ),
+      contaminant_prop = NA_real_
+    ),
+    trimmed = {
+      m <- .winsorized_moments(x, trim)
+      list(mean = m$mean_trimmed, var = m$var, contaminant_prop = NA_real_)
+    },
+    winsorized = {
+      m <- .winsorized_moments(x, trim)
+      list(mean = m$mean_winsorized, var = m$var, contaminant_prop = NA_real_)
     }
   )
+}
+
+# Weighted sample moments. The variance denominator treats the weights as
+# reliability weights -- .prob is a probability, not a count -- and reduces to
+# n - 1 when they are equal.
+.weighted_moments <- function(x, w) {
+  total <- sum(w)
+  mu <- sum(w * x) / total
+  denom <- total - sum(w^2) / total
+  variance <- if (denom > 0) sum(w * (x - mu)^2) / denom else NA_real_
+  list(mean = mu, var = variance, contaminant_prop = NA_real_)
 }
 
 # Trimmed and Winsorized location, and a variance on the scale the EZ equations
@@ -331,14 +499,6 @@ rt_summary <- function(rt, response = NULL,
 # variance of the trimmed *mean*, scaled by n -- and using it here would report
 # a variance 6% high at trim = 0.1 and 14% high at trim = 0.2, which ez_ddm()
 # would read as a slower drift.
-.winsorized_scale <- function(trim) {
-  if (trim <= 0) {
-    return(1)
-  }
-  z <- stats::qnorm(1 - trim)
-  (1 - 2 * trim) - 2 * z * stats::dnorm(z) + 2 * trim * z^2
-}
-
 .winsorized_moments <- function(x, trim) {
   n <- length(x)
   k <- floor(n * trim)
@@ -347,6 +507,8 @@ rt_summary <- function(rt, response = NULL,
       mean_trimmed = mean(x), mean_winsorized = mean(x), var = stats::var(x)
     ))
   }
+  z <- stats::qnorm(1 - trim)
+  scale <- (1 - 2 * trim) - 2 * z * stats::dnorm(z) + 2 * trim * z^2
   sorted <- sort(x)
   pulled <- sorted
   pulled[seq_len(k)] <- sorted[k + 1L]
@@ -354,43 +516,7 @@ rt_summary <- function(rt, response = NULL,
   list(
     mean_trimmed = mean(sorted[seq.int(k + 1L, n - k)]),
     mean_winsorized = mean(pulled),
-    var = stats::var(pulled) / .winsorized_scale(trim)
-  )
-}
-
-# Kish's effective sample size: how many equally weighted trials carry the same
-# information as this weight vector.
-.effective_n <- function(w) {
-  total <- sum(w)
-  if (total <= 0) 0 else total^2 / sum(w^2)
-}
-
-# Weighted sample moments. The variance denominator treats the weights as
-# reliability weights -- .prob is a probability, not a count -- and reduces to
-# n - 1 when they are equal.
-.weighted_moments <- function(x, w) {
-  total <- sum(w)
-  mu <- sum(w * x) / total
-  denom <- total - sum(w^2) / total
-  variance <- if (denom > 0) sum(w * (x - mu)^2) / denom else NA_real_
-  list(mean = mu, var = variance, contaminant_prop = NA_real_)
-}
-
-# Analytic moments of the fitted response time component. NULL when the fit
-# fails, so the caller can fall back.
-.mixture_moments <- function(x, distribution, bound, args) {
-  fit <- .fit_rt_mixture(
-    x, distribution, bound,
-    args$init, args$max_prop, args$maxit, args$tol
-  )
-  if (!fit$converged) {
-    return(NULL)
-  }
-
-  m <- .dist_moments(fit$par, distribution)
-  list(
-    mean = unname(m$mean), var = unname(m$var),
-    contaminant_prop = fit$contaminant_prop
+    var = stats::var(pulled) / scale
   )
 }
 
@@ -407,37 +533,38 @@ rt_summary <- function(rt, response = NULL,
     paste(known, collapse = ", "), "."
   ))
 
-  args <- utils::modifyList(
-    list(
-      bound = c("min", "max"), init = 0.05, max_prop = 0.5,
-      maxit = 500, tol = 1e-6
-    ),
-    dots
-  )
-  # the same checks rule_mixture() runs, so the two entry points agree
+  # the defaults and the checks are rule_mixture()'s own, so the two entry
+  # points agree
+  args <- utils::modifyList(lapply(formals(rule_mixture)[known], eval), dots)
   args$bound <- .check_bound(args$bound)
-  .check_scalar(args$init, "init",
-    lower = 0, upper = 1,
-    incl_lower = FALSE, incl_upper = FALSE
-  )
-  .check_scalar(args$max_prop, "max_prop",
-    lower = 0, upper = 1,
-    incl_lower = FALSE
-  )
-  .stopif(args$init >= args$max_prop, "'init' must be less than 'max_prop'.")
-  .check_count(args$maxit, "maxit")
-  .check_scalar(args$tol, "tol", lower = 0, incl_lower = FALSE)
+  .check_mixture_controls(args$init, args$max_prop, args$maxit, args$tol)
   args
+}
+
+# Whole numbers of trials or responses, NA allowed, for the functions that
+# vectorise over the rows of a summary table. Unlike .check_count() this allows
+# zero, because an empty cell is a legitimate thing to summarise; a missing
+# count is a missing answer downstream, not an error here.
+.check_wholes <- function(x, name) {
+  observed <- x[!is.na(x)]
+  ok <- (is.numeric(x) || all(is.na(x))) &&
+    !any(observed < 0) &&
+    !any(abs(observed - round(observed)) > .Machine$double.eps^0.5)
+  .stopif(!ok, paste0("'", name, "' must be whole numbers of at least 0."))
+  invisible(NULL)
 }
 
 #' Correct accuracy counts for contamination
 #'
 #' @description
 #' Removes the estimated contaminant trials from the accuracy counts, on the
-#' assumption that contaminants respond correctly at `guess_rate`. A port of
-#' `bmm::adjust_ezdm_accuracy()`.
+#' assumption that contaminants respond correctly at `guess_rate`. It
+#' corresponds to `bmm::adjust_ezdm_accuracy()`, which `bmm` 1.4 deprecates:
+#' `bmm::ezdm_summary_stats()` now returns counts with the estimated
+#' contaminants already removed, as expected numbers, where this function draws
+#' them at random and starts from the raw counts that [rt_summary()] returns.
 #'
-#' @param n_upper Count of upper-boundary (correct) responses. Vectorised: the
+#' @param n_upper Count of correct responses. Vectorised: the
 #'   three count and proportion arguments recycle to a common length, one row
 #'   per element, so the function takes the columns of a summary table
 #'   directly.
@@ -456,12 +583,13 @@ rt_summary <- function(rt, response = NULL,
 #' **Stochastic by design.** How many trials were contaminants, and how many of
 #' those happened to be correct, are both binomial draws, so repeated calls
 #' differ. That is faithful to the uncertainty in a mixture estimate, which a
-#' point estimate would understate, and it matches `bmm`. There is no
-#' `set.seed()` anywhere in `rtprep`; reproducibility is the caller's.
+#' point estimate would understate, and it is how `bmm::adjust_ezdm_accuracy()`
+#' worked. See "Randomness" in [rtprep-package].
 #'
 #' Each row draws independently. For a single row the two draws are made in
 #' the same order as `bmm::adjust_ezdm_accuracy()`, so the two functions give
-#' the same answer from the same random seed.
+#' the same answer from the same random seed for as long as `bmm` keeps its
+#' deprecated function.
 #'
 #' @seealso [rt_summary()] for the counts and the proportion, [ez_ddm()] for
 #'   what to do with them.
@@ -554,10 +682,15 @@ adjust_accuracy <- function(n_upper, n_trials, contaminant_prop,
 #'   of [rt_summary()] pools both boundaries, which is equivalent under an
 #'   unbiased diffusion and not otherwise. Use `version = "4par"` if the
 #'   starting point may be off centre.
-#' @param accuracy Proportion of upper-boundary (correct) responses, in
-#'   `[0, 1]`.
+#' @param accuracy Proportion of correct responses, in `[0, 1]`.
 #' @param n_trials Number of trials the statistics came from. Required: it sets
 #'   the size of the edge correction.
+#' @param n_upper Alternative to `accuracy`: the number of correct responses,
+#'   whole numbers of at least 0 and at most `n_trials`,
+#'   `NA` allowed. It is the `n_upper` column of [rt_summary()], so that its
+#'   output goes in without a division; the function computes
+#'   `n_upper / n_trials` and proceeds as for `accuracy`, edge correction
+#'   included. Give exactly one of `accuracy` and `n_upper`.
 #' @param s Scaling constant. `1` here; Wagenmakers et al. use `0.1`. This is a
 #'   units convention, not a modelling one: `drift` and `bound` scale linearly
 #'   with `s` and `ndt` does not, so a drift of 0.1 at `s = 0.1` and a drift of
@@ -566,16 +699,24 @@ adjust_accuracy <- function(n_upper, n_trials, contaminant_prop,
 #' @return A `data.frame` with `drift`, `bound`, `ndt`, and a logical
 #'   `edge_corrected`, one row per input element (inputs recycle to a common
 #'   length). `edge_corrected` flags the rows that needed the correction below.
+#'   A row comes back with `NA` in `drift`, `bound` and `ndt`, and no warning,
+#'   when any of its inputs is missing, when `var_rt` is not a positive finite
+#'   number, or when `accuracy` is 0, 0.5 or 1 from fewer than two trials, which
+#'   leaves no room for the correction. An input that is missing throughout may
+#'   be of any type.
 #'
 #' @details
 #' The equations divide by `logit(accuracy)` and break down at accuracies of 0,
-#' 0.5, and 1. Wagenmakers et al.'s edge correction moves the offending value by
-#' `1 / (2 * n_trials)`: 1 becomes `1 - 1/(2n)`, 0 becomes `1/(2n)`, and 0.5
-#' becomes `0.5 + 1/(2n)`. It is applied silently, because it is the published
-#' behaviour and a warning per cell would bury a simulation run. Which cells
-#' were corrected comes back in the `edge_corrected` column, so a script
-#' can count them. It is a column rather than an attribute so that it survives
-#' `[`, `rbind()`, and the dplyr verbs.
+#' 0.5, and 1. Wagenmakers et al. correct the case of 1 only, replacing it with
+#' a value worth half an error, `1 - 1/(2 * n_trials)`. The corrections at 0 and
+#' 0.5 are this package's own: 0 becomes `1/(2 * n_trials)`, by symmetry with 1,
+#' and 0.5 becomes `0.5 + 1/(2 * n_trials)`. A cell at an accuracy of exactly
+#' 0.5 therefore comes back with a small positive drift whose sign is set by
+#' the correction, not by the data. The correction is applied silently, because
+#' a warning per cell would bury a simulation run. Which cells were corrected
+#' comes back in the `edge_corrected` column, so a script can count them. It is
+#' a column rather than an attribute so that it survives `[`, `rbind()`, and
+#' the dplyr verbs.
 #'
 #' EZ is fragile under contamination: a handful of fast guesses moves the drift
 #' estimate a long way (Ratcliff, 2008). That fragility is the point of the
@@ -590,6 +731,10 @@ adjust_accuracy <- function(n_upper, n_trials, contaminant_prop,
 #' Ratcliff, R. (2008). The EZ diffusion method: Too EZ? *Psychonomic Bulletin &
 #' Review*, *15*(6), 1218–1228. \doi{10.3758/pbr.15.6.1218}
 #'
+#' @section Units:
+#' Every time is in seconds. See "Units" in [rt_screen()] for what is checked
+#' and how often it warns.
+#'
 #' @seealso [rt_summary()], which produces exactly the inputs this takes.
 #'
 #' @examples
@@ -599,28 +744,63 @@ adjust_accuracy <- function(n_upper, n_trials, contaminant_prop,
 #'   n_trials = 100, s = 0.1
 #' )
 #'
+#' # the same, from the count of correct responses that rt_summary() returns
+#' ez_ddm(
+#'   mean_rt = 0.723, var_rt = 0.112, n_trials = 1000, n_upper = 802,
+#'   s = 0.1
+#' )
+#'
 #' @export
-ez_ddm <- function(mean_rt, var_rt, accuracy, n_trials, s = 1) {
+ez_ddm <- function(mean_rt, var_rt, accuracy = NULL, n_trials, s = 1,
+                   n_upper = NULL) {
   .check_scalar(s, "s", lower = 0, incl_lower = FALSE)
-  for (arg in list(
-    list(mean_rt, "mean_rt"), list(var_rt, "var_rt"),
-    list(accuracy, "accuracy"), list(n_trials, "n_trials")
-  )) {
-    .stopif(
-      !is.numeric(arg[[1]]),
-      paste0("'", arg[[2]], "' must be numeric, not ", class(arg[[1]])[1], ".")
-    )
-  }
   .stopif(
-    any(accuracy < 0 | accuracy > 1, na.rm = TRUE),
-    "'accuracy' must be between 0 and 1."
+    !is.null(accuracy) && !is.null(n_upper),
+    "Give either 'accuracy' or 'n_upper', not both."
   )
+  .stopif(
+    is.null(accuracy) && is.null(n_upper),
+    "One of 'accuracy' and 'n_upper' is required."
+  )
+  # a bare NA is logical, and a column that is missing everywhere may be of any
+  # type; neither is a reason to refuse the call
+  as_number <- function(x, name) {
+    if (is.atomic(x) && length(x) > 0L && all(is.na(x))) {
+      return(as.numeric(x))
+    }
+    .stopif(
+      !is.numeric(x),
+      paste0("'", name, "' must be numeric, not ", class(x)[1], ".")
+    )
+    x
+  }
+  mean_rt <- as_number(mean_rt, "mean_rt")
+  var_rt <- as_number(var_rt, "var_rt")
+  n_trials <- as_number(n_trials, "n_trials")
+  observed_mean <- mean_rt[!is.na(mean_rt)]
+  if (any(observed_mean > 10)) {
+    .warn_units(c(data = paste0(
+      "'mean_rt' looks like milliseconds (largest value ",
+      .fmt(max(observed_mean)), "). rtprep works in seconds: divide ",
+      "'mean_rt' by 1000 and 'var_rt' by 1e6."
+    )))
+  }
+  if (is.null(n_upper)) {
+    accuracy <- as_number(accuracy, "accuracy")
+    .stopif(
+      any(accuracy < 0 | accuracy > 1, na.rm = TRUE),
+      "'accuracy' must be between 0 and 1."
+    )
+  } else {
+    n_upper <- as_number(n_upper, "n_upper")
+    .check_wholes(n_upper, "n_upper")
+  }
   .stopif(
     any(n_trials < 1, na.rm = TRUE),
     "'n_trials' must be at least 1."
   )
 
-  sizes <- lengths(list(mean_rt, var_rt, accuracy, n_trials))
+  sizes <- lengths(list(mean_rt, var_rt, accuracy %||% n_upper, n_trials))
   if (any(sizes == 0L)) {
     return(data.frame(
       drift = numeric(0), bound = numeric(0), ndt = numeric(0),
@@ -634,23 +814,37 @@ ez_ddm <- function(mean_rt, var_rt, accuracy, n_trials, s = 1) {
   )
   mean_rt <- rep_len(mean_rt, n)
   var_rt <- rep_len(var_rt, n)
-  accuracy <- rep_len(accuracy, n)
   n_trials <- rep_len(n_trials, n)
+  if (is.null(n_upper)) {
+    accuracy <- rep_len(accuracy, n)
+  } else {
+    n_upper <- rep_len(n_upper, n)
+    .stopif(
+      any(n_upper > n_trials, na.rm = TRUE),
+      "'n_upper' cannot exceed 'n_trials'."
+    )
+    accuracy <- n_upper / n_trials
+  }
 
-  # Wagenmakers et al.'s edge correction: the equations divide by logit(Pc), so
-  # 0, 0.5 and 1 all have to be nudged by half a trial
+  # the equations divide by logit(Pc), so 0, 0.5 and 1 all have to be nudged
+  # by half a trial; only the shift at 1 is Wagenmakers et al.'s
+  # every shift is read off the accuracy that came in: a corrected value must
+  # not be corrected again by the next line
   shift <- 1 / (2 * n_trials)
   pc <- accuracy
-  corrected <- !is.na(pc) & pc %in% c(0, 0.5, 1)
-  pc[!is.na(pc) & pc == 1] <- 1 - shift[!is.na(pc) & pc == 1]
-  pc[!is.na(pc) & pc == 0] <- shift[!is.na(pc) & pc == 0]
-  pc[!is.na(pc) & pc == 0.5] <- 0.5 + shift[!is.na(pc) & pc == 0.5]
+  corrected <- !is.na(accuracy) & accuracy %in% c(0, 0.5, 1)
+  at_one <- !is.na(accuracy) & accuracy == 1
+  at_zero <- !is.na(accuracy) & accuracy == 0
+  at_half <- !is.na(accuracy) & accuracy == 0.5
+  pc[at_one] <- 1 - shift[at_one]
+  pc[at_zero] <- shift[at_zero]
+  pc[at_half] <- 0.5 + shift[at_half]
 
   s2 <- s^2
   # a single trial leaves no room for the correction: 0 and 1 both land on 0.5,
   # where the equations break down for a different reason
   usable <- !is.na(pc) & !is.na(var_rt) & !is.na(mean_rt) & !is.na(n_trials) &
-    var_rt > 0 & !(corrected & n_trials < 2)
+    is.finite(var_rt) & var_rt > 0 & !(corrected & n_trials < 2)
 
   drift <- bound <- ndt <- rep(NA_real_, n)
   if (any(usable)) {

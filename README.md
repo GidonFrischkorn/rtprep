@@ -17,11 +17,6 @@ version](https://gidonfrischkorn.r-universe.dev/rtprep/badges/version)](https://
 Screening, trimming, and aggregating response time data before fitting
 an evidence accumulation model.
 
-The package was written for a tutorial manuscript on response time
-preprocessing. That manuscript and the simulation studies behind it are
-held back until the paper is published; this repository carries the
-package itself.
-
 ## The problem
 
 Every response time analysis makes an exclusion decision, and most
@@ -59,12 +54,12 @@ you thought it did.
 ## Installation
 
 ``` r
+# from CRAN
+install.packages("rtprep")
+
 # the development version, from GitHub
 # install.packages("remotes")
 remotes::install_github("GidonFrischkorn/rtprep")
-
-# from CRAN, once the first release is accepted
-# install.packages("rtprep")
 ```
 
 ## A first look
@@ -118,6 +113,22 @@ table(flagged = !scr$.keep, contaminant = dat$contaminant)
 #>   FALSE   357   28
 #>   TRUE      2   13
 ```
+
+## Where it fits in your analysis
+
+Each article starts from the tool you already use:
+
+- [`rtprep` in a tidyverse or data.table
+  pipeline](https://www.gfrischkorn.org/rtprep/articles/rtprep-and-tidyverse.html):
+  screening within participant and condition, counting what was removed,
+  summarising and excluding participants;
+- [Before a mixed
+  model](https://www.gfrischkorn.org/rtprep/articles/rtprep-and-mixed-models.html):
+  screening on the scale a model uses, and the same model under several
+  rules;
+- [`rtprep` next to easystats and
+  `trimr`](https://www.gfrischkorn.org/rtprep/articles/rtprep-and-easystats.html):
+  which call equals which rule, and what `rtprep` adds.
 
 ## Relationship to other packages
 

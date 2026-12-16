@@ -54,14 +54,14 @@ library(dplyr)
 
 | `bmm` | `rtprep` | What differs |
 |---|---|---|
-| `flag_contaminant_rts(rt, distribution, contaminant_bound, init_contaminant, max_contaminant, maxit = 100)` | `rt_screen(rt, rule_mixture(distribution, bound, init, max_prop, maxit = 500))` | returns P(contaminant); `.prob` is P(valid). Diagnostics as an attribute; `screen_fits()` as a table. `NA` on a failed fit; every trial kept. |
-| `ezdm_summary_stats(rt, response, method = "mixture", ...)` | `rt_summary(rt, response, method = "simple", ...)` | same columns, same names; the default method differs, and `maxit` |
-| `adjust_ezdm_accuracy(n_upper, n_trials, contaminant_prop, guess_rate)` | `adjust_accuracy(n_upper, n_trials, contaminant_prop, guess_rate)` | identical, draw for draw, and vectorised over rows |
+| `flag_contaminant_rts(rt, distribution, contaminant_bound, init_contaminant, max_contaminant, maxit = 500)` | `rt_screen(rt, rule_mixture(distribution, bound, init, max_prop, maxit = 500))` | returns P(contaminant); `.prob` is P(valid). Diagnostics as an attribute; `screen_fits()` as a table. `NA` on a failed fit; every trial kept. |
+| `ezdm_summary_stats(rt, response, method = "mixture", ...)` | `rt_summary(rt, response, method = "simple", ...)` | same columns, same names; the default method differs, and under `method = "mixture"` so do the counts |
+| `adjust_ezdm_accuracy(n_upper, n_trials, contaminant_prop, guess_rate)`, deprecated since `bmm` 1.4 | `adjust_accuracy(n_upper, n_trials, contaminant_prop, guess_rate)` | the same draws as `bmm`'s function, and vectorised over rows; `bmm` now removes the contaminants inside `ezdm_summary_stats()` |
 | `validate_fast_guesses(contam_flag, rt_data, response, ..., guess_prob)` | `check_guessing(keep, rt, response, ..., chance)` | takes the keep flag rather than the contaminant flag; returns a one-row data frame rather than a list |
 
-The comparisons below pass `maxit = 500` on both sides, because that is the
-one default that differs and a comparison at two different iteration limits
-compares nothing.
+The comparisons below pass `maxit = 500` on both sides. That is also the
+default of both packages: `bmm` raised its default from 100 to 500 in
+version 1.4.
 
 ## Flagging
 
@@ -114,6 +114,7 @@ under the same names, for every method and both versions, so a summary
 table built with one drops into a workflow written for the other:
 
 ```{r summary, eval = has_bmm}
+moments <- c("mean_rt", "var_rt", "contaminant_prop")
 bind_rows(lapply(c("simple", "robust", "mixture"), function(method) {
   ours <- rt_summary(
     p3_hard$rt, p3_hard$response,
@@ -126,16 +127,27 @@ bind_rows(lapply(c("simple", "robust", "mixture"), function(method) {
   tibble(
     method = method,
     same_names = identical(names(ours), names(theirs)),
-    max_abs_diff = max(abs(unlist(ours) - unlist(theirs)), na.rm = TRUE)
+    max_moment_diff = max(
+      abs(unlist(ours[moments]) - unlist(theirs[moments])),
+      na.rm = TRUE
+    ),
+    n_upper = paste(ours$n_upper, theirs$n_upper, sep = " / "),
+    n_trials = paste(ours$n_trials, theirs$n_trials, sep = " / ")
   )
 }))
 ```
 
-The simple and robust moments agree exactly; the mixture moments agree to
-the optimiser's tolerance. Two defaults differ. `bmm` defaults to
-`method = "mixture"` and `rtprep` to `"simple"`, because a package about
-preprocessing choices should not make one of them silently. And `rtprep`
-defaults to `maxit = 500` where `bmm` keeps 100;
+The simple and robust summaries agree exactly. The mixture moments and the
+contaminant proportion differ only by the small amount `max_moment_diff`
+shows for this cell, because the two packages maximise the same likelihood by
+different routes; the test suite allows 5e-3 across its grid. The counts do
+not agree, and they are shown as `rtprep` / `bmm`. Since version 1.4 `bmm` returns counts with the estimated
+contaminants already removed, as expected numbers, and `rt_summary()` returns
+the counts of the trials passed in, whatever the method, so that
+[`adjust_accuracy()`](#accuracy-adjustment) is applied once and on raw counts.
+The default method differs as well: `bmm` defaults to `method = "mixture"`
+and `rtprep` to `"simple"`, because a package about preprocessing choices
+should not make one of them silently. Both default to `maxit = 500`;
 [the mixture article](mixture-screening.html) shows what the cap does to a
 fit that has not converged. For `version = "4par"` with mixture moments both
 packages resolve
@@ -144,16 +156,23 @@ boundary, so the two halves are fitted against the same uniform component.
 
 ## Accuracy adjustment
 
-Both functions draw the number of contaminants and the number that happened
-to be correct as binomials, and they make the two draws in the same order,
-so from the same seed they return the same counts:
+`bmm` deprecates `adjust_ezdm_accuracy()`, because `ezdm_summary_stats()`
+now removes the estimated contaminants from its counts itself and applying
+the correction on top would remove them twice. `rtprep` keeps the correction
+as a separate step on raw counts. Both functions draw the number of
+contaminants and the number that happened to be correct as binomials, and
+they make the two draws in the same order, so from the same seed they return
+the same counts. The call to `bmm`'s function warns that it is deprecated;
+the warning is suppressed here:
 
 ```{r adjust, eval = has_bmm}
 set.seed(2026097)
 adjust_accuracy(n_upper = 84, n_trials = 100, contaminant_prop = 0.10)
 
 set.seed(2026097)
-bmm::adjust_ezdm_accuracy(n_upper = 84, n_trials = 100, contaminant_prop = 0.10)
+suppressWarnings(
+  bmm::adjust_ezdm_accuracy(n_upper = 84, n_trials = 100, contaminant_prop = 0.10)
+)
 ```
 
 `rtprep`'s version is vectorised over its rows, so the columns of a summary
@@ -185,8 +204,12 @@ c(ours = ours$n_tested, bmm = theirs$n_tested)
 
 ## The differences, listed
 
-Beyond the two defaults, the packages part in six places, each deliberate:
+Beyond the default method, the packages part in seven places, each
+deliberate:
 
+* **The counts under `method = "mixture"` are raw.** `bmm` 1.4 returns them
+  with the estimated contaminants removed; `rt_summary()` leaves that to
+  `adjust_accuracy()`.
 * **`.prob` is P(valid)**, the complement of what `flag_contaminant_rts()`
   returns.
 * **A rule that cannot be evaluated removes nothing.** Fewer than two trials

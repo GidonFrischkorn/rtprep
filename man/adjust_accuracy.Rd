@@ -7,7 +7,7 @@
 adjust_accuracy(n_upper, n_trials, contaminant_prop, guess_rate = 0.5)
 }
 \arguments{
-\item{n_upper}{Count of upper-boundary (correct) responses. Vectorised: the
+\item{n_upper}{Count of correct responses. Vectorised: the
 three count and proportion arguments recycle to a common length, one row
 per element, so the function takes the columns of a summary table
 directly.}
@@ -28,19 +28,23 @@ back \code{NA}.
 }
 \description{
 Removes the estimated contaminant trials from the accuracy counts, on the
-assumption that contaminants respond correctly at \code{guess_rate}. A port of
-\code{bmm::adjust_ezdm_accuracy()}.
+assumption that contaminants respond correctly at \code{guess_rate}. It
+corresponds to \code{bmm::adjust_ezdm_accuracy()}, which \code{bmm} 1.4 deprecates:
+\code{bmm::ezdm_summary_stats()} now returns counts with the estimated
+contaminants already removed, as expected numbers, where this function draws
+them at random and starts from the raw counts that \code{\link[=rt_summary]{rt_summary()}} returns.
 }
 \details{
 \strong{Stochastic by design.} How many trials were contaminants, and how many of
 those happened to be correct, are both binomial draws, so repeated calls
 differ. That is faithful to the uncertainty in a mixture estimate, which a
-point estimate would understate, and it matches \code{bmm}. There is no
-\code{set.seed()} anywhere in \code{rtprep}; reproducibility is the caller's.
+point estimate would understate, and it is how \code{bmm::adjust_ezdm_accuracy()}
+worked. See "Randomness" in \link{rtprep-package}.
 
 Each row draws independently. For a single row the two draws are made in
 the same order as \code{bmm::adjust_ezdm_accuracy()}, so the two functions give
-the same answer from the same random seed.
+the same answer from the same random seed for as long as \code{bmm} keeps its
+deprecated function.
 }
 \examples{
 set.seed(42)

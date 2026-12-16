@@ -16,11 +16,16 @@
 \usage{
 rule_cutoff(min = 0, max = Inf)
 
-rule_sd(n_sd = 2.5, center = c("mean", "median"), scale = c("sd", "mad"))
+rule_sd(
+  n_sd = 2.5,
+  center = c("mean", "median"),
+  scale = c("sd", "mad"),
+  transform = c("none", "log", "inverse")
+)
 
-rule_mad(n_mad = 2.5)
+rule_mad(n_mad = 2.5, transform = c("none", "log", "inverse"))
 
-rule_iqr(k = 1.5)
+rule_iqr(k = 1.5, transform = c("none", "log", "inverse"))
 
 rule_recursive(type = c("moving", "modified", "hybrid"), include_max = TRUE)
 
@@ -46,7 +51,9 @@ rule_oracle(contaminant)
 \arguments{
 \item{min, max}{Absolute bounds in seconds. Bounds are \strong{inclusive}: a trial
 is flagged only when it falls strictly outside. \code{max = Inf} leaves the
-upper tail untouched.}
+upper tail untouched. A bound in
+milliseconds is caught when it removes every trial; see "Units" in
+\code{\link[=rt_screen]{rt_screen()}}.}
 
 \item{n_sd, n_mad}{Multiplier applied to the spread statistic.}
 
@@ -54,6 +61,12 @@ upper tail untouched.}
 
 \item{scale}{Spread statistic, \code{"sd"} or \code{"mad"}. \code{"mad"} uses \code{\link[stats:mad]{stats::mad()}}
 and so carries the usual consistency constant of 1.4826.}
+
+\item{transform}{The scale a location and spread criterion is computed on:
+\code{"none"} (seconds, the default), \code{"log"} (\code{log(rt)}, the natural
+logarithm) or \code{"inverse"} (\code{1 / rt}, speed in responses per second).
+Response times are passed in seconds whatever the scale, and the bounds in
+\code{\link[=screen_fits]{screen_fits()}} are in seconds; see "Criteria on a transformed scale".}
 
 \item{k}{Multiplier applied to the interquartile range when placing Tukey's
 fences. 1.5 marks an outlier, 3 a far-out point.}
@@ -87,9 +100,8 @@ element may be a number, or \code{"min"}/\code{"max"} for a data-driven bound.}
 \item{max_prop}{Upper bound on the estimated contaminant proportion.}
 
 \item{maxit}{Maximum number of EM iterations. A fit that reaches \code{maxit} is
-reported as unconverged and keeps every trial in its group.
-\code{bmm::flag_contaminant_rts()} uses 100; pass \code{maxit} explicitly when
-comparing the two packages.}
+reported as unconverged and keeps every trial in its group. The default
+is the one \code{bmm::flag_contaminant_rts()} has (500, as of \code{bmm} 1.4.2).}
 
 \item{tol}{Convergence tolerance on the log-likelihood.}
 
@@ -103,7 +115,9 @@ are contaminants. \code{NA} means unknown, and an unknown trial is kept.}
 \value{
 An object of class \code{c("rtprep_rule_<name>", "rtprep_rule")}: a list
 of validated parameters plus a \code{label} element used for the \code{.rule} column
-of \code{\link[=rt_screen]{rt_screen()}}.
+of \code{\link[=rt_screen]{rt_screen()}}. The attributes \code{description}, \code{phrase}, \code{references} and
+\code{estimates} hold what \code{\link[=print]{print()}} and \code{\link[=report_screening]{report_screening()}} say about it; see
+"Describing a rule for the report" in \link{extending}.
 }
 \description{
 Rule constructors are parameter objects: they validate their arguments and
@@ -127,6 +141,12 @@ Tuerlinckx (2007).
 \item \code{rule_none()} is a pass-through baseline.
 \item \code{rule_oracle()} is perfect exclusion, for generated data with known truth.
 }
+
+A rule carries the wording that \code{\link[=print]{print()}} and \code{\link[=report_screening]{report_screening()}} use, built
+from its settings when it is built. To change a setting, build the rule
+again with the new value; editing an element (\code{rule$min <- 0.5}) changes what
+the rule screens with and leaves its label, description and wording as they
+were.
 }
 \section{Absolute cutoffs}{
 The oldest and still the most common screen: discard anything faster than a
@@ -158,6 +178,31 @@ dependence is what \code{rule_recursive()} was designed to remove.
 When the spread statistic cannot be used, because a group holds fewer than
 two observed trials or because the spread is zero, nothing is flagged; see
 \link{extending} for the contract this follows from.
+}
+
+\section{Criteria on a transformed scale}{
+
+\code{rule_sd()}, \code{rule_mad()}, \code{rule_iqr()} and \code{\link[=rule_hierarchical]{rule_hierarchical()}} take
+\code{transform = "log"} or \code{"inverse"}, which places the criterion on
+\code{log(rt)} or on \code{1 / rt} instead of on seconds. Miller (2023) evaluates a Z
+criterion on log-transformed response times, and Cousineau and Chartier
+(2010) describe transforming the data before locating outliers. The
+response times are still passed in seconds, so the units check and every
+other rule are unaffected, and a trial is judged in seconds against the
+bounds that \code{\link[=screen_fits]{screen_fits()}} reports: \code{lower} and \code{upper} are response times
+whatever the scale, so they compare across rules and transforms. The
+location and spread (\code{center}, \code{scale}, \code{q1}, \code{q3}, \code{iqr}) stay on the scale
+of the criterion, and a \code{transform} column says which. \code{.reason} always
+describes the response time: a trial with a large speed is \code{"too_fast"}.
+
+A criterion that is symmetric on the transformed scale is not symmetric in
+seconds: on the log scale the upper bound lies further from the centre than
+the lower one, and on the inverse scale a lower speed bound at or below zero
+means that no response time is slow enough to be flagged, in which case
+\code{upper} is \code{Inf}.
+
+A group that cannot be evaluated on the transformed scale (too few trials,
+or no spread) keeps every trial, as on the raw scale.
 }
 
 \section{Quartile fences}{
@@ -192,7 +237,8 @@ ships their published criteria (their Table 4, tabulated at 4 to 15, 20,
 25, 30, 35, 50, and 100 trials), linearly interpolated between the tabulated
 sample sizes as the table's note instructs and as \code{trimr} does. Below 4 no
 criterion exists and nothing is flagged; above 100 the value for 100 is
-used.
+used. At one size the values follow \code{trimr} and not the article: for the
+moving criterion at 10 trials \code{trimr} has 2.17 where Table 4 prints 2.173.
 \itemize{
 \item \code{type = "moving"} is their non-recursive moving criterion: one pass, with
 the multiplier read off the table for the group's trial count.
@@ -200,7 +246,9 @@ the multiplier read off the table for the group's trial count.
 remaining response time is \emph{temporarily set aside} while the mean and
 standard deviation are computed, the most extreme trial at each end is
 removed if it falls outside the resulting bounds, and the procedure repeats
-until nothing is removed or fewer than five trials remain. The temporary
+until nothing is removed or fewer than five trials remain. That stop
+follows \code{trimr}, which also stops below five; the article stops when the
+sample falls below four. The temporary
 exclusion is what makes the rule bite, so it applies whatever \code{include_max}
 says; \code{include_max} governs \code{type = "moving"} only.
 \item \code{type = "hybrid"} averages the two. Per trial, \code{.prob} is the mean of the
@@ -245,8 +293,9 @@ over more trials and overshoots further. Ratcliff and Kang (2021) note that
 this rule has not found much use; \code{rtprep} ships it as the published
 accuracy-based comparator, not as a recommendation.
 
-This rule requires \code{response}, coded as correct/error rather than as an
-upper/lower boundary.
+This rule requires \code{response}, read as accuracy: 1 for a correct response and
+0 for an error. \code{"upper"} and \code{"lower"} are accepted as synonyms of
+\code{"correct"} and \code{"error"}, never as the boundary reached.
 }
 
 \section{Mixture flagging}{
@@ -303,10 +352,15 @@ and \eqn{p_c} the estimated accuracy of the decision process:
 \eqn{\gamma} is fixed, not estimated. The M-step for \eqn{p_c} is the
 responsibility-weighted mean of \code{y}, so the extension costs the EM almost
 nothing; the fitted value comes back as \code{p_correct} in \code{attr(x, "fits")}.
+
+The accuracy term is this package's own. Liu et al. (2020), listed under
+References, are related work: they classify test-takers as effortful or not
+with a latent class model of each person's accuracy and response times
+across items. The unit they classify is the person, not a single response.
 \subsection{What is known so far, and it is not all good}{
 
-The staging is deliberate, and the reasons are concrete. Three things the
-package's own tests establish:
+The staging is deliberate, and the reasons are concrete. Three things hold
+in the cases tried:
 \itemize{
 \item \strong{It can order overlapping guesses better than response time alone.} Where
 contaminants fall inside the valid distribution's range, which is the case
@@ -321,9 +375,9 @@ ordering is one the keep policy never gets to act on. Check \code{collapsed} and
 \item \strong{It actively hurts when contaminants are as accurate as valid trials.}
 A delayed start-up still runs the decision process, so it is usually
 correct, and every correct contaminant has its contaminant evidence
-attenuated by \eqn{\gamma / p_c}. This is not neutrality: in the package's
-own test the joint model loses a large part of the sensitivity the RT-only
-model had.
+attenuated by \eqn{\gamma / p_c}. This is not neutrality: in the case tried
+the joint model loses a large part of the sensitivity the RT-only model
+had.
 }
 
 The same deflation applies whenever observed accuracy is well above chance,
@@ -335,8 +389,10 @@ Two things the method cannot enforce for you:
 \itemize{
 \item It assumes contaminants respond at \code{chance}. Get \code{chance} wrong, by
 screening a four-alternative task at 0.5, and detection degrades sharply.
-\item \code{response} must be coded \strong{correct/error}, not upper/lower boundary. Both
-are 0/1, so \code{rtprep} cannot tell them apart.
+\item \code{response} is read as accuracy, 1 for correct and 0 for error.
+\code{"upper"} and \code{"lower"} are accepted as synonyms of \code{"correct"} and
+\code{"error"}, never as the boundary reached, so a column that codes the
+boundary is right only when the upper boundary is the correct response.
 }
 
 Nothing forces the valid component to be the accurate one either. When a fit
@@ -375,8 +431,20 @@ rule_cutoff(0.18, 3)
 rule_sd(2.5)
 rule_mad(3)
 
+# the same criterion on seconds, on log response times and on speed
+screen_compare(
+  rt_example$rt,
+  list(
+    seconds = rule_sd(2.5),
+    log = rule_sd(2.5, transform = "log"),
+    inverse = rule_sd(2.5, transform = "inverse")
+  ),
+  .by = rt_example$id
+)
+
 rule_iqr()
 rule_iqr(3)
+rule_iqr(1.5, transform = "log")
 
 rule_recursive("modified")
 
@@ -407,6 +475,10 @@ Ulrich, R., & Miller, J. (1994). Effects of truncation on reaction time
 analysis. \emph{Journal of Experimental Psychology: General}, \emph{123}(1), 34–80.
 \doi{10.1037/0096-3445.123.1.34}
 
+Cousineau, D., & Chartier, S. (2010). Outliers detection and treatment: A
+review. \emph{International Journal of Psychological Research}, \emph{3}(1), 58–67.
+\doi{10.21500/20112084.844}
+
 Leys, C., Ley, C., Klein, O., Bernard, P., & Licata, L. (2013). Detecting
 outliers: Do not use standard deviation around the mean, use absolute
 deviation around the median. \emph{Journal of Experimental Social Psychology},
@@ -415,6 +487,10 @@ deviation around the median. \emph{Journal of Experimental Social Psychology},
 Miller, J. (1991). Reaction time analysis with outlier exclusion: Bias varies
 with sample size. \emph{The Quarterly Journal of Experimental Psychology Section
 A}, \emph{43}(4), 907–912. \doi{10.1080/14640749108400962}
+
+Miller, J. (2023). Outlier exclusion procedures for reaction time analysis:
+The cures are generally worse than the disease. \emph{Journal of Experimental
+Psychology: General}, \emph{152}(11), 3189–3217. \doi{10.1037/xge0001450}
 
 Tukey, J. W. (1977). \emph{Exploratory data analysis}. Addison-Wesley.
 
@@ -447,6 +523,7 @@ variability. \emph{Psychonomic Bulletin & Review}, \emph{9}(3), 438–481.
 \seealso{
 \code{\link[=rt_screen]{rt_screen()}} to apply a rule; \code{\link[=screen_compare]{screen_compare()}} to apply several;
 \code{\link[=rule_all]{rule_all()}} to combine them; \code{\link[=rule_hierarchical]{rule_hierarchical()}} for a criterion pooled
-across groups. Two further, experimental rules are unexported and
+across groups; \code{\link[=rule_residual]{rule_residual()}} for a criterion on the residuals of a
+model you have fitted. Two further, experimental rules are unexported and
 documented in \code{?rules_experimental}.
 }

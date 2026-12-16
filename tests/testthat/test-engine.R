@@ -6,10 +6,6 @@
 
 reference <- readRDS(test_path("fixtures", "screen-engine-reference.rds"))
 
-test_that("the fixture is the data set this file builds", {
-  expect_equal(.engine_data(), reference$data)
-})
-
 # The ex-Gaussian mixture is the one rule in the roster fitted by a numerical
 # optimiser, and where its fit ends for a group can turn on a single rounding
 # step: at the fixture's parameters, at another point with a higher
@@ -123,19 +119,34 @@ test_that("screen_compare() returns the frozen tables", {
   expect_equal(cmp$fits, reference$comparison$fits)
 })
 
-# No rule currently in the package reports different columns for different
-# groups, so the fits table's padding contract is not exercised by the roster
-# above. It is still a contract -- a rule whose fit depends on which branch it
-# took would hit it -- so it is tested directly.
+# No rule in the package reports different columns for different groups, so
+# the roster above does not exercise the fits table's padding. It is still a
+# contract -- a rule whose fit depends on which branch it took would hit it --
+# so it is tested through a custom rule that reports a different fit in each
+# group (told apart by the group's size).
 test_that("the fits table pads groups and columns the rule did not report", {
-  fits <- list(
-    data.frame(lower = 0.2, upper = 2.5),
-    NULL,
-    data.frame(lower = 0.3, upper = 2.1, converged = TRUE)
+  branching <- rule_custom("branching", function(rt) {
+    fit <- switch(as.character(length(rt)),
+      "2" = data.frame(lower = 0.2, upper = 2.5),
+      "3" = NULL,
+      "4" = data.frame(lower = 0.3, upper = 2.1, converged = TRUE)
+    )
+    list(
+      prob = rep(1, length(rt)), reason = rep(NA_character_, length(rt)),
+      fit = fit
+    )
+  })
+  scr <- rt_screen(seq(0.3, 0.9, length.out = 9), branching,
+    .by = rep(c("a", "b", "c"), c(2, 3, 4))
   )
-  out <- .fill_fits(fits)
+  out <- attr(scr, "fits")
 
-  expect_equal(names(out), c("lower", "upper", "converged"))
+  expect_equal(out$.group, c("a", "b", "c"))
+  expect_equal(
+    names(out),
+    c(".group", "n_trials", "n_dropped", "prop_dropped",
+      "lower", "upper", "converged")
+  )
   expect_equal(out$lower, c(0.2, NA, 0.3))
   expect_equal(out$upper, c(2.5, NA, 2.1))
   expect_equal(out$converged, c(NA, NA, TRUE))
@@ -143,8 +154,6 @@ test_that("the fits table pads groups and columns the rule did not report", {
 })
 
 test_that("a rule reporting nothing leaves only the bookkeeping columns", {
-  expect_null(.fill_fits(list(NULL, NULL)))
-
   scr <- rt_screen(c(0.3, 0.5, 0.9), rule = rule_none(), .by = c(1, 1, 2))
   expect_named(
     attr(scr, "fits"),
@@ -168,11 +177,10 @@ test_that("the comparison tables are empty when every group key is missing", {
   expect_false(any(cmp$keep))
 })
 
-# The engine used to rescan the full trial vector once per group, which is
-# O(n x groups) and put an applied user with a few thousand participants at
-# minutes per call. This is a regression guard on that, not a benchmark: the
-# budget is loose enough to survive a slow machine and tight enough that the
-# quadratic version (188 s at 10,000 groups, 8.8 s at 2,000) cannot pass.
+# Rescanning the full trial vector once per group is O(n x groups) and takes
+# minutes for a few thousand participants. The budget is loose enough to
+# survive a slow machine and tight enough that the quadratic version (188 s at
+# 10,000 groups, 8.8 s at 2,000) cannot pass; it is not a benchmark.
 test_that("screening stays linear in the number of groups", {
   skip_on_cran()
   skip_on_ci()

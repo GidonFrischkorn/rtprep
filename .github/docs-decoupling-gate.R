@@ -57,6 +57,36 @@ hard <- c(
 # the vignettes may point at it.
 hard_pages_only <- "DESIGN\\.(md|html)"
 
+# Provenance in code and test comments: the history of how or by whom a piece
+# of code came about. A comment says why the code is the way it is; where it
+# was decided, in which milestone or by which session belongs in the commit.
+hard_code <- c(
+  "(?i)\\bmilestones?\\b",
+  "(?i)\\bdecision[- ]log\\b",
+  "(?i)\\bdecision\\s+(#|no\\.?\\s*)\\d+",
+  "(?<![A-Za-z])local/",
+  "\\bLayer[- ][0-9]",
+  "(?i)\\bspec-[a-z-]+\\.md",
+  "(?i)\\bsimulation scripts?\\b",
+  "(?i)\\bpackage's own tests?\\b",
+  "\\bdata-raw\\b",
+  "(?i)\\b(used to|previously|always had)\\b",
+  "^\\s*#.*\\b20[0-9]{2}-[0-9]{2}-[0-9]{2}\\b"
+)
+code_files <- list_under("R", "\\.[Rr]$")
+
+# Test files carry the same provenance patterns, and in addition must not point
+# at the manuscript, the studies or the simulation scripts. test-cran-policy.R
+# is a shared copy kept identical to its source, so it is not scanned.
+test_files <- list_under("tests/testthat", "\\.[Rr]$")
+test_files <- test_files[basename(test_files) != "test-cran-policy.R"]
+hard_tests <- c(
+  hard_code,
+  "\\bStudy [123]\\b",
+  "(?i)\\bmanuscript\\b",
+  "\\bscripts/"
+)
+
 soft <- c(
   "the manuscript", "the tutorial", "the simulation", "in preparation",
   "the paper", "AMPPS"
@@ -90,7 +120,9 @@ report <- function(title, hits) {
 pages <- c(sources[startsWith(sources, "vignettes")], site)
 hard_hits <- c(
   scan(c(sources, site), hard),
-  scan(pages, hard_pages_only)
+  scan(pages, hard_pages_only),
+  scan(code_files, hard_code),
+  scan(test_files, hard_tests)
 )
 residual_refs <- scan(
   sources[startsWith(sources, "vignettes") & grepl("\\.Rmd$", sources)],

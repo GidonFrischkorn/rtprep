@@ -1,6 +1,5 @@
 # Composition. The claim tests here are the algebra (idempotence, identity) and
-# the equivalence with trimr's published two-stage idiom; both were checked by
-# mutation, breaking the implementation and confirming they go red.
+# the equivalence with trimr's published two-stage idiom.
 
 roster <- function() {
   list(
@@ -20,7 +19,7 @@ test_that("a combination needs at least two rules, and they must be rules", {
 })
 
 test_that("rule_all() is idempotent and rule_none() is its identity", {
-  set.seed(101)
+  withr::local_seed(101)
   d <- r_contaminated(300, process = "mixed", rate = 0.1)
   for (nm in names(roster())) {
     r <- roster()[[nm]]
@@ -40,7 +39,7 @@ test_that("rule_all() is idempotent and rule_none() is its identity", {
 })
 
 test_that("all() takes the minimum probability and any() the maximum", {
-  set.seed(102)
+  withr::local_seed(102)
   d <- r_contaminated(200, process = "mixed", rate = 0.1)
   a <- rule_mixture("lognormal")
   b <- rule_sd(2)
@@ -57,7 +56,7 @@ test_that("all() takes the minimum probability and any() the maximum", {
 })
 
 test_that("all() removes the union and any() the intersection", {
-  set.seed(103)
+  withr::local_seed(103)
   d <- r_contaminated(300, process = "mixed", rate = 0.1)
   ka <- rt_screen(d$rt, rule_mad(2.5))$.keep
   kb <- rt_screen(d$rt, rule_cutoff(0.25, 1.5))$.keep
@@ -73,7 +72,7 @@ test_that("all() removes the union and any() the intersection", {
 })
 
 test_that("rule_then() fits each stage on the survivors of the last", {
-  set.seed(104)
+  withr::local_seed(104)
   rt <- c(runif(15, 0.05, 0.19), rnorm(150, 0.55, 0.1), runif(35, 2.5, 5))
 
   staged <- rt_screen(rt, rule_then(rule_cutoff(0.2), rule_sd(2.5)))
@@ -90,6 +89,34 @@ test_that("rule_then() fits each stage on the survivors of the last", {
   expect_equal(fits$r2_lower, alone$lower)
   expect_equal(fits$r2_upper, alone$upper)
   expect_equal(fits$r2_n_seen, length(survivors))
+})
+
+test_that("rule_then() survives a first stage that drops every trial", {
+  rule <- rule_then(rule_cutoff(0.2), rule_sd(2.5))
+
+  # the whole sample is below the floor, so stage 2 is shown no trial
+  rt <- c(0.05, 0.08, 0.1, 0.12, 0.15, 0.19)
+  scr <- rt_screen(rt, rule)
+  expect_false(any(scr$.keep))
+  expect_true(all(scr$.reason == "too_fast"))
+  fits <- screen_fits(rt, rule)
+  expect_equal(fits$r1_n_flagged, length(rt))
+  # stage 2 saw nothing, so it reports no diagnostics at all
+  expect_false(any(grepl("^r2_", names(fits))))
+
+  # one group entirely below the floor, one not: only the first is emptied
+  rt <- c(0.05, 0.1, 0.15, 0.19, 0.4, 0.5, 0.55, 0.6, 0.7, 3)
+  g <- rep(c("low", "mixed"), c(4, 6))
+  scr <- rt_screen(rt, rule, .by = g)
+  expect_false(any(scr$.keep[g == "low"]))
+  expect_true(all(scr$.reason[g == "low"] == "too_fast"))
+  expect_true(any(scr$.keep[g == "mixed"]))
+  fits <- screen_fits(rt, rule, .by = g)
+  low <- fits[fits$.group == "low", ]
+  mixed <- fits[fits$.group == "mixed", ]
+  expect_true(all(is.na(low[grep("^r2_", names(low))])))
+  expect_equal(low$n_dropped, 4)
+  expect_equal(mixed$r2_n_seen, 6)
 })
 
 test_that("a composite reports each stage's diagnostics under its own prefix", {
@@ -109,7 +136,7 @@ test_that("a composite reports each stage's diagnostics under its own prefix", {
 })
 
 test_that("a convergence warning still fires from inside a composite", {
-  set.seed(105)
+  withr::local_seed(105)
   rt <- stats::rnorm(30, 0.5, 0.05)
   hard <- rule_mixture("exgaussian", maxit = 2)
 
@@ -134,7 +161,7 @@ test_that("a composite inherits its components' need for response", {
 })
 
 test_that("composites nest and carry a per-trial component through grouping", {
-  set.seed(106)
+  withr::local_seed(106)
   d <- r_contaminated(200, process = "mixed", rate = 0.1)
   d$id <- rep(1:4, each = 50)
 
@@ -156,4 +183,48 @@ test_that("print() lists the components", {
   out <- utils::capture.output(print(rule_then(rule_cutoff(0.2), rule_sd(2.5))))
   expect_match(paste(out, collapse = " "), "1\\. cutoff")
   expect_match(paste(out, collapse = " "), "2\\. sd")
+})
+
+test_that("rule_then() checks its threshold and its stages", {
+  expect_error(
+    rule_then(rule_cutoff(0.2), rule_sd(2.5), threshold = 2),
+    "'threshold' must be a single number in \\[0, 1\\]"
+  )
+  expect_error(
+    rule_then(rule_cutoff(0.2), rule_sd(2.5), threshold = "half"),
+    "'threshold'"
+  )
+  expect_error(
+    rule_then(rule_cutoff(0.2), rule_sd(2.5), threshold = NA_real_),
+    "'threshold'"
+  )
+  expect_error(rule_then(rule_sd(2.5)), "at least two rules")
+  expect_error(rule_then(rule_sd(2.5), "mad"), "must be a rule object")
+})
+
+test_that("a last stage without a fit keeps its counts and its sentence", {
+  # a custom rule returns no diagnostics of its own
+  late <- rule_custom("slow2", function(rt) rt < 2)
+  rule <- rule_then(rule_cutoff(0.3), late)
+  d <- rt_example
+  scr <- rt_screen(d$rt, rule, .by = d$id)
+
+  fits <- screen_fits(d$rt, rule, .by = d$id)
+  expect_true(all(c("r2_n_seen", "r2_n_flagged") %in% names(fits)))
+  survivors <- sum(d$rt >= 0.3)
+  expect_identical(sum(fits$r2_n_seen), as.integer(survivors))
+  expect_identical(sum(fits$r2_n_flagged), as.integer(sum(d$rt >= 2)))
+
+  text <- report_screening(scr)$text
+  expect_match(text, "first stage flagged", fixed = TRUE)
+  expect_match(text, "second stage flagged", fixed = TRUE)
+})
+
+test_that("a middle stage without a fit does not renumber the later stages", {
+  mid <- rule_custom("mid", function(rt) rt < 2.5)
+  rule <- rule_then(rule_cutoff(0.3), mid, rule_sd(2.5))
+  fits <- screen_fits(rt_example$rt, rule)
+  expect_true(all(
+    c("r1_lower", "r2_n_seen", "r3_center", "r3_n_seen") %in% names(fits)
+  ))
 })

@@ -18,11 +18,15 @@
 #'     decision, the probability behind it, and the reason. [rt_keep()] gives
 #'     the decision alone for `filter()`; [screen_fits()] gives the per-group
 #'     diagnostics. The rules are in [rules], and [rule_all()] and its
-#'     companions combine them.}
+#'     companions combine them. [rule_residual()] screens on the residuals of
+#'     a model you have fitted.}
 #'   \item{Aggregation}{[rt_summary()] turns surviving trials into the mean,
 #'     variance and accuracy the EZ-diffusion equations take, by sample moments,
 #'     robust moments, trimming, or a fitted mixture. [ez_ddm()] inverts them
-#'     into parameters; [adjust_accuracy()] corrects the counts.}
+#'     into parameters; [adjust_accuracy()] corrects the counts.
+#'     [rt_describe()] gives the descriptive table a classical analysis needs
+#'     instead: counts, accuracy, and the mean, median and standard deviation
+#'     of correct and error response times per cell.}
 #'   \item{Comparison}{[screen_compare()] applies several rules at once and
 #'     reports how much each removed and how far they disagree.
 #'     [check_guessing()] asks whether the fast trials a rule removed were
@@ -41,7 +45,14 @@
 #'
 #' A rule that cannot be evaluated removes nothing: too few trials, zero spread
 #' or a fit that did not converge keeps every trial in the group and records why
-#' in [screen_fits()]. [extending] states the contract that follows from.
+#' in [screen_fits()]. [extending] states the contract that follows from. The
+#' one exception is chosen and visible: [rule_residual()] excludes a trial its
+#' model has no residual for, with a reason of its own, unless told to keep it.
+#'
+#' @section Randomness:
+#' No function in `rtprep` sets a random seed, so a result that involves a draw
+#' ([r_contaminated()], `policy = "probabilistic"`, [adjust_accuracy()]) is
+#' reproduced by calling `set.seed()` before it.
 #'
 #' @section Terms:
 #' See [rtprep-glossary] for *contaminant*, *drift*, *bound*, *ndt*,
@@ -84,6 +95,12 @@
 #'     [rt_summary()] aggregates. Kept separate from the two above because a
 #'     screen and a summary fail in different ways, and the choice between them
 #'     is a real one.}
+#'   \item{Participant-level exclusion}{Removing every trial of a participant
+#'     because of something true of the participant as a whole: accuracy, the
+#'     share of trials the trial screen removed, the number of trials left, or
+#'     where their response times lie in the sample. A separate decision from
+#'     screening trials, and the order of the two changes who is excluded.
+#'     [screen_participants()] makes it.}
 #' }
 #'
 #' @section The model the summaries feed:

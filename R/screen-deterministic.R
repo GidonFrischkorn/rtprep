@@ -1,9 +1,8 @@
-# apply_rule() methods for the rules that need no model fitting.
+# apply_rule() methods for the rules that need no iterative model fitting,
+# including the EZ support screen, which uses the closed-form ez_ddm().
 #
 # Every method is called once per group, with rt already stripped of missing
 # values and guaranteed non-empty, and returns list(prob, reason, fit).
-
-# --- absolute cutoffs -------------------------------------------------------
 
 #' @exportS3Method
 apply_rule.rtprep_rule_cutoff <- function(rule, rt, response = NULL) {
@@ -14,12 +13,13 @@ apply_rule.rtprep_rule_cutoff <- function(rule, rt, response = NULL) {
   )
 }
 
-# --- location / spread criteria --------------------------------------------
-
 #' @exportS3Method
 apply_rule.rtprep_rule_sd <- function(rule, rt, response = NULL) {
-  centre <- if (rule$center == "mean") mean(rt) else stats::median(rt)
-  spread <- if (rule$scale == "sd") stats::sd(rt) else stats::mad(rt)
+  # a rule built before the argument existed screens on seconds
+  if (is.null(rule$transform)) rule$transform <- "none"
+  y <- .to_scale(rt, rule$transform)
+  centre <- if (rule$center == "mean") mean(y) else stats::median(y)
+  spread <- if (rule$scale == "sd") stats::sd(y) else stats::mad(y)
 
   # A rule that cannot be evaluated must not remove data: fewer than two trials
   # leaves sd undefined, and zero spread would flag nothing or everything
@@ -28,25 +28,31 @@ apply_rule.rtprep_rule_sd <- function(rule, rt, response = NULL) {
     return(list(
       prob = rep(1, length(rt)),
       reason = rep(NA_character_, length(rt)),
-      fit = data.frame(
-        center = centre, scale = spread,
-        lower = NA_real_, upper = NA_real_
+      fit = .scaled_fit(
+        data.frame(
+          center = centre, scale = spread,
+          lower = NA_real_, upper = NA_real_
+        ),
+        rule$transform
       )
     ))
   }
 
-  lower <- centre - rule$n_sd * spread
-  upper <- centre + rule$n_sd * spread
+  bounds <- .bounds_in_seconds(
+    centre - rule$n_sd * spread, centre + rule$n_sd * spread, rule$transform
+  )
   list(
-    prob = .prob_from_bounds(rt, lower, upper),
-    reason = .reason_from_bounds(rt, lower, upper),
-    fit = data.frame(
-      center = centre, scale = spread, lower = lower, upper = upper
+    prob = .prob_from_bounds(rt, bounds$lower, bounds$upper),
+    reason = .reason_from_bounds(rt, bounds$lower, bounds$upper),
+    fit = .scaled_fit(
+      data.frame(
+        center = centre, scale = spread,
+        lower = bounds$lower, upper = bounds$upper
+      ),
+      rule$transform
     )
   )
 }
-
-# --- perfect exclusion ------------------------------------------------------
 
 # rule$contaminant has already been cut down to this group by the engine, which
 # is what per_trial = "contaminant" on the rule object buys.
@@ -62,12 +68,13 @@ apply_rule.rtprep_rule_oracle <- function(rule, rt, response = NULL) {
   )
 }
 
-# --- Tukey's quartile fences ------------------------------------------------
-
 #' @exportS3Method
 apply_rule.rtprep_rule_iqr <- function(rule, rt, response = NULL) {
   n <- length(rt)
-  quartiles <- stats::quantile(rt, c(0.25, 0.75), names = FALSE, type = 7)
+  # a rule built before the argument existed screens on seconds
+  if (is.null(rule$transform)) rule$transform <- "none"
+  y <- .to_scale(rt, rule$transform)
+  quartiles <- stats::quantile(y, c(0.25, 0.75), names = FALSE, type = 7)
   spread <- quartiles[2] - quartiles[1]
 
   # Below four trials the quartiles are interpolations between two order
@@ -77,26 +84,32 @@ apply_rule.rtprep_rule_iqr <- function(rule, rt, response = NULL) {
     return(list(
       prob = rep(1, n),
       reason = rep(NA_character_, n),
-      fit = data.frame(
-        q1 = quartiles[1], q3 = quartiles[2], iqr = spread,
-        lower = NA_real_, upper = NA_real_
+      fit = .scaled_fit(
+        data.frame(
+          q1 = quartiles[1], q3 = quartiles[2], iqr = spread,
+          lower = NA_real_, upper = NA_real_
+        ),
+        rule$transform
       )
     ))
   }
 
-  lower <- quartiles[1] - rule$k * spread
-  upper <- quartiles[2] + rule$k * spread
+  bounds <- .bounds_in_seconds(
+    quartiles[1] - rule$k * spread, quartiles[2] + rule$k * spread,
+    rule$transform
+  )
   list(
-    prob = .prob_from_bounds(rt, lower, upper),
-    reason = .reason_from_bounds(rt, lower, upper),
-    fit = data.frame(
-      q1 = quartiles[1], q3 = quartiles[2], iqr = spread,
-      lower = lower, upper = upper
+    prob = .prob_from_bounds(rt, bounds$lower, bounds$upper),
+    reason = .reason_from_bounds(rt, bounds$lower, bounds$upper),
+    fit = .scaled_fit(
+      data.frame(
+        q1 = quartiles[1], q3 = quartiles[2], iqr = spread,
+        lower = bounds$lower, upper = bounds$upper
+      ),
+      rule$transform
     )
   )
 }
-
-# --- van Selst & Jolicoeur (1994) recursive criteria ------------------------
 
 # The criterion multipliers for sample sizes 4 to 100, one column per
 # procedure. Van Selst & Jolicoeur (1994) tabulate them (their Table 4) at
@@ -104,7 +117,10 @@ apply_rule.rtprep_rule_iqr <- function(rule, rt, response = NULL) {
 # provided, use linear interpolation"; the values between those sizes are that
 # interpolation, and the whole vector is cross-checked against trimr's
 # `linearInterpolation` data set, which is the reference implementation the
-# equivalence tests compare against.
+# equivalence tests compare against. At one size the table follows trimr and
+# not the article: for the moving criterion at n = 10 trimr has 2.17 where
+# Table 4 prints 2.173. The two values can decide a trial near the bound
+# differently, and the equivalence tests cannot see it because trimr has 2.17.
 .vsj_table <- list(
   moving = c(
     1.4580, 1.6800, 1.8410, 1.9610, 2.0500, 2.1200, 2.1700, 2.2200,
@@ -200,7 +216,9 @@ apply_rule.rtprep_rule_recursive <- function(rule, rt, response = NULL) {
 # set aside while the criterion is computed -- that exclusion is the
 # modification, so it applies regardless of `include_max`. The most extreme
 # trial at each end is then removed if it falls outside, and the procedure
-# repeats until nothing is removed or fewer than five trials remain.
+# repeats until nothing is removed or fewer than five trials remain. That stop
+# follows trimr, which also stops below five; the article stops when the sample
+# falls below four.
 #
 # Removal is by position, so exactly one trial goes per bound per iteration.
 # trimr removes by value in its aggregating paths, which would drop every tied
@@ -293,8 +311,6 @@ apply_rule.rtprep_rule_recursive <- function(rule, rt, response = NULL) {
   )
 }
 
-# --- adaptive leading-edge trim ---------------------------------------------
-
 #' @exportS3Method
 apply_rule.rtprep_rule_adaptive_trim <- function(rule, rt, response = NULL) {
   n <- length(rt)
@@ -341,8 +357,6 @@ apply_rule.rtprep_rule_adaptive_trim <- function(rule, rt, response = NULL) {
   )
 }
 
-# --- EWMA accuracy control chart -------------------------------------------
-
 #' @exportS3Method
 apply_rule.rtprep_rule_ewma <- function(rule, rt, response = NULL) {
   n <- length(rt)
@@ -387,13 +401,75 @@ apply_rule.rtprep_rule_ewma <- function(rule, rt, response = NULL) {
   )
 }
 
-# --- pass-through -----------------------------------------------------------
-
 #' @exportS3Method
 apply_rule.rtprep_rule_none <- function(rule, rt, response = NULL) {
   list(
     prob = rep(1, length(rt)),
     reason = rep(NA_character_, length(rt)),
     fit = NULL
+  )
+}
+
+# The EZ support screen calls the aggregation step's closed-form ez_ddm(), which
+# is what makes a model-implied support bound available at screening cost.
+# ez_ddm() is called unqualified so the tests can rebind it.
+
+#' @exportS3Method
+apply_rule.rtprep_rule_ez_support <- function(rule, rt, response = NULL) {
+  n <- length(rt)
+  keep_all <- function(ndt_init, ndt_final) {
+    list(
+      prob = rep(1, n),
+      reason = rep(NA_character_, n),
+      fit = data.frame(
+        ndt_init = ndt_init, ndt_final = ndt_final,
+        threshold_rt = NA_real_, n_flagged_init = NA_integer_,
+        n_flagged = 0L, refit = rule$refit, usable = FALSE
+      )
+    )
+  }
+
+  if (n < 10L) {
+    return(keep_all(NA_real_, NA_real_))
+  }
+
+  e1 <- ez_ddm(mean(rt), stats::var(rt), mean(response), n)
+  ndt_init <- e1$ndt[1]
+  # contaminated moments can push the fitted ndt to or below zero; a support
+  # bound that is not a positive time removes nothing
+  if (is.na(e1$drift[1]) || is.na(ndt_init) || ndt_init <= 0) {
+    return(keep_all(ndt_init, NA_real_))
+  }
+
+  flag1 <- rt < rule$c_ndt * ndt_init
+  ndt_final <- ndt_init
+  if (rule$refit && sum(!flag1) >= 10L) {
+    srt <- rt[!flag1]
+    sok <- response[!flag1]
+    e2 <- ez_ddm(mean(srt), stats::var(srt), mean(sok), length(srt))
+    if (!is.na(e2$drift[1]) && !is.na(e2$ndt[1]) && e2$ndt[1] > 0) {
+      ndt_final <- e2$ndt[1]
+    }
+  }
+  # exactly two passes: lower-tail removal shrinks the variance and raises the
+  # fitted ndt, so iterating to convergence would be a one-way ratchet
+
+  flag <- rt < rule$c_ndt * ndt_final
+  # defensive: unreachable through ez_ddm() at c_ndt <= 1 (the pass-1
+  # threshold cannot exceed the sample median), kept as an invariant
+  if (sum(flag) > n / 2) {
+    return(keep_all(ndt_init, ndt_final))
+  }
+
+  list(
+    prob = as.numeric(!flag),
+    reason = ifelse(flag, "too_fast", NA_character_),
+    fit = data.frame(
+      ndt_init = ndt_init, ndt_final = ndt_final,
+      threshold_rt = rule$c_ndt * ndt_final,
+      n_flagged_init = as.integer(sum(flag1)),
+      n_flagged = as.integer(sum(flag)),
+      refit = rule$refit, usable = TRUE
+    )
   )
 }

@@ -44,13 +44,24 @@
 #' or from the last stage to see it if none did. `.reason` comes from the first
 #' component to flag, in the order given.
 #'
+#' @section A stage whose criterion was fixed beforehand:
+#' [rule_residual()] takes its criterion from a model fitted before the screen,
+#' so as a stage of `rule_then()` it is applied to the trials the earlier
+#' stages left and not estimated on them, and neither `print()` nor
+#' [report_screening()] says that it was. The stage checks that the model was
+#' not fitted to a trial an earlier stage removed; see "Trials without a
+#' residual" in [rule_residual()].
+#'
 #' @section What `screen_fits()` reports:
 #' One row per group, as always, with each component's diagnostics prefixed by
 #' its position: `r1_lower`, `r2_criterion`, and so on. `rule_then()` adds
 #' `r1_n_flagged`, `r2_n_flagged`, ... so it is visible how much work each stage
 #' did, which is the number a staged pipeline usually wants and rarely reports.
 #'
-#' @param ... Two or more rule objects.
+#' @param ... Two or more rule objects. A rule that works across every group at
+#'   once, such as [rule_hierarchical()], cannot be a component: building the
+#'   combination stops with an error. Screen it separately and combine the
+#'   `.keep` columns.
 #' @param threshold Probability above which a trial survives a stage and is
 #'   passed to the next. Only `rule_then()` takes this: which trials the later
 #'   stages see is part of the rule, not part of the exclusion policy applied
@@ -73,72 +84,88 @@
 #' @name rules_compose
 NULL
 
-.compose_rule <- function(subclass, verb, rules, ...) {
+.compose_rule <- function(subclass, rules, ...) {
   .stopif(
     length(rules) < 2L,
-    paste0("'", verb, "' needs at least two rules; got ", length(rules), ".")
+    paste0(
+      "'", subclass, "' needs at least two rules; got ", length(rules), "."
+    )
   )
   bad <- !vapply(rules, inherits, logical(1), "rtprep_rule")
   .stopif(
     any(bad),
     paste0(
-      "Every argument to '", verb, "' must be a rule object, e.g. from ",
+      "Every argument to '", subclass, "' must be a rule object, e.g. from ",
       "rule_sd(). Got ", paste(unique(vapply(rules[bad], function(r) {
         class(r)[1]
       }, character(1))), collapse = ", "), "."
     )
   )
+  rules <- lapply(rules, .refresh_rule)
   labels <- vapply(rules, function(r) r$label, character(1))
+  # a rule that pools across groups is run once with every group, which a
+  # combination, built to run each component group by group, cannot do
+  across <- vapply(rules, function(r) isTRUE(attr(r, "grouped")), NA)
+  .stopif(
+    any(across),
+    paste0(
+      "rule_", subclass, "() cannot combine '", labels[across][1],
+      "': it works across every group at once, which a combination of rules ",
+      "does not. ",
+      "Screen it with its own rt_screen() call and combine the .keep ",
+      "columns of the two screens."
+    )
+  )
   new_rule(
     subclass,
-    label = paste0(verb, "(", paste(labels, collapse = ", "), ")"),
+    label = paste0(subclass, "(", paste(labels, collapse = ", "), ")"),
     rules = unname(rules),
     ...,
-    # wrapped in closures so UseMethod() dispatches from this namespace rather
-    # than from vapply()'s frame, where the internal generic has no methods
-    needs_response = any(vapply(rules, function(r) .needs_response(r), NA)),
-    grouped = any(vapply(rules, function(r) .is_grouped_rule(r), NA))
+    needs_response = any(vapply(
+      rules, function(r) isTRUE(attr(r, "needs_response")), NA
+    ))
   )
+}
+
+# The components of a composite, NULL for any other rule. Decided by class,
+# because a custom rule may legitimately store a parameter called `rules`.
+.components <- function(rule) {
+  composites <- c("rtprep_rule_all", "rtprep_rule_any", "rtprep_rule_then")
+  if (inherits(rule, composites)) {
+    rule$rules
+  }
 }
 
 #' @rdname rules_compose
 #' @export
 rule_all <- function(...) {
-  .compose_rule("all", "all", list(...))
+  .compose_rule("all", list(...))
 }
 
 #' @rdname rules_compose
 #' @export
 rule_any <- function(...) {
-  .compose_rule("any", "any", list(...))
+  .compose_rule("any", list(...))
 }
 
 #' @rdname rules_compose
 #' @export
 rule_then <- function(..., threshold = 0.5) {
   .check_scalar(threshold, "threshold", lower = 0, upper = 1)
-  .compose_rule("then", "then", list(...), threshold = threshold)
+  .compose_rule("then", list(...), threshold = threshold)
 }
 
-.describe_rule.rtprep_rule_all <- function(x) {
-  .describe_composite(x, "Exclude a trial that any of these rules excludes:")
-}
-
-.describe_rule.rtprep_rule_any <- function(x) {
-  .describe_composite(x, "Exclude a trial that all of these rules exclude:")
-}
-
-.describe_rule.rtprep_rule_then <- function(x) { # nolint: object_length_linter.
-  .describe_composite(
-    x,
-    paste0(
-      "Apply in order, each estimated on the trials the last one left ",
-      "(stage threshold ", .fmt(x$threshold), "):"
+.describe_composite <- function(x) {
+  header <- switch(sub("^rtprep_rule_", "", class(x)[1L]),
+    all = "Exclude a trial that any of these rules excludes:",
+    any = "Exclude a trial that all of these rules exclude:",
+    then = paste0(
+      "Apply in order, each ",
+      if (.fitted_outside(x)) "to" else "estimated on",
+      " the trials the last one left (stage threshold ", .fmt(x$threshold),
+      "):"
     )
   )
-}
-
-.describe_composite <- function(x, header) {
   parts <- vapply(
     seq_along(x$rules),
     function(i) paste0("\n    ", i, ". ", x$rules[[i]]$label),

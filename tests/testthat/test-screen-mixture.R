@@ -1,15 +1,7 @@
 # rule_mixture() is the reason rt_screen() separates .prob from .keep at all:
 # it is the one rule that returns a genuine posterior rather than a verdict.
 
-mixture_data <- function(n_core = 400, n_contam = 40, seed = 21) {
-  set.seed(seed)
-  core <- .rexgauss(n_core, mu = 0.45, sigma = 0.05, tau = 0.15)
-  contam <- runif(n_contam, 0.10, 0.20)
-  data.frame(
-    rt = c(core, contam),
-    contaminant = rep(c(FALSE, TRUE), c(n_core, n_contam))
-  )
-}
+mixture_data <- function() exg_contaminated(400, 40, seed = 21)
 
 test_that("rule_mixture() returns probabilities that are not degenerate", {
   d <- mixture_data()
@@ -37,7 +29,7 @@ test_that("the ex-Gaussian core misses a tight block of fast guesses", {
   # nothing on the archetypal fast-guess case. bmm's EM does the same thing from
   # the same starting values (see test-equivalence.R), so this is a property of
   # the model rather than of the implementation -- but it means the default is
-  # not the right choice for fast guesses, and Study 1 has to say so.
+  # not the right choice for fast guesses.
   d <- mixture_data()
   exg <- rt_screen(d$rt, rule = rule_mixture("exgaussian"))
   lno <- rt_screen(d$rt, rule = rule_mixture("lognormal"))
@@ -100,11 +92,9 @@ test_that("the fits table carries the EM diagnostics", {
 })
 
 test_that("groups are fitted independently", {
-  set.seed(23)
-  clean <- .rexgauss(300, 0.45, 0.05, 0.15)
-  dirty <- c(
-    .rexgauss(280, 0.45, 0.05, 0.15), runif(30, 0.10, 0.20)
-  )
+  withr::local_seed(23)
+  clean <- exg_contaminated(300, 0)$rt
+  dirty <- exg_contaminated(280, 30)$rt
   rt <- c(clean, dirty)
   id <- rep(c("clean", "dirty"), c(length(clean), length(dirty)))
 
@@ -154,7 +144,7 @@ test_that("non-convergence warns once, not once per group", {
 })
 
 test_that("the accuracy-informed mixture runs, and is a different fit", {
-  # implemented in milestone 4; see test-accuracy-mixture.R for what it claims
+  # see test-accuracy-mixture.R for what it claims
   d <- mixture_data()
   y <- rep(c(1, 0), length.out = nrow(d))
 

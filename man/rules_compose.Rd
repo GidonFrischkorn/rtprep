@@ -14,7 +14,10 @@ rule_any(...)
 rule_then(..., threshold = 0.5)
 }
 \arguments{
-\item{...}{Two or more rule objects.}
+\item{...}{Two or more rule objects. A rule that works across every group at
+once, such as \code{\link[=rule_hierarchical]{rule_hierarchical()}}, cannot be a component: building the
+combination stops with an error. Screen it separately and combine the
+\code{.keep} columns.}
 
 \item{threshold}{Probability above which a trial survives a stage and is
 passed to the next. Only \code{rule_then()} takes this: which trials the later
@@ -69,6 +72,16 @@ deterministic rule does not veto.
 \code{rule_then()} reports the probability from the stage that flagged the trial,
 or from the last stage to see it if none did. \code{.reason} comes from the first
 component to flag, in the order given.
+}
+
+\section{A stage whose criterion was fixed beforehand}{
+
+\code{\link[=rule_residual]{rule_residual()}} takes its criterion from a model fitted before the screen,
+so as a stage of \code{rule_then()} it is applied to the trials the earlier
+stages left and not estimated on them, and neither \code{print()} nor
+\code{\link[=report_screening]{report_screening()}} says that it was. The stage checks that the model was
+not fitted to a trial an earlier stage removed; see "Trials without a
+residual" in \code{\link[=rule_residual]{rule_residual()}}.
 }
 
 \section{What \code{screen_fits()} reports}{

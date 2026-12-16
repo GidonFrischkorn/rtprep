@@ -302,11 +302,11 @@ test_that("a registered method takes precedence over a stored function", {
   d <- contaminated()
   r <- new_rule("precedence", "precedence",
                 fun = function(rt) rep(TRUE, length(rt)))
-  registerS3method("apply_rule", "rtprep_rule_precedence",
-                   function(rule, rt, response = NULL) {
-                     list(prob = rep(0, length(rt)),
-                          reason = rep("method", length(rt)), fit = NULL)
-                   })
+  local_s3_method("apply_rule", "rtprep_rule_precedence",
+                  function(rule, rt, response = NULL) {
+                    list(prob = rep(0, length(rt)),
+                         reason = rep("method", length(rt)), fit = NULL)
+                  })
   s <- rt_screen(d$rt, r, .by = d$id)
   expect_false(any(s$.keep))
   expect_identical(unique(s$.reason), "method")
@@ -320,7 +320,7 @@ test_that("rule_custom() builds the three classes the engine dispatches on", {
   )
   mine <- rule_custom("c", function(rt) rt > 0, subclass = "mine")
   expect_identical(class(mine)[1], "rtprep_rule_mine")
-  # a rule with no function keeps the two-element class it always had
+  # a rule with no function has the two-element class
   expect_identical(class(new_rule("plain", "plain")),
                    c("rtprep_rule_plain", "rtprep_rule"))
 })
@@ -348,4 +348,86 @@ test_that("a function-route rule reproduces one of rtprep's own exactly", {
     rt_screen(rt_example$rt, by_hand, .by = rt_example$id)$.keep,
     rt_screen(rt_example$rt, rule_mad(2.5), .by = rt_example$id)$.keep
   )
+})
+
+test_that("a function returning NA for a probability is rejected by label", {
+  d <- contaminated()
+  r <- rule_custom("na-prob", function(rt) {
+    list(
+      prob = c(NA, rep(1, length(rt) - 1L)),
+      reason = rep(NA_character_, length(rt)), fit = NULL
+    )
+  })
+  expect_error(
+    rt_screen(d$rt, r, .by = d$id),
+    "function of rule 'na-prob'.*NA"
+  )
+  # a function-route rule has no method to look for, so the message must not
+  # send the author to one
+  wrong_length <- rule_custom("short", function(rt) {
+    list(prob = 1, reason = NA_character_, fit = NULL)
+  })
+  expect_error(
+    rt_screen(d$rt, wrong_length),
+    "function of rule 'short' returned 'prob' of length 1"
+  )
+})
+
+test_that("a rule parameter named `rules` is not mistaken for a composite", {
+  d <- contaminated()
+  r <- rule_custom(
+    "limit", function(rt, rules) rt < rules, rules = 1.5,
+    per_trial = character()
+  )
+  s <- rt_screen(d$rt, r, .by = d$id)
+  expect_identical(s$.keep, d$rt < 1.5)
+
+  per_trial <- rule_custom(
+    "per-trial", function(rt, rules) rules, rules = d$rt < 1.5,
+    per_trial = "rules"
+  )
+  expect_identical(rt_screen(d$rt, per_trial, .by = d$id)$.keep, d$rt < 1.5)
+
+  # the report reads the same field
+  expect_match(report_screening(s, groups = "id")$text, "limit")
+  expect_s3_class(
+    screen_compare(d$rt, list(limit = r), .by = d$id),
+    "rtprep_comparison"
+  )
+})
+
+test_that("a fit column named like a bookkeeping column is rejected", {
+  d <- contaminated()
+  for (reserved in c(".group", "n_trials", "n_dropped", "prop_dropped")) {
+    fit <- stats::setNames(data.frame(1), reserved)
+    r <- rule_custom("clash", function(rt, fit) {
+      list(
+        prob = rep(1, length(rt)), reason = rep(NA_character_, length(rt)),
+        fit = fit
+      )
+    }, fit = fit)
+    expect_error(
+      rt_screen(d$rt, r, .by = d$id),
+      paste0("function of rule 'clash'.*'", reserved, "'.*reserved")
+    )
+  }
+
+  # the grouped route has its own fit shape and the same reservation
+  pooled <- rule_custom("pooled", function(rt, idx_by_group) {
+    list(
+      prob = rep(1, length(rt)), reason = rep(NA_character_, length(rt)),
+      fit = lapply(idx_by_group, function(i) data.frame(n_trials = 1))
+    )
+  }, grouped = TRUE)
+  expect_error(rt_screen(d$rt, pooled, .by = d$id), "'n_trials'.*reserved")
+
+  ok <- rule_custom("fine", function(rt) {
+    list(
+      prob = rep(1, length(rt)), reason = rep(NA_character_, length(rt)),
+      fit = data.frame(criterion = 1)
+    )
+  })
+  expect_named(screen_fits(d$rt, ok), c(
+    ".group", "n_trials", "n_dropped", "prop_dropped", "criterion"
+  ))
 })

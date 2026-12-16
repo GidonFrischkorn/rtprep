@@ -7,15 +7,24 @@
 #' rule changes one word and nothing around it.
 #'
 #' @param rt Numeric vector of response times **in seconds**. `NA` is allowed;
-#'   non-positive values are an error.
+#'   non-positive and infinite values are an error, and a median above 10 warns
+#'   that the times may be in milliseconds; see "Units".
 #' @param rule A rule object; see [rules].
-#' @param response Optional response coding of the same length as `rt`, given as
-#'   numeric 0/1, logical, or a character or factor using labels such as
-#'   `"correct"`/`"error"` or `"upper"`/`"lower"`. Required by [rule_ewma()] and
-#'   by [rule_mixture()] with `use_accuracy = TRUE`.
+#' @param response Optional accuracy of each trial, of the same length as `rt`:
+#'   `1`, `TRUE` or a label such as `"correct"` for a correct response, and `0`,
+#'   `FALSE` or `"error"` for an error. A numeric value other than 0 or 1 is
+#'   an error. The labels `"upper"` and `"lower"` are accepted as synonyms of
+#'   `"correct"` and `"error"`: `response` is always read as accuracy, never
+#'   as the boundary reached, so a column that codes the boundary is right only
+#'   when the upper boundary is the correct response. A missing value marks a
+#'   trial without a response. Required by [rule_ewma()] and by
+#'   [rule_mixture()] with `use_accuracy = TRUE`.
 #' @param .by Optional grouping of the same length as `rt`: a vector, factor,
 #'   list of vectors, or data frame. Rules are fitted separately within each
-#'   group. `NULL` treats all trials as one group.
+#'   group. `NULL` treats all trials as one group. Several columns go in as a
+#'   list or a data frame, which is what `dplyr::pick(id, condition)` returns
+#'   inside a dplyr verb; `c(id, condition)` joins them into one vector twice
+#'   as long and is an error.
 #' @param policy Exclusion policy. `"threshold"` keeps a trial when its
 #'   probability of validity exceeds `threshold`. `"probabilistic"` keeps it
 #'   with that probability, drawing once per trial.
@@ -31,7 +40,8 @@
 #'       1. Note that `bmm::flag_contaminant_rts()` returns the complement.}
 #'     \item{`.rule`}{character; the rule's label.}
 #'     \item{`.reason`}{character; why the **rule** flagged the trial:
-#'       `"too_fast"`, `"too_slow"`, `"contaminant"`, or `"missing"`. `NA`
+#'       `"too_fast"`, `"too_slow"`, `"contaminant"`, or `"missing"`
+#'       ([rule_residual()] gives `"outliers"` and `"not_fitted"`). `NA`
 #'       whenever the rule did not flag it, which includes trials the keep
 #'       policy dropped anyway (at `threshold = 1`, or on a probabilistic draw
 #'       against a fractional `.prob`). A kept trial never carries a reason.}
@@ -53,8 +63,15 @@
 #' component, are excluded from every rule's computation and returned with
 #' `.keep = FALSE`, `.prob = NA`, and `.reason = "missing"`.
 #'
-#' Under `policy = "probabilistic"` the decision is stochastic by design. There
-#' is no `set.seed()` anywhere in `rtprep`; reproducibility is the caller's.
+#' A missing grouping key is treated differently on the two routes, because
+#' dplyr forms a group of the missing key before rtprep is called. Through
+#' `.by`, trials with a missing key come back as `.reason = "missing"`. Inside
+#' `dplyr::mutate(.by = )` they are a group of their own and are screened. To
+#' make the vector call do the second, wrap the key in `addNA(factor())`; to
+#' do the first in a grouped verb, `filter(!is.na(id))` beforehand.
+#'
+#' Under `policy = "probabilistic"` the decision is stochastic by design; see
+#' "Randomness" in [rtprep-package].
 #'
 #' # Inside a data-frame pipeline
 #'
@@ -66,6 +83,33 @@
 #' reads `.keep =` as its own argument, so assign the column by splicing
 #' rather than by name. When only the filter is needed, [rt_keep()] returns
 #' the logical vector directly.
+#'
+#' # Units
+#'
+#' Every time in rtprep is in seconds: `rt`, the bounds of [rule_cutoff()], a
+#' numeric `bound` of [rule_mixture()], an absolute `rt_threshold` of
+#' [check_guessing()], `mean_rt` and (in squared seconds) `var_rt` of
+#' [ez_ddm()], and the `ndt` it returns. There is no `unit` argument.
+#'
+#' Two mistakes are caught, each as a warning, never an error, because some
+#' tasks do have response times above 10 s. The first is data that look like
+#' milliseconds: the median of the observed response times is above 10 (in
+#' [ez_ddm()], any `mean_rt` above 10). The second is a [rule_cutoff()], alone
+#' or inside a combination, that removes every observed trial of the call while
+#' its bound is at least 100 times the median (or the median at least 100 times
+#' the bound): a cutoff of 200 on data in seconds. A call raises at most one
+#' warning, of class `rtprep_unit_warning`. A cutoff in milliseconds on data
+#' whose median is above `min / 100` seconds is not caught.
+#'
+#' Inside a grouped pipeline the function is called once per cell, so the
+#' warning is shown once for calls less than
+#' `getOption("rtprep.unit_warning_interval")` seconds apart (5 by default).
+#' A call that is quiet for that reason is not evidence that the units are
+#' right, and a warning you suppressed also restarts the period.
+#' `options(rtprep.unit_warning_interval = 0)` shows every one and `Inf` shows
+#' one per session. To silence it for one
+#' call, `suppressWarnings(rt_screen(...), classes = "rtprep_unit_warning")`;
+#' inside a dplyr verb the wrapper goes around the rtprep call, not the verb.
 #'
 #' @seealso [rules] for the rules themselves; [rt_keep()] for the keep vector
 #'   alone; [screen_fits()] for the per-group table alone; [screen_compare()]
@@ -80,6 +124,12 @@
 #' scr <- rt_screen(rt, rule_sd(2), .by = id)
 #' attr(scr, "fits")
 #'
+#' # a missing key: left unscreened, or screened as a group of its own
+#' id <- c(1, 1, NA, 1, 2, 2, NA, 2)
+#' rt <- c(0.40, 0.45, 0.50, 0.42, 0.48, 0.46, 0.44, 0.52)
+#' rt_screen(rt, rule_sd(2), .by = id)$.reason
+#' rt_screen(rt, rule_sd(2), .by = addNA(factor(id)))$.reason
+#'
 #' # a rule that reads accuracy takes it by name
 #' correct <- c(0, 1, 1, 1, 0, 1, 1, 1)
 #' rt_screen(rt, rule_ewma(lambda = 0.1), response = correct)
@@ -89,7 +139,7 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
                       policy = c("threshold", "probabilistic"),
                       threshold = 0.5) {
   policy <- match.arg(policy)
-  .check_rt(rt)
+  .check_rt(rt, rule)
   .stopif(
     !inherits(rule, "rtprep_rule"),
     paste0(
@@ -97,6 +147,8 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
       class(rule)[1], "."
     )
   )
+  rule <- .refresh_rule(rule)
+  .stop_if_planned(rule)
   .stopif(
     !is.numeric(threshold) || length(threshold) != 1L || is.na(threshold) ||
       threshold < 0 || threshold > 1,
@@ -107,7 +159,8 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
   # whole class vector is searched rather than its head, because a rule built
   # with new_rule(fun = ) inherits "rtprep_rule_fun" behind its own subclass and
   # is served by that class's method.
-  generic <- if (.is_grouped_rule(rule)) "apply_rule_grouped" else "apply_rule"
+  grouped <- isTRUE(attr(rule, "grouped"))
+  generic <- if (grouped) "apply_rule_grouped" else "apply_rule"
   has_method <- any(vapply(
     class(rule),
     function(cl) !is.null(utils::getS3method(generic, cl, optional = TRUE)),
@@ -120,23 +173,26 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
       class(rule)[1], "'."
     )
   )
-  unsupported <- .rule_unsupported(rule)
-  .stopif(!is.null(unsupported), unsupported)
 
   # a rule carrying per-trial values must carry exactly as many as there are
   # trials; recycling one silently is the failure mode this check exists for
   carried <- .per_trial_lengths(rule)
   wrong <- carried[carried != length(rt)]
+  residual_rules <- .residual_leaves(rule)
+  from_subset <- any(vapply(
+    residual_rules, function(r) length(r$z) != length(rt), NA
+  ))
   .stopif(
     length(wrong) > 0L,
     paste0(
       "Rule '", rule$label, "' carries '", names(wrong)[1], "' with ",
       wrong[1], " values, but 'rt' has ", length(rt),
-      ". They must be the same length."
+      ". They must be the same length.",
+      if (from_subset) " Pass 'keep' when the model was fitted to a subset."
     )
   )
 
-  needs_response <- .needs_response(rule)
+  needs_response <- isTRUE(attr(rule, "needs_response"))
   if (!is.null(response)) {
     .stopif(
       length(response) != length(rt),
@@ -152,6 +208,22 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
   n <- length(rt)
   key <- .group_key(.by, n)
   observed <- !is.na(rt) & !is.na(key$id)
+  # no model can have been fitted to a trial that has no response time or
+  # grouping key in these data, so a residual there says the values are not in
+  # the order of 'rt'
+  for (r in residual_rules) {
+    n_unseen <- sum(!is.na(r$z) & !observed)
+    .stopif(
+      n_unseen > 0L,
+      paste0(
+        "Rule '", r$label, "' has ",
+        if (is.null(r$source)) "residuals" else "values", " for ", n_unseen,
+        " trial", if (n_unseen != 1L) "s", " whose response time or grouping ",
+        "key is missing. They cannot belong to those trials; check that they ",
+        "are in the order of 'rt'."
+      )
+    )
+  }
   # a rule that reads accuracy cannot use a trial whose accuracy is missing; the
   # alternative is a single NA propagating through the EWMA recursion and
   # silently switching the rule off for the whole group
@@ -169,20 +241,16 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
   groups <- key$labels
   fits <- vector("list", length(groups))
 
-  # Each group's rows are found in one pass rather than by rescanning the whole
-  # trial vector per group. The scan version was O(n x groups) -- quadratic in
-  # participants at fixed trials each -- which is minutes per call at the scale
-  # an online study reaches, and invisible at the 200 subjects the simulations
-  # screen.
+  # Split once rather than rescanning the whole trial vector per group, which
+  # is quadratic in participants at fixed trials each. `within` numbers the
+  # observed trials; `idx_by_group` gives the same trials their input positions.
   obs <- which(observed)
-  idx_by_group <- split(obs, factor(key$id[obs], levels = seq_along(groups)))
+  within <- .split_by_id(seq_along(obs), key$id[obs], length(groups))
+  idx_by_group <- lapply(within, function(w) obs[w])
 
-  if (.is_grouped_rule(rule)) {
+  if (grouped) {
     # A rule that pools across groups sees them all at once. It gets only the
     # observed trials, renumbered, so it never has to reason about missingness.
-    within <- split(
-      seq_along(obs), factor(key$id[obs], levels = seq_along(groups))
-    )
     nonempty <- lengths(within) > 0L
     res <- apply_rule_grouped(
       .subset_rule(rule, obs), rt[obs], response[obs], within[nonempty]
@@ -196,7 +264,18 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
     for (g in seq_along(groups)) {
       idx <- idx_by_group[[g]]
       if (length(idx) == 0L) next
-      res <- apply_rule(.subset_rule(rule, idx), rt[idx], response[idx])
+      res <- tryCatch(
+        apply_rule(.subset_rule(rule, idx), rt[idx], response[idx]),
+        # raised inside rule_then(), which is handed one group's trials and
+        # not the group's name
+        rtprep_removed_trials = function(e) {
+          stop(
+            e$found, if (!is.null(.by)) paste0(" in group '", groups[g], "'"),
+            e$advice,
+            call. = FALSE
+          )
+        }
+      )
       .check_rule_result(res, length(idx), rule)
       .check_rule_fit(res$fit, rule)
       prob[idx] <- res$prob
@@ -227,9 +306,7 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
     stringsAsFactors = FALSE
   )
   fits_table <- .assemble_fits(groups, idx_by_group, .keep, fits)
-  .warn_bounds(fits_table)
-  .warn_inverted(fits_table)
-  .warn_unconverged(fits_table)
+  .warn_fits(fits_table)
   attr(out, "fits") <- fits_table
   attr(out, "policy") <- policy
   attr(out, "threshold") <- threshold
@@ -239,6 +316,18 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
   # what report_screening() needs to describe the screen rather than count it.
   attr(out, "rule") <- rule
   attr(out, "group_names") <- key$names
+  # which cell each trial is in, so that report_screening() can count per cell
+  # without the grouping columns; row subsetting drops both, as it does `fits`
+  attr(out, "group_id") <- key$id
+  if (!is.null(.by)) {
+    first <- match(seq_along(key$labels), key$id)
+    keys <- lapply(.by_components(.by), function(component) component[first])
+    names(keys) <- .key_names(.by, key)
+    attr(out, "group_keys") <- structure(
+      keys,
+      class = "data.frame", row.names = seq_along(first)
+    )
+  }
   # a subclass of data.frame: every data-frame idiom still works, and the class
   # buys a print() that reports the screen instead of listing every trial
   class(out) <- c("rtprep_screen", "data.frame")
@@ -266,6 +355,10 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
 #' function is called once per group. Pass `.by` to `rt_keep()` instead of to
 #' `filter()`: the keep vector is identical either way, and the count then
 #' covers the whole data set in one line. Or set `quiet = TRUE`.
+#'
+#' @section Units:
+#' Every time is in seconds. See "Units" in [rt_screen()] for what is checked
+#' and how often it warns.
 #'
 #' @seealso [rt_screen()] for the probability and the reason alongside the
 #'   decision; [screen_fits()] for the per-group diagnostics.
@@ -315,6 +408,10 @@ rt_keep <- function(rt, rule, response = NULL, .by = NULL,
 #'   `n_dropped` and `prop_dropped` count under the stated `policy` and
 #'   `threshold`, exactly as `attr(rt_screen(...), "fits")` would.
 #'
+#' @section Units:
+#' Every time is in seconds. See "Units" in [rt_screen()] for what is checked
+#' and how often it warns.
+#'
 #' @seealso [rt_screen()], whose per-trial result carries this table as an
 #'   attribute; [screen_compare()] for the same table stacked over several
 #'   rules.
@@ -337,10 +434,6 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
   attr(scr, "fits")
 }
 
-# Report failed fits once for the whole call rather than once per group.
-# Warning inside the group loop -- which is what bmm does -- would emit one
-# warning per subject, and a SimDesign replication has thousands of them. The
-# per-group detail stays in attr(x, "fits").
 # A composite prefixes each component's diagnostics with its position, so these
 # match by suffix: `converged` and `r1_converged` are the same column reported
 # by a rule that is on its own and by one inside a combination. Matching the
@@ -354,61 +447,57 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
   unname(as.list(fits[hit]))
 }
 
-.warn_unconverged <- function(fits) {
-  cols <- .fit_cols(fits, "converged")
-  if (length(cols) == 0L) {
-    return(invisible(NULL))
-  }
-  # groups that were never fitted have NA here and belong in neither count
-  fitted <- sum(vapply(cols, function(c) sum(!is.na(c)), integer(1)))
-  n_failed <- sum(vapply(cols, function(c) sum(!c, na.rm = TRUE), integer(1)))
-  .warnif(n_failed > 0L, paste0(
-    "The model fit did not converge for ", n_failed, " of ", fitted,
-    " fitted group(s); those trials were all kept. ",
-    "See attr(x, \"fits\") for which."
-  ))
-  invisible(NULL)
-}
-
-# An accuracy-informed fit whose valid component came out less accurate than a
-# guess has swapped its labels. Reported rather than constrained: it usually
-# means the two components are not separable at this contamination rate, which
-# is a finding rather than a nuisance.
-.warn_inverted <- function(fits) {
-  cols <- .fit_cols(fits, "accuracy_inverted")
-  if (length(cols) == 0L) {
-    return(invisible(NULL))
-  }
-  n_inverted <- sum(vapply(cols, sum, numeric(1), na.rm = TRUE))
-  .warnif(n_inverted > 0L, paste0(
-    "In ", n_inverted, " group(s) the fitted decision process came out less ",
-    "accurate than chance, which means the mixture labelled its components ",
-    "the wrong way round. Treat those fits as uninformative."
-  ))
-  invisible(NULL)
-}
-
-# Bounds are resolved once per group, so a rule that reports them flags the two
-# conditions worth mentioning and lets the engine say them once.
-.warn_bounds <- function(fits) {
-  cols <- .fit_cols(fits, "bound_inverted")
-  if (length(cols) == 0L) {
-    return(invisible(NULL))
-  }
-  n_inverted <- sum(vapply(cols, sum, numeric(1), na.rm = TRUE))
+# The two bound problems of the mixture, said once per call by rt_screen() and
+# by rt_summary() alike.
+.warn_bounds <- function(n_inverted, n_narrow) {
   .warnif(n_inverted > 0L, paste0(
     "Contaminant bounds resolved to lower >= upper for ", n_inverted,
     " group(s); the buffered data range was used instead."
   ))
-
-  fast <- .fit_cols(fits, "bound_excludes_fast")
-  slow <- .fit_cols(fits, "bound_excludes_slow")
-  n_narrow <- sum(vapply(seq_along(fast), function(i) {
-    sum(fast[[i]] | slow[[i]], na.rm = TRUE)
-  }, numeric(1)))
   .warnif(n_narrow > 0L, paste0(
     "Contaminant bounds exclude observed trials in ", n_narrow,
     " group(s); those trials cannot be classified as contaminants."
+  ))
+}
+
+# Failed fits are reported once for the whole call rather than once per group,
+# where a warning inside the group loop would emit one per subject. The
+# per-group detail stays in attr(x, "fits"). Bounds are resolved once per group,
+# so a rule that reports them flags the two conditions worth mentioning and the
+# engine says them once. An accuracy-informed fit whose valid component came out
+# less accurate than a guess has swapped its labels: reported rather than
+# constrained, because it usually means the two components are not separable at
+# this contamination rate, which is a finding rather than a nuisance.
+.warn_fits <- function(fits) {
+  total <- function(cols) sum(vapply(cols, sum, numeric(1), na.rm = TRUE))
+
+  n_narrow <- 0
+  if (length(.fit_cols(fits, "bound_inverted")) > 0L) {
+    fast <- .fit_cols(fits, "bound_excludes_fast")
+    slow <- .fit_cols(fits, "bound_excludes_slow")
+    n_narrow <- sum(vapply(seq_along(fast), function(i) {
+      sum(fast[[i]] | slow[[i]], na.rm = TRUE)
+    }, numeric(1)))
+  }
+  .warn_bounds(total(.fit_cols(fits, "bound_inverted")), n_narrow)
+
+  n_swapped <- total(.fit_cols(fits, "accuracy_inverted"))
+  .warnif(n_swapped > 0L, paste0(
+    "In ", n_swapped, " group(s) the fitted decision process came out less ",
+    "accurate than chance, which means the mixture labelled its components ",
+    "the wrong way round. Treat those fits as uninformative."
+  ))
+
+  # groups that were never fitted have NA here and belong in neither count
+  converged <- .fit_cols(fits, "converged")
+  fitted <- sum(vapply(converged, function(c) sum(!is.na(c)), integer(1)))
+  n_failed <- sum(vapply(
+    converged, function(c) sum(!c, na.rm = TRUE), integer(1)
+  ))
+  .warnif(n_failed > 0L, paste0(
+    "The model fit did not converge for ", n_failed, " of ", fitted,
+    " fitted group(s); those trials were all kept. ",
+    "See attr(x, \"fits\") for which."
   ))
   invisible(NULL)
 }
@@ -440,20 +529,14 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
     return(base)
   }
 
-  rule_cols <- .fill_fits(fits)
-  if (is.null(rule_cols)) base else cbind(base, rule_cols)
-}
-
-# Stack the rules' one-row fit data frames in group order, column by column.
-# Groups the rule never fitted, and columns it did not report for every group,
-# are filled with NA -- the same answer as rbind()ing padded rows, without
-# building and binding one data frame per group.
-.fill_fits <- function(fits) {
+  # Stack the rules' one-row fit data frames in group order, column by column.
+  # Groups the rule never fitted, and columns it did not report for every
+  # group, are filled with NA -- the same answer as rbind()ing padded rows,
+  # without building and binding one data frame per group.
   present <- !vapply(fits, is.null, logical(1))
   if (!any(present)) {
-    return(NULL)
+    return(base)
   }
-
   all_names <- unique(unlist(lapply(fits[present], names)))
   cols <- lapply(all_names, function(nm) {
     unlist(
@@ -462,74 +545,49 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
     )
   })
   names(cols) <- all_names
-  do.call(
+  cbind(base, do.call(
     data.frame,
     c(cols, list(check.names = FALSE, stringsAsFactors = FALSE))
-  )
+  ))
 }
 
-# rbind() that tolerates rows with different columns, filling the gaps with NA.
-# Groups can differ when a rule reports nothing for an empty group.
-.rbind_fill <- function(rows) {
-  rows <- rows[!vapply(rows, is.null, logical(1))]
-  if (length(rows) == 0L) {
-    # every group key was missing: still a data frame, just an empty one
-    return(data.frame(
-      .group = character(0), n_trials = integer(0),
-      n_dropped = integer(0), prop_dropped = numeric(0),
-      stringsAsFactors = FALSE
-    ))
-  }
-
-  all_names <- unique(unlist(lapply(rows, names)))
-  padded <- lapply(rows, function(r) {
-    missing_cols <- setdiff(all_names, names(r))
-    for (nm in missing_cols) r[[nm]] <- NA
-    r[all_names]
-  })
-  out <- do.call(rbind, padded)
-  row.names(out) <- NULL
-  out
-}
-
-# --- the rule engine --------------------------------------------------------
-#
 # The apply_rule() generic and its contract live in R/extend.R, because both are
 # public: an outside package adds a family with one new_rule() call and one
 # method.
 
-# A rule whose constructor is valid but whose configuration is not yet
-# implemented. Returns NULL when the rule can run, otherwise the message.
-# Checked before the group loop so it fires even when there is nothing to fit.
-.rule_unsupported <- function(rule) UseMethod(".rule_unsupported")
+# The first classes of the rules 0.1.0 shipped. An object built then holds its
+# parameters but not the fields the constructors now set, so it is built again
+# from them where it enters the package, and everything it printed, screened or
+# reported stays what it was. The list is closed: no object from 0.1.0 can have
+# another class. A rule that carries its own function is left as it is.
+.rules_0_1_0 <- c(
+  "none", "cutoff", "sd", "iqr", "recursive", "ewma", "mixture", "oracle",
+  "hierarchical", "adaptive_trim", "ez_support"
+)
 
-.rule_unsupported.default <- function(rule) NULL
-
-# Which rules cannot run on response times alone. The default reads the flag
-# new_rule() records, so an outside rule declares this without a method.
-.needs_response <- function(rule) UseMethod(".needs_response")
-
-.needs_response.default <- function(rule) {
-  isTRUE(attr(rule, "needs_response"))
+.refresh_rule <- function(rule) {
+  if (!is.null(.components(rule))) {
+    rule$rules <- lapply(rule$rules, .refresh_rule)
+    return(rule)
+  }
+  kind <- sub("^rtprep_rule_", "", class(rule)[1L])
+  from_0_1_0 <- is.null(attr(rule, "estimates")) && kind %in% .rules_0_1_0 &&
+    !inherits(rule, "rtprep_rule_fun")
+  if (!from_0_1_0) {
+    return(rule)
+  }
+  ctor <- get(paste0("rule_", kind), mode = "function")
+  do.call(ctor, unclass(rule)[intersect(names(formals(ctor)), names(rule))])
 }
 
-# Which rules have to see every group at once rather than one at a time.
-.is_grouped_rule <- function(rule) UseMethod(".is_grouped_rule")
-
-.is_grouped_rule.default <- function(rule) isTRUE(attr(rule, "grouped"))
-
-# Parameters that hold one value per trial and must be cut down to the group
-# before dispatch. Recycling them instead is a wrong answer under a warning.
-.per_trial_fields <- function(rule) {
-  fields <- attr(rule, "per_trial")
-  if (is.null(fields)) character() else fields
-}
-
+# Parameters named in the "per_trial" attribute hold one value per trial and
+# must be cut down to the group before dispatch. Recycling them instead is a
+# wrong answer under a warning.
 .subset_rule <- function(rule, idx) {
-  for (nm in .per_trial_fields(rule)) rule[[nm]] <- rule[[nm]][idx]
+  for (nm in attr(rule, "per_trial")) rule[[nm]] <- rule[[nm]][idx]
   # a composite holds its components in `rules`, and one of them may carry
   # per-trial values of its own
-  if (!is.null(rule$rules)) {
+  if (!is.null(.components(rule))) {
     rule$rules <- lapply(rule$rules, .subset_rule, idx)
   }
   rule
@@ -538,19 +596,13 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
 # Every per-trial field the rule carries, its components included, so the
 # length check at the public boundary reaches inside a composite.
 .per_trial_lengths <- function(rule) {
-  own <- lapply(.per_trial_fields(rule), function(nm) {
+  own <- lapply(attr(rule, "per_trial"), function(nm) {
     stats::setNames(length(rule[[nm]]), nm)
   })
-  nested <- if (is.null(rule$rules)) {
+  nested <- if (is.null(.components(rule))) {
     list()
   } else {
     unlist(lapply(rule$rules, .per_trial_lengths))
   }
   c(unlist(own), nested)
 }
-
-.needs_response.rtprep_rule_ewma <- function(rule) TRUE
-
-.needs_response.rtprep_rule_ez_support <- function(rule) TRUE
-
-.needs_response.rtprep_rule_mixture <- function(rule) isTRUE(rule$use_accuracy)

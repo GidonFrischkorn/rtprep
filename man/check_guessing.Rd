@@ -22,7 +22,9 @@ check_guessing(
 is \code{rtprep}'s convention throughout, so a screen's output drops straight
 in.}
 
-\item{rt}{Numeric vector of response times, in seconds.}
+\item{rt}{Numeric vector of response times \strong{in seconds}. \code{NA} is allowed;
+non-positive and infinite values are an error, and a median above 10 warns
+that the times may be in milliseconds; see "Units".}
 
 \item{response}{Response coding of the same length, in any form
 \code{\link[=rt_screen]{rt_screen()}} accepts.}
@@ -75,9 +77,9 @@ Among those trials, one with a missing \code{response} is left out, since it is
 neither a correct response nor an error.
 
 This is the diagnostic counterpart of \code{rule_mixture(use_accuracy = TRUE)}:
-one checks accuracy after flagging, the other uses it during. The package's
-own tests found that the latter collapses on overlapping contamination and
-actively hurts when contaminants keep their accuracy, which makes this
+one checks accuracy after flagging, the other uses it during. In the
+generated cases we tried, the latter collapses on overlapping contamination
+and actively hurts when contaminants keep their accuracy, which makes this
 currently the safer of the two instruments.
 
 When no trial with a response is both excluded and fast, the row comes back
@@ -85,6 +87,12 @@ with \code{n_tested = 0} and \code{NA} statistics rather than an error. In a
 simulation that cell is common, and informative: it means the rule removed
 nothing fast.
 }
+\section{Units}{
+
+Every time is in seconds. See "Units" in \code{\link[=rt_screen]{rt_screen()}} for what is checked
+and how often it warns.
+}
+
 \examples{
 set.seed(3)
 rt <- c(runif(20, 0.15, 0.30), rgamma(80, 5, 10) + 0.2)

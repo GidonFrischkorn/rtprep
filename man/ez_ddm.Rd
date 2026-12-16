@@ -4,7 +4,7 @@
 \alias{ez_ddm}
 \title{Invert summary statistics into diffusion parameters}
 \usage{
-ez_ddm(mean_rt, var_rt, accuracy, n_trials, s = 1)
+ez_ddm(mean_rt, var_rt, accuracy = NULL, n_trials, s = 1, n_upper = NULL)
 }
 \arguments{
 \item{mean_rt, var_rt}{Mean and variance of the response times, in seconds.
@@ -13,8 +13,7 @@ of \code{\link[=rt_summary]{rt_summary()}} pools both boundaries, which is equiv
 unbiased diffusion and not otherwise. Use \code{version = "4par"} if the
 starting point may be off centre.}
 
-\item{accuracy}{Proportion of upper-boundary (correct) responses, in
-\verb{[0, 1]}.}
+\item{accuracy}{Proportion of correct responses, in \verb{[0, 1]}.}
 
 \item{n_trials}{Number of trials the statistics came from. Required: it sets
 the size of the edge correction.}
@@ -23,11 +22,23 @@ the size of the edge correction.}
 units convention, not a modelling one: \code{drift} and \code{bound} scale linearly
 with \code{s} and \code{ndt} does not, so a drift of 0.1 at \code{s = 0.1} and a drift of
 1.0 at \code{s = 1} describe the same process.}
+
+\item{n_upper}{Alternative to \code{accuracy}: the number of correct responses,
+whole numbers of at least 0 and at most \code{n_trials},
+\code{NA} allowed. It is the \code{n_upper} column of \code{\link[=rt_summary]{rt_summary()}}, so that its
+output goes in without a division; the function computes
+\code{n_upper / n_trials} and proceeds as for \code{accuracy}, edge correction
+included. Give exactly one of \code{accuracy} and \code{n_upper}.}
 }
 \value{
 A \code{data.frame} with \code{drift}, \code{bound}, \code{ndt}, and a logical
 \code{edge_corrected}, one row per input element (inputs recycle to a common
 length). \code{edge_corrected} flags the rows that needed the correction below.
+A row comes back with \code{NA} in \code{drift}, \code{bound} and \code{ndt}, and no warning,
+when any of its inputs is missing, when \code{var_rt} is not a positive finite
+number, or when \code{accuracy} is 0, 0.5 or 1 from fewer than two trials, which
+leaves no room for the correction. An input that is missing throughout may
+be of any type.
 }
 \description{
 The closed-form EZ-diffusion equations of Wagenmakers, van der Maas and
@@ -40,24 +51,39 @@ reaching for a model-fitting package.
 }
 \details{
 The equations divide by \code{logit(accuracy)} and break down at accuracies of 0,
-0.5, and 1. Wagenmakers et al.'s edge correction moves the offending value by
-\code{1 / (2 * n_trials)}: 1 becomes \verb{1 - 1/(2n)}, 0 becomes \verb{1/(2n)}, and 0.5
-becomes \verb{0.5 + 1/(2n)}. It is applied silently, because it is the published
-behaviour and a warning per cell would bury a simulation run. Which cells
-were corrected comes back in the \code{edge_corrected} column, so a script
-can count them. It is a column rather than an attribute so that it survives
-\code{[}, \code{rbind()}, and the dplyr verbs.
+0.5, and 1. Wagenmakers et al. correct the case of 1 only, replacing it with
+a value worth half an error, \code{1 - 1/(2 * n_trials)}. The corrections at 0 and
+0.5 are this package's own: 0 becomes \code{1/(2 * n_trials)}, by symmetry with 1,
+and 0.5 becomes \code{0.5 + 1/(2 * n_trials)}. A cell at an accuracy of exactly
+0.5 therefore comes back with a small positive drift whose sign is set by
+the correction, not by the data. The correction is applied silently, because
+a warning per cell would bury a simulation run. Which cells were corrected
+comes back in the \code{edge_corrected} column, so a script can count them. It is
+a column rather than an attribute so that it survives \code{[}, \code{rbind()}, and
+the dplyr verbs.
 
 EZ is fragile under contamination: a handful of fast guesses moves the drift
 estimate a long way (Ratcliff, 2008). That fragility is the point of the
 comparison this package exists to support, not a reason to avoid the
 estimator.
 }
+\section{Units}{
+
+Every time is in seconds. See "Units" in \code{\link[=rt_screen]{rt_screen()}} for what is checked
+and how often it warns.
+}
+
 \examples{
 # the worked example from Wagenmakers et al. (2007)
 ez_ddm(
   mean_rt = 0.723, var_rt = 0.112, accuracy = 0.802,
   n_trials = 100, s = 0.1
+)
+
+# the same, from the count of correct responses that rt_summary() returns
+ez_ddm(
+  mean_rt = 0.723, var_rt = 0.112, n_trials = 1000, n_upper = 802,
+  s = 0.1
 )
 
 }

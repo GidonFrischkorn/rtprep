@@ -40,9 +40,6 @@ of \code{1.5} (hard) and \code{1.9} (easy), with \code{bound = 1.2} and \code{nd
 throughout. And their contamination rate differs, so that the error in a
 participant's estimate can be set against their own rate, as the
 get-started vignette does.
-
-The generating script is \code{data-raw/rt_example.R} in the source repository;
-the seed is fixed there, not in the package.
 }
 \examples{
 head(rt_example)
@@ -50,6 +47,8 @@ table(rt_example$id, rt_example$process)
 
 }
 \seealso{
-\code{\link[=r_contaminated]{r_contaminated()}} to generate data shaped like your own task.
+\code{\link[=r_contaminated]{r_contaminated()}} to generate data shaped like your own task, and
+\code{\link[=r_contaminated_simulation]{r_contaminated_simulation()}} for a data set of this shape with any number
+of participants, conditions and trials.
 }
 \keyword{datasets}

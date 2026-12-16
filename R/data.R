@@ -33,10 +33,9 @@
 #' participant's estimate can be set against their own rate, as the
 #' get-started vignette does.
 #'
-#' The generating script is `data-raw/rt_example.R` in the source repository;
-#' the seed is fixed there, not in the package.
-#'
-#' @seealso [r_contaminated()] to generate data shaped like your own task.
+#' @seealso [r_contaminated()] to generate data shaped like your own task, and
+#'   [r_contaminated_simulation()] for a data set of this shape with any number
+#'   of participants, conditions and trials.
 #'
 #' @examples
 #' head(rt_example)

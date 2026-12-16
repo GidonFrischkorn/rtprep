@@ -43,13 +43,20 @@ library(ggplot2)
 The EZ-diffusion equations need three things per cell: the mean response
 time, its variance, and the proportion correct. `rt_summary()` returns the
 first two and the counts behind the third, one row per call, so it fits
-inside `reframe()` the way `rt_screen()` fits inside `mutate()`:
+inside `reframe()` the way `rt_screen()` fits inside `mutate()`. Passing the
+cells as `.by = rt_example[c("id", "condition")]` returns one row per cell, with
+the grouping columns first, in one call:
 
 ```{r summary}
 p3_hard <- rt_example |>
   filter(id == "p3", condition == "hard")
 
 rt_summary(p3_hard$rt, p3_hard$response)
+
+head(rt_summary(
+  rt_example$rt, rt_example$response,
+  .by = rt_example[c("id", "condition")]
+))
 ```
 
 `contaminant_prop` is `NA` for every method but `"mixture"`, which is the
@@ -160,8 +167,8 @@ bind_rows(lapply(c("exgaussian", "lognormal", "invgaussian"), function(core) {
 ```
 
 The `...` arguments go to the fit as in `rule_mixture()`, with the same
-defaults, including `maxit = 500` where `bmm::ezdm_summary_stats()` uses
-100. When the fit fails the moments fall back to the robust ones with a
+defaults, `maxit = 500` among them, as in `bmm::ezdm_summary_stats()`
+since `bmm` 1.4. When the fit fails the moments fall back to the robust ones with a
 warning, as in `bmm`. That differs from `rt_screen()`, where the analogous
 failure keeps every trial, and the difference is deliberate: a screen that
 cannot be evaluated should remove nothing, but a summary still has to
@@ -223,8 +230,9 @@ adjust_accuracy(n_upper = 84, n_trials = 100, contaminant_prop = NA)
 
 The function is vectorised over its rows and draws each row independently,
 so it takes the columns of a summary table directly. For a single row the
-two draws are made in the same order as `bmm::adjust_ezdm_accuracy()`, and
-the two functions agree draw for draw from the same seed.
+two draws are made in the same order as `bmm::adjust_ezdm_accuracy()`, which
+`bmm` 1.4 deprecates, and the two functions agree draw for draw from the same
+seed.
 
 ## `ez_ddm()` and the scaling constant
 
@@ -254,10 +262,12 @@ process. Anything compared across packages or papers has to be on one scale
 first; `bmm` uses 1 as well.
 
 The equations divide by the logit of accuracy and break down at 0, 0.5, and
-1. The published edge correction moves the offending value by
-$1 / (2n)$, and `ez_ddm()` applies it silently, because a warning per cell
-would bury a simulation run. Which rows it touched comes back as a column,
-so that it survives subsetting and the dplyr verbs:
+1. Wagenmakers et al. correct the case of 1 only, by $1 / (2n)$; `ez_ddm()`
+applies the same shift at 0 and at 0.5, which is the package's own choice and
+gives a cell at exactly 0.5 a small positive drift whose sign comes from the
+correction. It does so silently, because a warning per cell would bury a
+simulation run. Which rows it touched comes back as a column, so that it
+survives subsetting and the dplyr verbs:
 
 ```{r edge}
 edges <- ez_ddm(
@@ -351,14 +361,51 @@ between them. [The ground-truth article](ground-truth.html) carries the
 same chain through on data matched to a task of your own, with a
 perfect-exclusion oracle as the ceiling.
 
+## Descriptive statistics for a classical analysis
+
+`rt_summary()` returns what the EZ-diffusion equations need, which is not
+what a *t*-test or a plot of condition means needs: its `mean_rt` is over all
+trials, and under `method = "robust"` it holds a median. `rt_describe()` returns
+the descriptive table instead, one row per cell: counts, accuracy, and the
+mean, median and standard deviation of the correct and of the error response
+times. The columns say which trials they hold, and the key columns are the
+grouping variables themselves, so the table goes into `aov()` as it is:
+
+```{r describe}
+cells <- rt_describe(
+  rt_example$rt, rt_example$response,
+  .by = rt_example[c("id", "condition")]
+)
+cells |>
+  select(id, condition, n_trials, accuracy, mean_rt_correct, sd_rt_correct) |>
+  head(4)
+```
+
+Inside `reframe()` it works without `.by`, like `rt_summary()`:
+
+```{r describe-reframe}
+rt_example |>
+  reframe(rt_describe(rt, response, stats = "mean"), .by = c(id, condition)) |>
+  head(2)
+```
+
+Quantiles are added with `probs`, and a screen's `.prob` can be passed as
+`weights` for the mean, the standard deviation and the accuracy. The counts
+do not use the weights, as in `rt_summary()`. The median and the quantiles
+have no weighted form, so combining them with weights is an error; drop the
+flagged trials first instead.
+
 ## Differences from `bmm`
 
 `bmm::ezdm_summary_stats()` returns the same columns under the same names,
 and the two functions are compared over the full grid of methods, versions,
-and cores in `rtprep`'s test suite. Three defaults differ. `rt_summary()`
+and cores in `rtprep`'s test suite. Three things differ. `rt_summary()`
 defaults to `method = "simple"` where `bmm` defaults to `"mixture"`, because
 a package about preprocessing choices should not make one of them silently.
-The mixture route defaults to `maxit = 500` where `bmm` uses 100. And for
+With `method = "mixture"`, `bmm` 1.4 returns `n_upper` and `n_trials` with
+the estimated contaminants already removed, where `rt_summary()` returns the
+counts of the trials passed in and leaves the correction to
+`adjust_accuracy()`. And for
 `version = "4par"` with mixture moments, the contaminant bounds are resolved
 once on the pooled response times before the split, so that the two halves
 are fitted against the same uniform component. The correspondence between

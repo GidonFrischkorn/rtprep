@@ -3,17 +3,9 @@
 # differently, so they are tested apart.
 
 summary_data <- function(n_core = 300, n_contam = 30, seed = 51) {
-  set.seed(seed)
-  data.frame(
-    rt = c(
-      .rexgauss(n_core, mu = 0.45, sigma = 0.05, tau = 0.15),
-      runif(n_contam, 0.10, 0.20)
-    ),
-    correct = c(
-      rbinom(n_core, 1, 0.85), rbinom(n_contam, 1, 0.5)
-    ),
-    contaminant = rep(c(FALSE, TRUE), c(n_core, n_contam))
-  )
+  d <- exg_contaminated(n_core, n_contam, seed = seed)
+  d$correct <- c(rbinom(n_core, 1, 0.85), rbinom(n_contam, 1, 0.5))
+  d[c("rt", "correct", "contaminant")]
 }
 
 # --- shape ------------------------------------------------------------------
@@ -102,7 +94,7 @@ test_that("the mixture moments are far less contamination-sensitive", {
   # the fit itself moves. What has to hold is that it moves much less than the
   # sample mean does -- the residual shift is the identifiability limit this
   # package exists to measure, not a bug.
-  set.seed(53)
+  withr::local_seed(53)
   core <- .rexgauss(400, 0.45, 0.05, 0.15)
   contaminated <- function(n, seed) {
     set.seed(seed)
@@ -164,6 +156,7 @@ test_that("a probabilistic screen can feed aggregation directly", {
 })
 
 test_that("weights only make sense alongside the simple moments", {
+  withr::local_seed(166)
   d <- summary_data()
   w <- runif(nrow(d))
 
@@ -187,6 +180,7 @@ test_that("rt_summary() rejects malformed weights", {
 })
 
 test_that("a misspelled argument is an error, not a silent no-op", {
+  withr::local_seed(189)
   # the dangerous case: `...` reaches the mixture fit only on the mixture
   # branch, so without a check a typo produces an unweighted summary quietly
   d <- summary_data()
@@ -223,7 +217,7 @@ test_that("too few trials gives NA moments but still counts them", {
 })
 
 test_that("4par lets one sparse boundary be NA without taking the other down", {
-  set.seed(57)
+  withr::local_seed(57)
   rt <- .rexgauss(40, 0.45, 0.05, 0.15)
   correct <- c(rep(1, 37), rep(0, 3))
   out <- rt_summary(rt, correct, version = "4par", min_trials = 10)
@@ -237,7 +231,7 @@ test_that("4par lets one sparse boundary be NA without taking the other down", {
 test_that("a missing response belongs to neither boundary", {
   # indexing with a logical NA puts an NA into BOTH subsets, so one missing
   # response would otherwise take down the whole 4par summary
-  set.seed(59)
+  withr::local_seed(59)
   rt <- .rexgauss(60, 0.45, 0.05, 0.15)
   correct <- rbinom(60, 1, 0.75)
   correct[c(5, 20)] <- NA
@@ -258,7 +252,7 @@ test_that("min_trials counts information, not rows", {
   # two trials at weight 1 among 98 at weight 0 is two trials' worth of
   # information; reporting a variance from it is the failure min_trials exists
   # to prevent
-  set.seed(60)
+  withr::local_seed(60)
   rt <- .rexgauss(100, 0.45, 0.05, 0.15)
   w <- c(1, 1, rep(0, 98))
 
@@ -269,7 +263,14 @@ test_that("min_trials counts information, not rows", {
 
   # Kish's effective n, so a broad shallow down-weighting still counts
   expect_false(is.na(rt_summary(rt, weights = rep(0.2, 100))$mean_rt))
-  expect_equal(.effective_n(rep(0.5, 40)), 40)
+  # equal weights of 0.5 on 40 trials are an effective n of exactly 40
+  x40 <- seq(0.4, 0.8, length.out = 40)
+  expect_false(is.na(
+    rt_summary(x40, weights = rep(0.5, 40), min_trials = 40)$mean_rt
+  ))
+  expect_true(is.na(
+    rt_summary(x40, weights = rep(0.5, 40), min_trials = 41)$mean_rt
+  ))
 })
 
 test_that("weighted moments match a hand computation under unequal weights", {
@@ -301,6 +302,55 @@ test_that("rt_summary() rejects what no summary could be made of", {
   expect_error(rt_summary(c(0.3, 0.4), min_trials = 0), "must be a single")
 })
 
+test_that("rt_summary() warns when the mixture's bounds leave trials outside", {
+  withr::local_seed(2)
+  x <- stats::rlnorm(200, -0.6, 0.4)
+  expect_warning(
+    rt_summary(x, method = "mixture", distribution = "lognormal",
+               bound = c(0.1, 0.6)),
+    "Contaminant bounds exclude observed trials in 1 group\\(s\\)"
+  )
+  # bounds that cover every trial leave nothing to say
+  expect_no_warning(
+    rt_summary(x, method = "mixture", distribution = "lognormal",
+               bound = c(0.01, 20))
+  )
+  # no mixture, no bounds
+  expect_no_warning(rt_summary(x, method = "simple", bound = c(0.1, 0.6)))
+})
+
+test_that("rt_summary() reports the bounds once per call, whatever the cells", {
+  withr::local_seed(3)
+  id <- rep(1:4, each = 60)
+  x <- stats::rlnorm(240, -0.6, 0.4)
+  hits <- function(...) {
+    msgs <- character(0)
+    withCallingHandlers(
+      rt_summary(x, method = "mixture", distribution = "lognormal",
+                 bound = c(0.1, 0.6), ...),
+      warning = function(w) {
+        msgs <<- c(msgs, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      }
+    )
+    grep("exclude observed trials", msgs, value = TRUE)
+  }
+  expect_length(hits(.by = id), 1L)
+  expect_match(hits(.by = id), "in 4 group\\(s\\)")
+  # the two halves of a 4par summary share one pooled bound
+  resp <- stats::rbinom(240, 1, 0.8)
+  msgs <- character(0)
+  withCallingHandlers(
+    rt_summary(x, resp, version = "4par", method = "mixture",
+               distribution = "lognormal", bound = c(0.1, 0.6)),
+    warning = function(w) {
+      msgs <<- c(msgs, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_length(grep("exclude observed trials", msgs), 1L)
+})
+
 test_that("a failed mixture fit falls back to robust moments and says so", {
   rt <- c(0.30, 0.32, 0.34, 0.36, 0.38, 0.40, 0.42, 0.44, 0.46, 0.48)
   expect_warning(
@@ -316,7 +366,7 @@ test_that("a failed mixture fit falls back to robust moments and says so", {
 # --- adjust_accuracy --------------------------------------------------------
 
 test_that("adjust_accuracy() returns coherent integer counts", {
-  set.seed(61)
+  withr::local_seed(61)
   for (i in 1:50) {
     out <- adjust_accuracy(n_upper = 80, n_trials = 100, contaminant_prop = 0.1)
     expect_equal(names(out), c("n_upper_adj", "n_trials_adj"))
@@ -329,7 +379,7 @@ test_that("adjust_accuracy() returns coherent integer counts", {
 })
 
 test_that("adjust_accuracy() removes the right counts on average", {
-  set.seed(62)
+  withr::local_seed(62)
   draws <- vapply(1:4000, function(i) {
     unlist(adjust_accuracy(80, 100, 0.1))
   }, numeric(2))
@@ -340,7 +390,7 @@ test_that("adjust_accuracy() removes the right counts on average", {
   expect_equal(mean(draws["n_upper_adj", ]), 75, tolerance = 0.004)
 
   # and guess_rate has to move that second number
-  set.seed(63)
+  withr::local_seed(63)
   high <- mean(vapply(1:4000, function(i) {
     adjust_accuracy(80, 100, 0.1, guess_rate = 1)$n_upper_adj
   }, integer(1)))
@@ -355,17 +405,18 @@ test_that("adjust_accuracy() leaves the counts alone when there is nothing", {
 })
 
 test_that("adjust_accuracy() validates its inputs", {
-  bad_scalar <- "must be a single"
-  expect_error(adjust_accuracy("a", 100, 0.1), "whole number")
-  expect_error(adjust_accuracy(80, 100, 0.1, guess_rate = 1.5), bad_scalar)
-  expect_error(adjust_accuracy(80, 100, 0.1, guess_rate = -1), bad_scalar)
-  expect_error(adjust_accuracy(120, 100, 0.1), "cannot exceed")
+  expect_errors_table(c(
+    'adjust_accuracy("a", 100, 0.1)' = "whole number",
+    "adjust_accuracy(80, 100, 0.1, guess_rate = 1.5)" = "must be a single",
+    "adjust_accuracy(80, 100, 0.1, guess_rate = -1)" = "must be a single",
+    "adjust_accuracy(120, 100, 0.1)" = "cannot exceed",
+    "adjust_accuracy(80.5, 100.7, 0.1)" = "whole number",
+    "adjust_accuracy(80, 100, 1.5)" = "cannot exceed 1",
+    'adjust_accuracy(80, 100, "0.1")' = "must be numeric",
+    "adjust_accuracy(c(80, 120), 100, 0.1)" = "cannot exceed"
+  ))
   # counts must be whole numbers, and a proportion must be in [0, 1]
-  expect_error(adjust_accuracy(80.5, 100.7, 0.1), "whole number")
-  expect_error(adjust_accuracy(80, 100, 1.5), "cannot exceed 1")
-  expect_error(adjust_accuracy(80, 100, "0.1"), "must be numeric")
   # one bad row is enough
-  expect_error(adjust_accuracy(c(80, 120), 100, 0.1), "cannot exceed")
 })
 
 test_that("adjust_accuracy() vectorises over rows, one draw per row", {
@@ -374,7 +425,7 @@ test_that("adjust_accuracy() vectorises over rows, one draw per row", {
     n_upper = c(80L, 45L, 95L), n_trials = c(100L, 50L, 100L),
     contaminant_prop = c(0.1, 0.2, 0.05)
   )
-  set.seed(64)
+  withr::local_seed(64)
   out <- adjust_accuracy(tbl$n_upper, tbl$n_trials, tbl$contaminant_prop)
 
   expect_s3_class(out, "data.frame")
@@ -387,7 +438,7 @@ test_that("adjust_accuracy() vectorises over rows, one draw per row", {
 
   # the same rows are adjusted independently: over many draws each row's mean
   # removal matches its own proportion
-  set.seed(65)
+  withr::local_seed(65)
   draws <- vapply(1:3000, function(i) {
     adj <- adjust_accuracy(tbl$n_upper, tbl$n_trials, tbl$contaminant_prop)
     adj$n_trials_adj
@@ -396,7 +447,7 @@ test_that("adjust_accuracy() vectorises over rows, one draw per row", {
 })
 
 test_that("adjust_accuracy() recycles scalars against vectors", {
-  set.seed(66)
+  withr::local_seed(66)
   out <- adjust_accuracy(c(80, 40), 100, 0.1)
   expect_equal(nrow(out), 2L)
   expect_true(all(out$n_trials_adj <= 100L))
@@ -408,7 +459,7 @@ test_that("adjust_accuracy() recycles scalars against vectors", {
 })
 
 test_that("adjust_accuracy() leaves rows with nothing to adjust alone", {
-  set.seed(67)
+  withr::local_seed(67)
   out <- adjust_accuracy(
     n_upper = c(80L, 80L, 80L, 80L), n_trials = 100L,
     contaminant_prop = c(0.3, NA, 0, -0.1)
@@ -429,19 +480,19 @@ test_that("the length-1 path draws exactly as bmm does", {
   # the equivalence test needs bmm installed; this pins the same contract
   # without it. bmm draws rbinom(1, n_trials, prop) then rbinom(1, n_contam,
   # guess_rate), in that order, and nothing when there is nothing to adjust.
-  set.seed(68)
+  withr::local_seed(68)
   out <- adjust_accuracy(80, 100, 0.15, guess_rate = 0.5)
-  set.seed(68)
+  withr::local_seed(68)
   n_contam <- rbinom(1, 100, 0.15)
   n_contam_upper <- rbinom(1, n_contam, 0.5)
   expect_equal(out$n_trials_adj, 100L - n_contam)
   expect_equal(out$n_upper_adj, 80L - n_contam_upper)
 
   # rows that need no adjustment must not consume the stream either
-  set.seed(69)
+  withr::local_seed(69)
   adjust_accuracy(80, 100, NA)
   after_na <- runif(1)
-  set.seed(69)
+  withr::local_seed(69)
   expect_equal(after_na, runif(1))
 })
 
@@ -565,15 +616,56 @@ test_that("ez_ddm() cannot correct an edge with a single trial", {
   expect_equal(out$edge_corrected, c(TRUE, TRUE, TRUE))
 
   expect_false(is.na(ez_ddm(0.7, 0.1, 1, n_trials = 2)$drift))
+
+  # NA exactly, not NaN from the equations breaking down at accuracy 0.5.
+  # This pins the documented result.
+  for (acc in c(1, 0, 0.5)) {
+    out <- ez_ddm(0.7, 0.1, acc, n_trials = 1)
+    expect_identical(out$drift, NA_real_)
+    expect_identical(out$bound, NA_real_)
+    expect_identical(out$ndt, NA_real_)
+  }
+})
+
+test_that("ez_ddm() takes a missing input of any type as missing", {
+  expect_equal(nrow(ez_ddm(NA, 0.1, 0.8, 100)), 1L)
+  for (na in list(NA, NA_integer_, NA_character_, NA_real_)) {
+    for (position in 1:4) {
+      args <- list(0.7, 0.1, 0.8, 100)
+      args[[position]] <- na
+      out <- do.call(ez_ddm, args)
+      expect_identical(out$drift, NA_real_)
+      expect_identical(out$bound, NA_real_)
+      expect_identical(out$ndt, NA_real_)
+    }
+  }
+  # beside rows that can be computed, the missing one stays a row
+  out <- ez_ddm(c(0.7, NA), 0.1, 0.8, 100)
+  expect_equal(nrow(out), 2L)
+  expect_false(is.na(out$drift[1]))
+  expect_true(is.na(out$drift[2]))
+  # text that is not missing is still not a number
+  expect_error(ez_ddm(0.7, 0.1, 0.8, "100"), "must be numeric")
+  expect_error(ez_ddm(TRUE, 0.1, 0.8, 100), "must be numeric")
+})
+
+test_that("ez_ddm() returns NA for a variance that is not finite", {
+  out <- ez_ddm(0.7, c(Inf, NaN, 0.1), 0.8, 100)
+  expect_identical(out$drift[1:2], rep(NA_real_, 2))
+  expect_identical(out$bound[1:2], rep(NA_real_, 2))
+  expect_identical(out$ndt[1:2], rep(NA_real_, 2))
+  expect_false(is.na(out$drift[3]))
 })
 
 test_that("ez_ddm() validates its inputs", {
-  expect_error(ez_ddm(0.7, 0.1, 1.5, 100), "between 0 and 1")
-  expect_error(ez_ddm(0.7, 0.1, -0.1, 100), "between 0 and 1")
-  expect_error(ez_ddm(0.7, 0.1, 0.8, 0), "at least 1")
-  expect_error(ez_ddm(0.7, 0.1, 0.8, 100, s = 0), "must be a single")
-  expect_error(ez_ddm(0.7, 0.1, 0.8, "100"), "must be numeric")
-  expect_error(ez_ddm("a", 0.1, 0.8, 100), "must be numeric")
+  expect_errors_table(c(
+    "ez_ddm(0.7, 0.1, 1.5, 100)" = "between 0 and 1",
+    "ez_ddm(0.7, 0.1, -0.1, 100)" = "between 0 and 1",
+    "ez_ddm(0.7, 0.1, 0.8, 0)" = "at least 1",
+    "ez_ddm(0.7, 0.1, 0.8, 100, s = 0)" = "must be a single",
+    'ez_ddm(0.7, 0.1, 0.8, "100")' = "must be numeric",
+    'ez_ddm("a", 0.1, 0.8, 100)' = "must be numeric"
+  ))
 })
 
 test_that("rt_summary() output feeds ez_ddm() directly", {
@@ -588,7 +680,7 @@ test_that("rt_summary() output feeds ez_ddm() directly", {
 # --- trimmed and Winsorized aggregation -------------------------------------
 
 test_that("the trimmed mean is base R's, to the order statistic", {
-  set.seed(401)
+  withr::local_seed(401)
   x <- stats::rlnorm(300, log(0.5), 0.4)
   for (trim in c(0, 0.05, 0.1, 0.2)) {
     expect_equal(
@@ -610,7 +702,7 @@ test_that("the trimmed variance estimates the distribution's, not the mean's", {
   # the divisor is the thing being tested: (1 - 2 * trim)^2 would come back
   # about 6% high at trim = 0.1 and 14% high at trim = 0.2
   skip_on_cran()
-  set.seed(402)
+  withr::local_seed(402)
   sigma <- 0.15
   # centred well away from zero: .check_rt() rejects a non-positive draw, and
   # truncating the sample would bias the very quantity under test
@@ -626,7 +718,7 @@ test_that("the trimmed variance estimates the distribution's, not the mean's", {
 })
 
 test_that("trimming and Winsorizing share a variance and differ in location", {
-  set.seed(403)
+  withr::local_seed(403)
   x <- stats::rlnorm(200, log(0.5), 0.5)
   tr <- rt_summary(x, method = "trimmed", trim = 0.1)
   wi <- rt_summary(x, method = "winsorized", trim = 0.1)
@@ -635,7 +727,7 @@ test_that("trimming and Winsorizing share a variance and differ in location", {
 })
 
 test_that("trim = 0 is the untrimmed answer", {
-  set.seed(404)
+  withr::local_seed(404)
   x <- stats::rlnorm(200, log(0.5), 0.4)
   expect_equal(
     rt_summary(x, method = "trimmed", trim = 0)[c("mean_rt", "var_rt")],
@@ -644,14 +736,14 @@ test_that("trim = 0 is the untrimmed answer", {
 })
 
 test_that("the trimmed methods report no contaminant proportion", {
-  set.seed(405)
+  withr::local_seed(405)
   x <- stats::rlnorm(200, log(0.5), 0.4)
   expect_true(is.na(rt_summary(x, method = "trimmed")$contaminant_prop))
   expect_true(is.na(rt_summary(x, method = "winsorized")$contaminant_prop))
 })
 
 test_that("weights are refused for the trimmed methods too", {
-  set.seed(406)
+  withr::local_seed(406)
   x <- stats::rlnorm(50, log(0.5), 0.4)
   expect_error(
     rt_summary(x, method = "trimmed", weights = rep(1, 50)),
@@ -662,10 +754,408 @@ test_that("weights are refused for the trimmed methods too", {
 })
 
 test_that("4par trims within each response boundary", {
-  set.seed(407)
+  withr::local_seed(407)
   x <- stats::rlnorm(300, log(0.5), 0.4)
   resp <- stats::rbinom(300, 1, 0.8)
   out <- rt_summary(x, resp, method = "trimmed", version = "4par")
   expect_equal(out$mean_rt_upper, mean(x[resp == 1], trim = 0.1))
   expect_equal(out$mean_rt_lower, mean(x[resp == 0], trim = 0.1))
+})
+
+# --- .by --------------------------------------------------------------------
+# One row per cell of `.by`, each the call on that cell's trials. Expected
+# values are arithmetic on the literals below, not rt_summary() of the same
+# trials.
+
+by_cell <- c("A", "A", "A", "A", "A", "A", "B", "B", "B")
+by_half <- c(1, 1, 2, 2, 1, 2, 1, 2, 2)
+by_rt <- c(0.40, 0.50, 0.60, 1.30, 0.30, 0.50, 0.45, 0.55, 0.80)
+by_correct <- c(1, 1, 1, 1, 0, 0, 1, 1, 1)
+
+test_that("rt_summary(.by = ) returns keys and the documented 3par columns", {
+  out <- rt_summary(by_rt, by_correct, .by = by_cell, min_trials = 2)
+
+  expect_identical(class(out), "data.frame")
+  expect_equal(nrow(out), 2L)
+  expect_equal(
+    names(out),
+    c(".group", "mean_rt", "var_rt", "n_upper", "n_trials", "contaminant_prop")
+  )
+  expect_type(out$mean_rt, "double")
+  expect_type(out$var_rt, "double")
+  expect_type(out$contaminant_prop, "double")
+  expect_type(out$n_upper, "integer")
+  expect_type(out$n_trials, "integer")
+  expect_equal(out$.group, c("A", "B"))
+  expect_equal(out$mean_rt, c(3.6 / 6, 1.8 / 3))
+  expect_equal(out$var_rt, c(0.64 / 5, 0.065 / 2))
+  expect_equal(out$n_upper, c(4L, 3L))
+  expect_equal(out$n_trials, c(6L, 3L))
+  expect_equal(out$contaminant_prop, c(NA_real_, NA_real_))
+})
+
+test_that("rt_summary(.by = ) returns the documented 4par columns", {
+  out <- rt_summary(by_rt, by_correct,
+    version = "4par", .by = by_cell, min_trials = 2
+  )
+
+  expect_equal(
+    names(out),
+    c(
+      ".group", "mean_rt_upper", "mean_rt_lower", "var_rt_upper",
+      "var_rt_lower", "n_upper", "n_trials", "contaminant_prop_upper",
+      "contaminant_prop_lower"
+    )
+  )
+  expect_equal(out$mean_rt_upper, c(0.7, 0.6))
+  expect_equal(out$mean_rt_lower, c(0.4, NA_real_))
+  expect_equal(out$var_rt_upper, c(0.5 / 3, 0.065 / 2))
+  expect_equal(out$var_rt_lower, c(0.02, NA_real_))
+  expect_equal(out$n_upper, c(4L, 3L))
+  expect_equal(out$n_trials, c(6L, 3L))
+  expect_type(out$n_upper, "integer")
+})
+
+test_that("rt_summary(.by = ) computes a non-default method per cell", {
+  out <- rt_summary(by_rt, by_correct,
+    method = "robust", .by = by_cell, min_trials = 2
+  )
+  expect_equal(out$mean_rt, c(0.5, 0.55))
+  expect_equal(out$var_rt, c((0.15 / 1.349)^2, (0.175 / 1.349)^2))
+
+  mad_out <- rt_summary(by_rt, by_correct,
+    method = "robust", robust_scale = "mad", .by = by_cell, min_trials = 2
+  )
+  expect_equal(mad_out$var_rt[1], (1.4826 * 0.1)^2)
+})
+
+test_that("rt_summary(.by = ) without response leaves n_upper NA", {
+  out <- rt_summary(by_rt, .by = by_cell, min_trials = 2)
+  expect_identical(out$n_upper, c(NA_integer_, NA_integer_))
+  expect_equal(out$mean_rt, c(3.6 / 6, 1.8 / 3))
+  expect_equal(out$n_trials, c(6L, 3L))
+})
+
+test_that("rt_summary(.by = ) applies min_trials within each cell", {
+  out <- rt_summary(by_rt, by_correct, .by = by_cell, min_trials = 4)
+  expect_equal(out$mean_rt, c(3.6 / 6, NA_real_))
+  expect_equal(out$var_rt, c(0.64 / 5, NA_real_))
+  expect_equal(out$n_trials, c(6L, 3L))
+  expect_equal(out$n_upper, c(4L, 3L))
+})
+
+test_that("rt_summary(.by = ) takes weights per cell and counts every trial", {
+  out <- rt_summary(by_rt, by_correct,
+    weights = c(1, 1, 1, 0, 0, 1, 1, 1, 1), .by = by_cell, min_trials = 2
+  )
+  expect_equal(out$mean_rt, c(0.5, 1.8 / 3))
+  expect_equal(out$var_rt, c(0.02 / 3, 0.065 / 2))
+  expect_equal(out$n_upper, c(4L, 3L))
+  expect_equal(out$n_trials, c(6L, 3L))
+})
+
+test_that("a cell whose weights are all zero gives NA moments, not an error", {
+  out <- rt_summary(by_rt, by_correct,
+    weights = c(1, 1, 1, 1, 1, 1, 0, 0, 0), .by = by_cell, min_trials = 2
+  )
+  expect_equal(out$mean_rt, c(3.6 / 6, NA_real_))
+  expect_equal(out$var_rt, c(0.64 / 5, NA_real_))
+  expect_equal(out$n_upper, c(4L, 3L))
+  expect_equal(out$n_trials, c(6L, 3L))
+
+  msg <- "'weights' must include at least one positive value."
+  expect_error(
+    rt_summary(
+      by_rt[7:9], by_correct[7:9],
+      weights = c(0, 0, 0), min_trials = 2
+    ),
+    msg,
+    fixed = TRUE
+  )
+  expect_error(
+    rt_summary(by_rt, by_correct, weights = rep(0, 9), .by = by_cell),
+    msg,
+    fixed = TRUE
+  )
+})
+
+test_that("trials with a missing key form one last row, without a warning", {
+  key <- by_cell
+  key[c(1, 7)] <- NA
+  expect_no_warning(
+    out <- rt_summary(by_rt, by_correct, .by = key, min_trials = 2)
+  )
+  expect_equal(nrow(out), 3L)
+  expect_equal(out$.group, c("A", "B", NA))
+  expect_equal(out$mean_rt, c(0.64, 0.675, 0.425))
+  expect_equal(out$var_rt, c(0.148, 0.03125, 0.00125))
+  expect_equal(out$n_upper, c(3L, 2L, 2L))
+  expect_equal(out$n_trials, c(5L, 2L, 2L))
+  expect_equal(sum(out$n_trials), 9L)
+})
+
+test_that("rt_summary(.by = ) takes a list and a data frame of keys", {
+  as_list <- rt_summary(by_rt, by_correct,
+    .by = list(by_cell, by_half), min_trials = 1
+  )
+  expect_equal(names(as_list)[1:2], c(".group1", ".group2"))
+  expect_equal(nrow(as_list), 4L)
+  expect_equal(as_list$.group1, c("A", "A", "B", "B"))
+  expect_equal(as_list$.group2, c(1, 2, 1, 2))
+  expect_equal(as_list$mean_rt, c(0.4, 0.8, 0.45, 0.675))
+  expect_equal(as_list$var_rt, c(0.01, 0.19, NA, 0.03125))
+  expect_equal(as_list$n_trials, c(3L, 3L, 1L, 2L))
+  expect_equal(as_list$n_upper, c(2L, 2L, 1L, 2L))
+
+  cell <- by_cell
+  half <- by_half
+  as_frame <- rt_summary(by_rt, by_correct,
+    .by = data.frame(cell, half), min_trials = 1
+  )
+  expect_equal(names(as_frame)[1:2], c("cell", "half"))
+  expect_equal(as_frame$mean_rt, as_list$mean_rt)
+})
+
+test_that("rt_summary(.by = ) names unnamed keys .group and .group1", {
+  expect_equal(
+    names(rt_summary(by_rt, .by = by_cell, min_trials = 2))[1],
+    ".group"
+  )
+  expect_equal(
+    names(rt_summary(by_rt, .by = list(by_cell), min_trials = 2))[1],
+    ".group1"
+  )
+})
+
+test_that("rows follow factor levels, and a level without trials has no row", {
+  key <- factor(by_cell, levels = c("B", "A", "C"))
+  out <- rt_summary(by_rt, by_correct, .by = key, min_trials = 2)
+  expect_equal(nrow(out), 2L)
+  expect_equal(as.character(out$.group), c("B", "A"))
+  expect_equal(levels(out$.group), c("B", "A", "C"))
+  expect_equal(out$n_trials, c(3L, 6L))
+})
+
+test_that("a numeric key keeps its type and sorts numerically", {
+  key <- c(10, 10, 10, 10, 10, 10, 2, 2, 2)
+  out <- rt_summary(by_rt, by_correct, .by = key, min_trials = 2)
+  expect_type(out$.group, "double")
+  expect_equal(out$.group, c(2, 10))
+  expect_equal(out$n_trials, c(3L, 6L))
+})
+
+test_that("a cell without a response time has a row with NA moments", {
+  rt <- by_rt
+  rt[7:9] <- NA
+  out <- rt_summary(rt, by_correct, .by = by_cell, min_trials = 2)
+  expect_equal(nrow(out), 2L)
+  expect_identical(out$n_trials, c(6L, 0L))
+  expect_identical(out$n_upper, c(4L, 0L))
+  expect_identical(out$mean_rt[2], NA_real_)
+  expect_identical(out$var_rt[2], NA_real_)
+  expect_equal(out$mean_rt[1], 3.6 / 6)
+})
+
+test_that("rt_summary(.by = ) refuses key names that clash", {
+  cell <- by_cell
+  expect_error(
+    rt_summary(by_rt, by_correct, .by = data.frame(n_trials = cell)),
+    "n_trials"
+  )
+  expect_error(
+    rt_summary(by_rt, by_correct, .by = list(a = cell, a = cell)),
+    "'a'"
+  )
+  expect_error(
+    rt_summary(by_rt, by_correct,
+      version = "4par", .by = data.frame(mean_rt_upper = cell)
+    ),
+    "mean_rt_upper"
+  )
+  expect_no_error(
+    rt_summary(by_rt, by_correct,
+      version = "4par", .by = data.frame(mean_rt = cell), min_trials = 2
+    )
+  )
+})
+
+test_that("rt_summary(.by = ) errors on a .by of the wrong shape", {
+  expect_error(rt_summary(by_rt, by_correct, .by = list()))
+  expect_error(rt_summary(by_rt, by_correct, .by = by_cell[1:8]))
+})
+
+test_that("without .by the call and its signature are as before", {
+  expect_identical(
+    rt_summary(by_rt, by_correct, min_trials = 2),
+    rt_summary(by_rt, by_correct, .by = NULL, min_trials = 2)
+  )
+  expect_equal(
+    utils::tail(names(formals(rt_summary)), 4),
+    c("weights", "min_trials", ".by", "...")
+  )
+  expect_false(".group" %in% names(rt_summary(by_rt, min_trials = 2)))
+})
+
+by_mix <- list(
+  a = c(
+    0.21, 0.301, 0.342, 0.367, 0.319, 0.321, 0.49, 0.395, 0.422, 0.703,
+    0.445, 0.802, 0.719, 0.441, 0.653, 0.457, 0.325, 0.377, 0.406, 0.521,
+    0.502, 0.485, 0.564, 0.287, 0.559, 0.426, 0.491, 0.471, 0.318, 0.379
+  ),
+  b = c(
+    0.546, 0.953, 0.77, 0.721, 0.639, 0.609, 1.05, 0.503, 0.705, 0.827,
+    1.135, 0.58, 0.67, 0.468, 0.646, 0.644, 1.188, 0.911, 0.767, 1.026,
+    0.676, 0.739, 0.842, 1.346, 0.954, 0.877, 0.428, 0.828, 0.785, 3.9
+  ),
+  c = c(
+    0.562, 0.576, 0.646, 0.678, 0.604, 0.766, 0.691, 0.776, 0.801, 0.677,
+    0.625, 0.416, 0.456, 0.423, 0.336, 0.369, 0.42, 0.464, 0.539, 1.135,
+    0.608, 0.55, 0.554, 0.488, 0.433, 0.5, 0.495, 0.501, 0.321, 0.655
+  )
+)
+
+test_that("the mixture's contaminant bounds are resolved per cell", {
+  skip_on_cran()
+  rt <- unlist(by_mix, use.names = FALSE)
+  g <- rep(c("a", "b", "c"), each = 30)
+  out <- rt_summary(rt, method = "mixture", .by = g, min_trials = 10)
+
+  for (k in seq_along(by_mix)) {
+    alone <- rt_summary(by_mix[[k]], method = "mixture", min_trials = 10)
+    expect_equal(out$mean_rt[k], alone$mean_rt)
+    expect_equal(out$var_rt[k], alone$var_rt)
+    expect_equal(out$contaminant_prop[k], alone$contaminant_prop)
+  }
+
+  pooled <- rt_summary(by_mix$b,
+    method = "mixture", bound = c(min(rt), max(rt)), min_trials = 10
+  )
+  expect_gt(abs(out$contaminant_prop[2] - pooled$contaminant_prop), 1e-3)
+})
+
+count_warnings <- function(expr) {
+  seen <- character()
+  value <- withCallingHandlers(expr, warning = function(w) {
+    seen <<- c(seen, conditionMessage(w))
+    invokeRestart("muffleWarning")
+  })
+  list(value = value, warnings = seen)
+}
+
+test_that("the mixture's fallback is one warning per call with .by", {
+  skip_on_cran()
+  rt <- c(by_mix$a, by_mix$b, by_mix$c[1:5])
+  g <- rep(c("a", "b", "c"), c(30, 30, 5))
+  res <- count_warnings(
+    rt_summary(rt, method = "mixture", maxit = 1, .by = g, min_trials = 10)
+  )
+  expect_length(res$warnings, 1L)
+  expect_match(res$warnings, "in 2 of 3 cells", fixed = TRUE)
+
+  alone <- rt_summary(by_mix$a, method = "robust", min_trials = 10)
+  expect_equal(res$value$mean_rt[1], alone$mean_rt)
+  expect_equal(res$value$var_rt[1], alone$var_rt)
+  expect_identical(res$value$mean_rt[3], NA_real_)
+})
+
+test_that("without .by the fallback warns as before, once per boundary", {
+  skip_on_cran()
+  rt <- c(by_mix$a, by_mix$b)
+  response <- rep(c(1, 0), 30)
+  res <- count_warnings(
+    rt_summary(rt, response,
+      method = "mixture", version = "4par", maxit = 1, min_trials = 10
+    )
+  )
+  expect_length(res$warnings, 2L)
+  expect_true(all(res$warnings == paste(
+    "The mixture fit did not converge;", "using robust moments instead."
+  )))
+})
+
+test_that("the units warning is given once per call with .by", {
+  withr::local_options(rtprep.unit_warning_interval = 0)
+  rt <- by_rt * 1000
+  res <- count_warnings(
+    rt_summary(rt, by_correct, .by = by_cell, min_trials = 2)
+  )
+  expect_length(res$warnings, 1L)
+})
+
+test_that("rt_summary(.by = ) agrees with reframe() over the same cells", {
+  skip_if_not_installed("dplyr")
+  skip_on_cran()
+  keys <- rt_example[c("id", "condition")]
+  methods <- c("simple", "robust", "trimmed", "winsorized", "mixture")
+  for (m in methods) {
+    for (v in c("3par", "4par")) {
+      via_by <- rt_summary(rt_example$rt, rt_example$response,
+        method = m, version = v, min_trials = 5, .by = keys
+      )
+      via_reframe <- dplyr::reframe(
+        rt_example,
+        rt_summary(rt, response, method = m, version = v, min_trials = 5),
+        .by = c(id, condition)
+      )
+      via_reframe <- dplyr::arrange(via_reframe, id, condition)
+      expect_equal(
+        as.data.frame(via_by), as.data.frame(via_reframe),
+        ignore_attr = TRUE, info = paste(m, v)
+      )
+    }
+  }
+})
+
+test_that("a dplyr::pick() of the keys works inside reframe()", {
+  skip_if_not_installed("dplyr")
+  out <- dplyr::reframe(
+    rt_example,
+    rt_summary(rt, response, .by = dplyr::pick(id, condition), min_trials = 5)
+  )
+  expect_equal(names(out)[1:2], c("id", "condition"))
+})
+
+test_that("a 4par .by call warns once, counting cells", {
+  skip_on_cran()
+  rt <- c(by_mix$a, by_mix$b)
+  response <- rep(c(1, 0), 30)
+  g <- rep(c("a", "b"), each = 30)
+  res <- count_warnings(
+    rt_summary(rt, response,
+      method = "mixture", version = "4par", maxit = 1, .by = g,
+      min_trials = 10
+    )
+  )
+  expect_length(res$warnings, 1L)
+  expect_match(res$warnings, "in 2 of 2 cells", fixed = TRUE)
+  expect_type(res$value$n_trials, "integer")
+  expect_type(res$value$n_upper, "integer")
+})
+
+test_that("weights positive only on trials without a time still error", {
+  msg <- "'weights' must include at least one positive value."
+  expect_error(
+    rt_summary(c(NA, 0.5, 0.6), weights = c(1, 0, 0), min_trials = 1),
+    msg,
+    fixed = TRUE
+  )
+  expect_error(
+    rt_summary(c(NA, 0.5, 0.6),
+      weights = c(1, 0, 0), .by = c("a", "a", "b"), min_trials = 1
+    ),
+    msg,
+    fixed = TRUE
+  )
+})
+
+test_that("trim is applied within each cell with .by", {
+  rt <- c(0.1, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 2.0, 0.5, 0.6, 0.7, 0.8)
+  g <- rep(c("a", "b"), c(10, 4))
+  out <- rt_summary(rt,
+    method = "trimmed", trim = 0.1, .by = g, min_trials = 4
+  )
+  # cell a drops one trial from each end (0.1 and 2.0); cell b, with four
+  # trials, drops none
+  expect_equal(out$mean_rt, c(5.2 / 8, 0.65))
+  expect_gt(abs(out$mean_rt[1] - 7.3 / 10), 0.05)
 })

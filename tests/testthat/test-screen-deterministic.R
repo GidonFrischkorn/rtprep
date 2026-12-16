@@ -149,7 +149,7 @@ test_that("the modified rule peels one trial at a time until it stops", {
 
 test_that("the modified rule always terminates and never empties the sample", {
   # the n < 5 guard means at most two trials can go once five remain
-  set.seed(11)
+  withr::local_seed(11)
   for (n in 5:12) {
     rt <- c(stats::rgamma(n - 2, shape = 4, rate = 12) + 0.15, 5, 9)
     out <- rt_screen(rt, rule = rule_recursive("modified"))
@@ -229,8 +229,8 @@ test_that("rule_ewma() cuts where accuracy departs from chance", {
 test_that("rule_ewma() overshoots the elbow, and by less as lambda grows", {
   # the average needs several above-chance trials to clear the limit, so the
   # cutoff lands past the point where accuracy actually rose. This is inherent
-  # to the control chart, is documented in ?rule_ewma, and is the specificity
-  # cost Study 1 measures -- pin it down rather than let it drift.
+  # to the control chart, is documented in ?rule_ewma, and is a cost in
+  # specificity -- pin it down rather than let it drift.
   d <- ewma_fixture()
   flagged <- vapply(c(0.01, 0.05, 0.10, 0.20), function(lam) {
     sum(!rt_screen(

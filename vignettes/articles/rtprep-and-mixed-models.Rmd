@@ -1,0 +1,415 @@
+---
+title: "Before a mixed model: lme4 and brms"
+---
+
+```{r, include = FALSE}
+has <- function(pkg) requireNamespace(pkg, quietly = TRUE)
+can_run <- has("dplyr") && has("lme4")
+has_brms <- can_run && has("brms")
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = can_run)
+# CI must fail rather than publish a page whose chunks silently did not run;
+# a local build without brms says so on the page instead.
+if (nzchar(Sys.getenv("CI"))) stopifnot(can_run, has_brms)
+```
+
+```{r missing-notice, eval = !has_brms, echo = FALSE, results = "asis"}
+cat(
+  "*This page was built without",
+  paste(c("lme4", "brms")[!c(has("lme4"), has("brms"))], collapse = " and "),
+  "installed, so the chunks that need",
+  if (has("lme4") == has("brms")) "them" else "it",
+  "are not run.*"
+)
+```
+
+A mixed model of response times is fitted to trials, so every decision about
+which trials to keep is made before the model sees them. This page follows
+that decision through `lme4` and `brms`: on which scale a criterion is
+evaluated, how much the fixed effect depends on the rule, what screening on a
+fitted model's residuals involves, and what the data have to look like for
+`brms` to accept them. Nothing here recommends a rule. The page shows what
+each choice does to the trials and to the estimate. Every number in the prose
+is computed when the page is built; quotations and statements about `brms` say
+where they come from.
+
+```{r setup, message = FALSE, warning = FALSE}
+library(rtprep)
+library(dplyr)
+library(lme4)
+```
+
+The data are a simulated study from `r_contaminated_simulation()`, so the
+contaminants are labelled. The page does not use the labels. There are 30
+participants, two conditions (`hard` and `easy`, with a higher drift in `easy`)
+and 60 trials per participant and condition. `rate` is each participant's
+probability of a contaminant trial, drawn here between .02 and .12, and
+`process = "mixed"` mixes the three contaminant processes: leading-edge
+anticipations, delayed start-ups and informationless responses. The data frame has
+`id`, `condition`, `trial`, `rt` in seconds, `response` (1 for a correct
+response, 0 for an error), the labels and the generating values; `drift`,
+`bound` and `ndt` are the diffusion model's drift rate, boundary separation
+and non-decision time (`?r_contaminated_simulation` has the rest).
+
+```{r study}
+set.seed(2026)
+study <- r_contaminated_simulation(
+  n_participants = 30, n_trials = 60,
+  conditions = list(hard = list(), easy = list(drift = 0.5)),
+  rate = function(n) runif(n, 0.02, 0.12),
+  par = list(
+    drift = function(n) rnorm(n, 1.5, 0.2),
+    bound = function(n) rnorm(n, 1.2, 0.1),
+    ndt = function(n) rnorm(n, 0.3, 0.03)
+  ),
+  process = "mixed"
+)
+study$log_rt <- log(study$rt)
+cells <- study[c("id", "condition")] # one cell per participant and condition
+```
+
+## The scale a criterion is evaluated on
+
+`rule_sd(2.5)` flags a trial more than 2.5 standard deviations from the mean
+and `rule_mad(2.5)` more than 2.5 median absolute deviations from the median,
+each computed within the cells that `.by` names (a vector or a data frame of
+grouping columns; here `cells`). Both take a `transform`: the
+location and spread are computed on seconds (`"none"`), on log response times (`"log"`) or on speed,
+1/rt (`"inverse"`). The bounds that `screen_fits()` reports stay in seconds
+whichever scale was used. `rule_cutoff()` and `rule_mixture()` have no
+`transform`; a cutoff is always in seconds. The same multiplier flags different
+trials on different scales, because a criterion that is symmetric on one scale
+is not symmetric on another. `screen_compare()` puts the decisions side by side
+before any model is fitted. "Dropped" is the share of trials flagged; the
+Jaccard index is the trials two rules both flag divided by the trials either
+flags; `n_only_x` and `n_only_y` count the trials only the first or only the
+second rule of a row flags:
+
+```{r scale}
+scales <- list(
+  "SD 2.5, seconds" = rule_sd(2.5),
+  "SD 2.5, log"     = rule_sd(2.5, transform = "log"),
+  "SD 2.5, speed"   = rule_sd(2.5, transform = "inverse"),
+  "MAD 2.5, log"    = rule_mad(2.5, transform = "log")
+)
+cmp <- screen_compare(study$rt, scales, .by = cells)
+cmp
+cmp$agreement[c("rule_x", "rule_y", "n_only_x", "n_only_y", "n_both", "jaccard")]
+```
+
+```{r scale-numbers, include = FALSE}
+pair <- function(x, y) {
+  a <- cmp$agreement
+  a[(a$rule_x == x & a$rule_y == y) | (a$rule_x == y & a$rule_y == x), ]
+}
+sec_log <- pair("SD 2.5, seconds", "SD 2.5, log")
+sec_speed <- pair("SD 2.5, seconds", "SD 2.5, speed")
+speed_fast <- sum(cmp$reason[, "SD 2.5, speed"] %in% "too_fast")
+speed_slow <- sum(cmp$reason[, "SD 2.5, speed"] %in% "too_slow")
+```
+
+On seconds and on log the SD rule flags `r sec_log$n_both` trials in common,
+seconds alone flags `r sec_log$n_only_x` and log alone `r sec_log$n_only_y`
+(Jaccard `r round(sec_log$jaccard, 2)`). On speed the same multiplier flags
+both tails: `r speed_fast` of the trials it flags are too fast and
+`r speed_slow` too slow, and it shares `r sec_speed$n_both` of its `r sec_speed$n_both + sec_speed$n_only_y`
+trials with the seconds rule (Jaccard `r round(sec_speed$jaccard, 2)`). The rule `r names(which.max(colSums(!cmp$keep)))` flags the most
+trials, `r max(colSums(!cmp$keep))` in all.
+
+Which scale to screen on, given the scale the model uses, is not settled on
+this page. The comparison shows what each option does to the trials; whether
+a criterion should match the model's scale is an open question.
+
+## A sensitivity analysis with `lmer()`
+
+Fitting the same model under several rules needs no helper. `rt_keep()`
+returns the logical vector of kept trials (`rule_none()` keeps all), so the
+loop is a function that screens, fits and returns the row of a table. The
+model has a random intercept per participant. The criteria are evaluated on the
+scale each rule names, while every model here is fitted to log response times.
+
+```{r sensitivity}
+rules <- list(
+  "no screen"       = rule_none(),
+  "cutoff 0.3-3 s"  = rule_cutoff(0.3, 3),
+  "SD 2.5, seconds" = rule_sd(2.5),
+  "SD 2.5, log"     = rule_sd(2.5, transform = "log"),
+  "MAD 2.5, log"    = rule_mad(2.5, transform = "log")
+)
+
+fit_under <- function(rule) {
+  kept <- rt_keep(study$rt, rule, .by = cells, quiet = TRUE)
+  fit <- lmer(log_rt ~ condition + (1 | id), data = study[kept, ])
+  coefs <- summary(fit)$coefficients["conditioneasy", ]
+  data.frame(
+    n_kept = sum(kept), estimate = coefs[["Estimate"]],
+    se = coefs[["Std. Error"]], singular = isSingular(fit)
+  )
+}
+sensitivity <- do.call(rbind, lapply(rules, fit_under))
+sensitivity[c("estimate", "se")] <- round(sensitivity[c("estimate", "se")], 4)
+sensitivity
+```
+
+The estimate is the `easy` minus `hard` difference in log response time,
+negative because `easy` is faster. This
+page reports its range across the rules and does not pick a rule: the estimate
+runs from `r round(min(sensitivity$estimate), 4)` to
+`r round(max(sensitivity$estimate), 4)`, a spread of
+`r round(diff(range(sensitivity$estimate)), 4)`, and the standard error from
+`r round(min(sensitivity$se), 4)` to `r round(max(sensitivity$se), 4)`, a spread
+of `r round(diff(range(sensitivity$se)), 4)`. What the change in standard error
+means is left open here. In a report, give every rule that was tried and say
+which was fixed before the models were fitted.
+
+## Trimming on the residuals of a model
+
+A routine established in the mixed-model literature fits the model, removes the
+trials whose standardised residual exceeds 2.5 in absolute value, and refits.
+Standardised means centred and divided by one standard deviation over all the
+model's residuals, as `scale(resid(fit))` computes; it is not `rstandard()`.
+Baayen and Milin (2010, pp. 17 to 18) describe it for response times, after a
+mild first screen; the page cites them for the procedure and not for its
+properties. They apply it only where the model fit shows stress: "If there is no
+evidence for stress in the model fit, then removal of outliers is not necessary
+and should not be carried out" (p. 18). The rule does not check that condition.
+The model is fitted to the trials the cutoff kept, and `scr` below covers all
+`r nrow(study)` trials of `study`, one row each:
+
+```{r residual-fit}
+stage1 <- rule_cutoff(0.3, 3)
+keep1 <- rt_keep(study$rt, stage1, quiet = TRUE)
+fit1 <- lmer(log_rt ~ condition + (1 | id), data = study[keep1, ])
+
+qqnorm(residuals(fit1), main = "Residuals of the first fit", asp = 1)
+qqline(residuals(fit1))
+```
+
+`rule_residual()` is the removal step only. It takes the fitted model, and
+`keep` says which rows of `study` the model was fitted to, so that each
+residual is matched to its trial. `rule_then()`
+puts it after the cutoff, so that the one screen object carries both stages:
+
+```{r residual-screen}
+staged <- rule_then(stage1, rule_residual(fit1, 2.5, keep = keep1))
+scr <- rt_screen(study$rt, staged)
+scr
+```
+
+`.keep` marks the trials to keep, `.prob` is the probability that a trial came
+from the decision process (0 or 1 for these rules) and `.reason` says why a
+trial was dropped: `too_fast` comes from the cutoff stage and `outliers` from
+the residual stage.
+
+The refit is yours; `rtprep` does not refit the model. A refit on the trials that remain computes its standard
+errors and p values as if those trials had not been chosen by looking at the
+model, and `rtprep` does not correct for that. The report lists its own references;
+`toBibtex(scr)` returns them as BibTeX.
+
+```{r residual-refit}
+fit2 <- update(fit1, data = study[scr$.keep, ])
+rbind(
+  first_fit = c(n = nobs(fit1), summary(fit1)$coefficients["conditioneasy", 1:2]),
+  refit     = c(n = nobs(fit2), summary(fit2)$coefficients["conditioneasy", 1:2])
+)
+report_screening(scr)
+```
+
+The report names the model's class and formula, the criterion, and the number of
+trials the model was fitted to; it does not say that you refitted.
+
+For a brms model the rule screens the `Estimate` column of `residuals(fit)`,
+observed minus fitted; the page does not fit one. The call has the same form:
+
+```{r brms-residual, eval = FALSE}
+rule_residual(fit, 2.5, keep = keep)
+```
+
+## Preparing the data for `brms`
+
+The `brm()` calls on this page are shown and not run (their chunk is marked
+`eval = FALSE`): nothing here compiles or
+samples. What does run is `brms::make_standata()`, which builds the data list
+that `brm()` would hand to Stan, so a formula and a data frame that it accepts
+are at least well formed. Three families come up for response times:
+
+```{r kept}
+kept <- study[scr$.keep, ]
+```
+
+```{r brm-calls, eval = FALSE}
+library(brms)
+
+brm(rt ~ condition + (1 | id), data = kept, family = lognormal())
+brm(rt ~ condition + (1 | id), data = kept, family = shifted_lognormal())
+brm(rt | dec(response) ~ condition + (1 | id), data = kept, family = wiener())
+```
+
+```{r standata, eval = has_brms}
+prepared <- list(
+  lognormal = brms::make_standata(
+    rt ~ condition + (1 | id), data = kept, family = brms::lognormal()
+  ),
+  shifted_lognormal = brms::make_standata(
+    rt ~ condition + (1 | id), data = kept, family = brms::shifted_lognormal()
+  ),
+  wiener = brms::make_standata(
+    rt | dec(response) ~ condition + (1 | id), data = kept,
+    family = brms::wiener()
+  )
+)
+vapply(prepared, function(sd) sd$N, numeric(1))
+```
+
+`N` is the number of trials in the data list; the call fails when a formula,
+family and data frame do not fit together. `dec(response)` tells the Wiener
+model which boundary each response reached. `rtprep` reads `response` as
+accuracy, and here the generator's drift is positive, so a correct response is
+also the upper boundary and the same column serves both. In data where the
+upper boundary is not the correct response, `dec()` needs the boundary
+coding, which is a different column from the accuracy `rtprep` reads.
+
+### Weights
+
+With `rt | weights(.prob)`, `brms` multiplies each trial's log density by its
+probability of coming from the decision process. A trial with weight 0 still
+sets the upper bound of `ndt`. A deterministic rule has a `.prob` of 0 or 1;
+`rule_mixture()`, which fits a mixture of the decision process and a
+contaminant process in each cell, returns fractions. Passing every trial with its weight, and
+not only the kept ones, shows the 0/1 case in `brms`, and the quantiles show
+the fractions of the mixture rule:
+
+```{r weights, eval = has_brms}
+study$w_cutoff <- rt_screen(study$rt, rule_cutoff(0.3, 3))$.prob
+study$w_mixture <- rt_screen(study$rt, rule_mixture(), .by = cells)$.prob
+
+weighted <- brms::make_standata(
+  rt | weights(w_cutoff) ~ condition + (1 | id), data = study,
+  family = brms::shifted_lognormal()
+)
+round(c(
+  trials_passed = weighted$N, weight_0 = sum(weighted$weights == 0),
+  min_rt_passed = min(weighted$Y),
+  min_rt_with_weight = min(weighted$Y[weighted$weights > 0])
+), 3)
+round(quantile(study$w_mixture, c(0, 0.05, 0.5, 1)), 3)
+```
+
+### The bound on `ndt`
+
+For `shifted_lognormal()` and `wiener()`, `brms` sets the upper bound of `ndt`
+to the minimum response time in the data it receives. This was checked in the
+Stan code `make_stancode()` generates for brms `r if (has_brms) as.character(packageVersion("brms"))`
+and is not claimed for other versions or models:
+
+```{r ndt-bound, eval = has_brms}
+code <- strsplit(brms::make_stancode(
+  rt ~ condition + (1 | id), data = kept, family = brms::shifted_lognormal()
+), "\n")[[1]]
+grep("min_Y|ndt;", code, value = TRUE)
+```
+
+The `min_Y` line is the bound; `ndt` is the non-decision time. The screen
+therefore sets the bound: the minimum of the response times that
+`brms` receives is `r round(min(kept$rt), 4)` s after the two-stage screen and
+`r round(min(study$rt), 4)` s in the unscreened data.
+
+### Truncation
+
+Data cut at fixed bounds are truncated data (Ulrich & Miller, 1994; Henrich &
+Klauer, 2026) and `brms` can model that for `lognormal()` and
+`shifted_lognormal()`, not for `wiener()`. The formula takes the bounds,
+`rt | trunc(lb = 0.3, ub = 3)`. The check below passes the kept trials, which
+the screen has already cut at 0.3 and 3 seconds, so it only shows which
+formulas `brms` accepts:
+
+```{r trunc, eval = has_brms}
+accepted <- function(family, formula) {
+  tryCatch(
+    {
+      brms::make_standata(formula, data = kept, family = family)
+      "accepted"
+    },
+    error = function(e) conditionMessage(e)
+  )
+}
+c(
+  lognormal = accepted(
+    brms::lognormal(), rt | trunc(lb = 0.3, ub = 3) ~ condition + (1 | id)
+  ),
+  shifted_lognormal = accepted(
+    brms::shifted_lognormal(), rt | trunc(lb = 0.3, ub = 3) ~ condition + (1 | id)
+  ),
+  wiener = accepted(
+    brms::wiener(),
+    rt | trunc(lb = 0.3, ub = 3) + dec(response) ~ condition + (1 | id)
+  )
+)
+```
+
+Ulrich and Miller (1994, p. 35) note that truncation at fixed bounds does not
+depend on the response times in the sample, whereas a criterion in standard
+deviations from the mean does. What to do about a criterion that does depend
+on the sample is not answered here.
+
+### Starting values
+
+EZ estimates (the closed-form diffusion estimates of `ez_ddm()`) from the
+screened data can serve as starting values for a `brms` fit; check that the EZ
+`ndt` lies below the fastest kept response time first (a response faster than
+`ndt` has zero density under a shifted response time distribution, so a
+starting `ndt` at or above the fastest kept response time is an impossible
+start). `rt_summary()` with `.by` returns each condition's mean, variance and
+counts, the inputs of `ez_ddm()`, and the check is one comparison:
+
+```{r ez}
+by_condition <- rt_summary(kept$rt, kept$response, .by = kept["condition"])
+ez <- ez_ddm(
+  by_condition$mean_rt, by_condition$var_rt,
+  n_trials = by_condition$n_trials, n_upper = by_condition$n_upper
+)
+cbind(condition = by_condition$condition, round(ez[c("drift", "bound", "ndt")], 3))
+ez$ndt < min(kept$rt)
+```
+
+`TRUE` means the check is passed. It is passed in `r sum(ez$ndt < min(kept$rt))` of the
+`r nrow(ez)` conditions: the fastest kept response time is
+`r round(min(kept$rt), 4)` s. Where the check fails, the EZ `ndt` lies above the
+bound `brms` places on `ndt` (the `min_Y` line above), so it cannot serve as a
+starting value for `ndt` as it stands.
+
+## What to report
+
+The Methods paragraph for a mixed-model analysis names the screen, its scale
+and the number of trials it removed, as `report_screening()` writes it. For a
+rule on a transformed scale it says so:
+
+```{r report}
+report_screening(
+  rt_screen(study$rt, rule_sd(2.5, transform = "log"), .by = cells)
+)
+```
+
+Report the model's formula and family, and whether weights or truncation were used, beside the screen.
+
+## Versions this page was built against
+
+```{r versions}
+pkg_version <- function(pkg) {
+  if (requireNamespace(pkg, quietly = TRUE)) as.character(packageVersion(pkg)) else "not installed"
+}
+vapply(c("rtprep", "lme4", "brms"), pkg_version, character(1))
+```
+
+## References
+
+Baayen, R. H., & Milin, P. (2010). Analyzing reaction times. *International
+Journal of Psychological Research*, *3*(2), 12-28.
+<https://doi.org/10.21500/20112084.807>
+
+Henrich, F., & Klauer, K. C. (2026). Modeling truncated and censored data with
+the diffusion model in Stan. *Behavior Research Methods*, *58*, 42.
+<https://doi.org/10.3758/s13428-025-02822-z>
+
+Ulrich, R., & Miller, J. (1994). Effects of truncation on reaction time
+analysis. *Journal of Experimental Psychology: General*, *123*(1), 34-80.
+<https://doi.org/10.1037/0096-3445.123.1.34>

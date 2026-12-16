@@ -25,7 +25,9 @@ reference:
       - rt_screen
       - rt_keep
       - screen_fits
+      - screen_counts
       - rules
+      - rule_residual
       - rtprep_screen
   - title: Combining rules
     desc: >
@@ -34,6 +36,13 @@ reference:
     contents:
       - rules_compose
       - rule_hierarchical
+  - title: Participant-level exclusion
+    desc: >
+      Which participants to exclude, decided from the same vectors and
+      reported with counts.
+    contents:
+      - screen_participants
+      - participant_criteria
   - title: Reporting
     desc: >
       The Methods paragraph a screen owes a reader, written from the screen
@@ -41,9 +50,14 @@ reference:
     contents:
       - report_screening
       - rtprep_report
+      - plan_residual
   - title: Aggregation and estimation
-    desc: From surviving trials to EZ-diffusion inputs and parameters.
+    desc: >
+      From surviving trials to descriptive statistics per cell, and to
+      EZ-diffusion inputs and parameters; `rt_summary()` returns the inputs
+      for every cell at once with `.by`.
     contents:
+      - rt_describe
       - rt_summary
       - adjust_accuracy
       - ez_ddm
@@ -60,6 +74,7 @@ reference:
       so a screen can be scored and read against perfect exclusion.
     contents:
       - r_contaminated
+      - r_contaminated_simulation
       - rule_oracle
   - title: Extending rtprep
     desc: Adding a screening rule of your own, from a function or from a method.
@@ -90,3 +105,9 @@ articles:
     navbar: Ecosystem
     contents:
       - articles/rtprep-and-bmm
+  - title: Workflows
+    navbar: Workflows
+    contents:
+      - articles/rtprep-and-tidyverse
+      - articles/rtprep-and-mixed-models
+      - articles/rtprep-and-easystats

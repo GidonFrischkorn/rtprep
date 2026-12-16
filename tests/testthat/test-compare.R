@@ -285,3 +285,80 @@ test_that("screen_compare() forwards the policy under its new name only", {
     screen_compare(rt, standard_rules(), keep = "threshold"), "unused argument"
   )
 })
+
+test_that("a reason named like a drops column does not overwrite it", {
+  rt <- compare_fixture()
+  clash <- function(reason) {
+    rule_custom("clash", function(rt) rt > 0.2, reason = reason)
+  }
+  reasons <- c("n_trials", "n_dropped", "prop_dropped", ".group", ".rule")
+  for (reason in reasons) {
+    cmp <- screen_compare(rt, list(clash = clash(reason)))
+    drops <- cmp$drops
+
+    expect_false(anyDuplicated(names(drops)) > 0L, info = reason)
+    expect_identical(drops$n_trials, length(rt), info = reason)
+    expect_identical(drops$n_dropped, sum(rt <= 0.2), info = reason)
+    # the count of trials flagged for the reason is still in the table
+    extra <- setdiff(names(drops), c(
+      ".rule", ".group", "n_trials", "n_dropped", "prop_dropped"
+    ))
+    expect_length(extra, 1L)
+    expect_identical(drops[[extra]], sum(rt <= 0.2), info = reason)
+  }
+  # an ordinary reason keeps its own name
+  expect_true("anticipations" %in% names(
+    screen_compare(rt, list(clash = clash("anticipations")))$drops
+  ))
+})
+
+test_that("missing trials are not counted as dropped by both rules", {
+  # 4 trials are missing; the two rules drop disjoint observed trials
+  rt <- c(NA, NA, NA, NA, 0.10, 0.12, 0.40, 0.45, 0.50, 0.55, 3.5, 4.0)
+  cmp <- screen_compare(rt, rules = list(
+    fast = rule_cutoff(0.18, Inf),
+    slow = rule_cutoff(0, 3)
+  ))
+  pair <- cmp$agreement
+  expect_equal(pair$agree, 4 / 8)
+  expect_equal(pair$jaccard, 0)
+  expect_equal(pair$n_only_x, 2L)
+  expect_equal(pair$n_only_y, 2L)
+  expect_equal(pair$n_both, 0L)
+
+  # the same as the comparison of the observed trials alone
+  alone <- screen_compare(rt[!is.na(rt)], rules = list(
+    fast = rule_cutoff(0.18, Inf),
+    slow = rule_cutoff(0, 3)
+  ))
+  expect_identical(pair, alone$agreement)
+})
+
+test_that("a trial missing for one rule only is left out of that pair", {
+  # the second rule reads the response, so it cannot use a trial without one
+  rt <- c(0.10, 0.40, 0.45, 0.50, 0.55, 3.5)
+  response <- c(1, 1, NA, 1, 1, 1)
+  needs <- rule_custom(
+    "needs", function(rt, response) rt < 3, needs_response = TRUE
+  )
+  cmp <- screen_compare(
+    rt, list(fast = rule_cutoff(0.18, Inf), needs = needs),
+    response = response
+  )
+  expect_identical(unname(cmp$reason[3, "needs"]), "missing")
+  pair <- cmp$agreement
+  # trial 3 is out; of the other five, fast drops trial 1 and needs trial 6
+  expect_equal(pair$agree, 3 / 5)
+  expect_equal(pair$n_only_x, 1L)
+  expect_equal(pair$n_only_y, 1L)
+  expect_equal(pair$n_both, 0L)
+})
+
+test_that("no trial seen by both rules gives no agreement", {
+  cmp <- screen_compare(
+    c(NA_real_, NA_real_), list(a = rule_none(), b = rule_none())
+  )
+  expect_true(is.na(cmp$agreement$agree))
+  expect_true(is.na(cmp$agreement$jaccard))
+  expect_identical(cmp$agreement$n_both, 0L)
+})

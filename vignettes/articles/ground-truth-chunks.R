@@ -60,16 +60,14 @@ traits$true_drift <- matched$drift * traits$ability
 summary(traits$rate)
 
 ## ---- gt-generate ----
-simulated <- bind_rows(lapply(seq_len(n_participants), function(i) {
-  trials <- r_contaminated(
-    n_trials,
-    par = list(
-      drift = traits$true_drift[i], bound = matched$bound, ndt = matched$ndt
-    ),
-    process = "mixed", mix = process_mix, rate = traits$rate[i]
-  )
-  data.frame(id = traits$id[i], trial = seq_len(n_trials), trials)
-}))
+simulated <- r_contaminated_simulation(
+  n_participants, n_trials,
+  rate = traits$rate,
+  par = list(
+    drift = traits$true_drift, bound = matched$bound, ndt = matched$ndt
+  ),
+  process = "mixed", mix = process_mix
+)
 table(simulated$process)
 
 ## ---- gt-compare ----

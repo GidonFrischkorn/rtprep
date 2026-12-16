@@ -416,14 +416,78 @@ test_that("fits is an empty data frame when every group key is missing", {
 
 # --- the returned object ----------------------------------------------------
 
-test_that("the return is a data.frame that dplyr verbs still handle", {
+test_that("the return is a data frame with one row per trial", {
   scr <- rt_screen(rt_example$rt, rule_mad(2.5), .by = rt_example$id)
   expect_s3_class(scr, "rtprep_screen")
   expect_s3_class(scr, "data.frame")
-  expect_true(is.data.frame(scr))
   expect_equal(nrow(scr), nrow(rt_example))
   expect_identical(class(as.data.frame(scr)), "data.frame")
   expect_null(attr(as.data.frame(scr), "fits"))
+})
+
+# The pipeline claim: inside a grouped verb the rule runs once per group, and
+# that must give the keep vector of the plain call with the same grouping.
+test_that("grouped dplyr verbs give the keep vector of the plain .by call", {
+  skip_if_not_installed("dplyr")
+  skip_if_not_installed("tibble")
+  d <- tibble::as_tibble(rt_example)
+  rule <- rule_mad(2.5)
+  plain_scr <- rt_screen(d$rt, rule, .by = list(d$id, d$condition))
+  plain <- plain_scr$.keep
+  # the grouping has to matter, or the comparison proves nothing
+  expect_false(identical(plain, rt_screen(d$rt, rule)$.keep))
+  expect_false(identical(plain, rt_screen(d$rt, rule, .by = d$id)$.keep))
+
+  by_arg <- dplyr::mutate(
+    d, kept = rt_screen(rt, rule)$.keep, .by = c(id, condition)
+  )
+  expect_identical(by_arg$kept, plain)
+
+  grouped <- dplyr::ungroup(dplyr::mutate(
+    dplyr::group_by(d, id, condition), kept = rt_screen(rt, rule)$.keep
+  ))
+  expect_identical(grouped$kept, plain)
+
+  packed <- dplyr::mutate(d, scr = rt_screen(rt, rule), .by = c(id, condition))
+  expect_identical(packed$scr$.keep, plain)
+  expect_identical(packed$scr$.prob, plain_scr$.prob)
+
+  filtered <- suppressMessages(dplyr::filter(
+    d, rt_keep(rt, rule), .by = c(id, condition)
+  ))
+  expect_equal(nrow(filtered), sum(plain))
+  expect_identical(filtered$trial, d$trial[plain])
+})
+
+test_that("reframe() returns the plain call's decisions, group by group", {
+  skip_if_not_installed("dplyr")
+  skip_if_not_installed("tibble")
+  d <- tibble::as_tibble(rt_example)
+  rule <- rule_mad(2.5)
+  plain <- rt_screen(d$rt, rule, .by = list(d$id, d$condition))$.keep
+  out <- dplyr::reframe(
+    d, trial = trial, rt_screen(rt, rule), .by = c(id, condition)
+  )
+  expect_equal(nrow(out), nrow(d))
+  # reframe() regroups the rows; match them back on their key
+  key_out <- paste(out$id, out$condition, out$trial)
+  key_in <- paste(d$id, d$condition, d$trial)
+  expect_identical(out$.keep[match(key_in, key_out)], plain)
+})
+
+test_that("data.table's := with by = gives the keep vector of the plain call", {
+  skip_if_not_installed("data.table")
+  dt <- data.table::as.data.table(rt_example)
+  rule <- rule_mad(2.5)
+  plain <- rt_screen(dt$rt, rule, .by = list(dt$id, dt$condition))$.keep
+  # data.table only evaluates `:=` for callers it knows to be data.table-aware;
+  # a test inside the package namespace is not, so the call runs in a child of
+  # the global environment.
+  env <- list2env(list(dt = dt, rule = rule), parent = globalenv())
+  eval(quote(
+    dt[, keep := rtprep::rt_screen(rt, rule)$.keep, by = .(id, condition)]
+  ), env)
+  expect_identical(dt$keep, plain)
 })
 
 test_that("the fits attribute survives column subsetting and not row subsetting", {
@@ -436,6 +500,90 @@ test_that("the fits attribute survives column subsetting and not row subsetting"
   expect_null(attr(rows, "fits"))
   expect_s3_class(rows, "rtprep_screen")
   expect_s3_class(utils::head(scr), "rtprep_screen")
+})
+
+test_that("dplyr::filter() drops the diagnostics like `[`, no wrong report", {
+  skip_if_not_installed("dplyr")
+  scr <- rt_screen(rt_example$rt, rule_mad(2.5), .by = rt_example$id)
+  kept <- dplyr::filter(scr, .keep)
+
+  expect_equal(nrow(kept), sum(scr$.keep))
+  expect_null(attr(kept, "fits"))
+  expect_identical(attr(kept, "rule"), attr(scr, "rule"))
+  expect_error(report_screening(kept), "lost its per-group diagnostics")
+  expect_match(
+    paste(utils::capture.output(print(kept)), collapse = " "),
+    "dropped by subsetting"
+  )
+  expect_null(attr(dplyr::slice_head(scr, n = 10), "fits"))
+  expect_null(attr(dplyr::slice(scr, c(1, 1)), "fits"))
+  # as many rows as before, but not the same rows: the counts no longer fit
+  expect_null(attr(dplyr::slice(scr, rep(1L, nrow(scr))), "fits"))
+
+  # rows that are all still there keep their table: a reorder
+  sorted <- dplyr::arrange(scr, .prob)
+  expect_identical(attr(sorted, "fits"), attr(scr, "fits"))
+  expect_identical(
+    report_screening(sorted, groups = "participant")$text,
+    report_screening(scr, groups = "participant")$text
+  )
+})
+
+test_that("rbind() of screens gives a plain data frame, says if rules differ", {
+  d <- rt_example[1:80, ]
+  by_sd <- rt_screen(d$rt, rule_sd(2.5))
+  by_mad <- rt_screen(d$rt, rule_mad(2.5))
+
+  expect_message(both <- rbind(by_sd, by_mad), "different rules")
+  expect_message(
+    rbind(by_sd, by_mad), "sd\\(2\\.5, mean, sd\\), sd\\(2\\.5, median, mad\\)"
+  )
+  expect_identical(class(both), "data.frame")
+  expect_equal(nrow(both), 160L)
+  expect_identical(names(both), names(as.data.frame(by_sd)))
+  expect_null(attr(both, "rule"))
+  expect_null(attr(both, "fits"))
+  expect_identical(both$.keep, c(by_sd$.keep, by_mad$.keep))
+
+  # one message per call, however many screens
+  msgs <- character()
+  withCallingHandlers(
+    rbind(by_sd, by_mad, by_sd),
+    message = function(m) {
+      msgs <<- c(msgs, conditionMessage(m))
+      invokeRestart("muffleMessage")
+    }
+  )
+  expect_length(msgs, 1L)
+
+  # the same rule twice has nothing to warn about, and is still a plain frame
+  expect_no_message(same <- rbind(by_sd, by_sd))
+  expect_identical(class(same), "data.frame")
+  expect_equal(nrow(same), 160L)
+
+  # a plain data frame after a screen joins it
+  expect_identical(class(rbind(by_sd, as.data.frame(by_sd))), "data.frame")
+
+  # the arguments of base rbind() for data frames still work, and are not
+  # mistaken for screens
+  plain <- rbind(by_sd, by_sd, make.row.names = FALSE)
+  expect_identical(rownames(plain), as.character(seq_len(160L)))
+  expect_equal(nrow(plain), 160L)
+  expect_identical(
+    rbind(by_sd, by_sd, stringsAsFactors = FALSE),
+    rbind(as.data.frame(by_sd), as.data.frame(by_sd))
+  )
+})
+
+test_that("dplyr::bind_rows() keeps the first screen's rule, as documented", {
+  skip_if_not_installed("dplyr")
+  skip_on_cran()
+  d <- rt_example[1:80, ]
+  by_sd <- rt_screen(d$rt, rule_sd(2.5))
+  by_mad <- rt_screen(d$rt, rule_mad(2.5))
+  bound <- dplyr::bind_rows(by_sd, by_mad)
+  expect_equal(nrow(bound), 160L)
+  expect_identical(attr(bound, "rule"), attr(by_sd, "rule"))
 })
 
 test_that("the screen carries the rule and the grouping it was run with", {
@@ -492,4 +640,61 @@ test_that("the probabilistic policy is named in the summary", {
     )
   })
   expect_match(paste(format(scr), collapse = " "), "probabilistic")
+})
+
+test_that("a bind_rows() of two screens is not reported, whatever their rules", {
+  skip_if_not_installed("dplyr")
+  withr::local_seed(21)
+  a <- r_contaminated(200, rate = 0.02)
+  b <- r_contaminated(300, rate = 0.3, process = "delay")
+  ida <- rep(paste0("a", 1:4), each = 50)
+  idb <- rep(paste0("b", 1:6), each = 50)
+  sa <- rt_screen(a$rt, rule_mad(2.5), .by = ida)
+  same <- dplyr::bind_rows(sa, rt_screen(b$rt, rule_mad(2.5), .by = idb))
+  other <- dplyr::bind_rows(sa, rt_screen(b$rt, rule_cutoff(0.2, 3), .by = idb))
+  for (joined in list(same, other)) {
+    expect_error(report_screening(joined), "report_screening\\(\\) on the screen")
+    expect_error(report_screening(joined, groups = "participant"), "rows changed")
+  }
+})
+
+test_that("screens that describe their rows are still reported with their own counts", {
+  withr::local_seed(7)
+  d <- r_contaminated(400, rate = 0.1)
+  id <- rep(paste0("p", 1:8), each = 50)
+  rt_missing <- d$rt
+  rt_missing[c(3, 77)] <- NA
+  screens <- list(
+    plain = rt_screen(d$rt, rule_mad(2.5), .by = id),
+    probabilistic = rt_screen(
+      d$rt, rule_mad(2.5), .by = id, policy = "probabilistic"
+    ),
+    certain = rt_screen(d$rt, rule_mad(2.5), .by = id, threshold = 1),
+    missing = rt_screen(rt_missing, rule_mad(2.5), .by = id),
+    composite = rt_screen(
+      d$rt, rule_then(rule_cutoff(0.2, 3), rule_mad(2.5)), .by = id
+    )
+  )
+  screens$no_index <- screens$plain
+  attr(screens$no_index, "group_id") <- NULL
+  attr(screens$no_index, "group_keys") <- NULL
+  for (nm in names(screens)) {
+    scr <- screens[[nm]]
+    rep <- report_screening(scr, groups = "participant")
+    seen <- is.na(scr$.reason) | scr$.reason != "missing"
+    expect_identical(rep$n_excluded, sum(!scr$.keep & seen), info = nm)
+    expect_identical(rep$n_screened, sum(seen), info = nm)
+    # the cell count and the per-cell range, from the screen's own columns
+    expect_match(rep$text, "(8 cells)", fixed = TRUE, info = nm)
+    per_cell <- tapply(!scr$.keep & seen, id, sum) / tapply(seen, id, sum)
+    spread <- if (diff(range(per_cell)) == 0) {
+      sprintf("the same %.1f%% from every cell", 100 * per_cell[[1]])
+    } else {
+      sprintf(
+        "between %.0f%% and %.0f%% per cell",
+        100 * min(per_cell), 100 * max(per_cell)
+      )
+    }
+    expect_match(rep$text, spread, fixed = TRUE, info = nm)
+  }
 })

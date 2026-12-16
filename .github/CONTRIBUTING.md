@@ -178,6 +178,23 @@ installed, or read the CI log.
 is easy to write so that it cannot fail. Break the implementation, confirm the
 test goes red, then restore it.
 
+**Helpers and comments.** A helper in `R/` exists when it has two callers or
+is a dispatch target; one of four lines or fewer needs three callers, and a
+numerical or parsing unit that tests call directly may have one. Otherwise it
+is inlined. Comments say why the code does something; they do not narrate it,
+and they carry no dates, milestones, decision numbers or pointers to files
+outside the repository. A function that is neither exported nor a registered
+S3 method has no roxygen block, only up to three `#` lines.
+
+**Tests.** Reach code through an exported function or an S3 generic and name
+the behaviour in the title; call an internal directly only as a numerical or
+parsing unit. Draws use `withr::local_seed()`. A fit or optimiser result is
+compared on CRAN only through quantities that are stable across platforms.
+
+**Other packages' generics.** Register a method with
+`@exportS3Method pkg::generic` instead of importing the package, keep the
+package in `Suggests`, and guard calls into it with `requireNamespace()`.
+
 **Style.** Tidyverse style guide; `styler` and `lintr` must both run clean.
 `.lintr` disables `object_name_linter` and `object_usage_linter` for reasons
 given in that file — a pull request should not re-enable them in passing.
@@ -198,10 +215,13 @@ documentation keeps them:
 
 ## New user-facing behaviour
 
-Add a `NEWS.md` entry under a development heading. Exported functions need
-roxygen documentation with a runnable `@examples` block, and a new screening
-rule needs a reference to the published algorithm it implements — the DOI goes
-in the roxygen and, if it is a new source, in `manuscript/references.bib`.
+Add a `NEWS.md` entry under a development heading, written for a user: under
+100 words, what they see or get and what changes in their call or output, with
+no internal function names and no account of how it works. Exported functions
+need roxygen documentation with a runnable `@examples` block, and a new
+screening rule needs a reference to the published algorithm it implements — the
+DOI goes in the roxygen and, if it is a new source, in
+`manuscript/references.bib`.
 
 ## Releasing
 

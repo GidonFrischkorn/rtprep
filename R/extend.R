@@ -23,9 +23,10 @@
 #'   \item{`rt`}{the response times of one group, in seconds, with missing
 #'     values already removed and never empty. The function therefore does no
 #'     validation of its own.}
-#'   \item{`response`}{accuracy for the same trials, already coerced to 0/1, or
-#'     `NULL`. Declaring it makes it mandatory; see "Declaring what a rule
-#'     needs".}
+#'   \item{`response`}{accuracy for the same trials, coerced to 0/1 when the rule
+#'     needs it (`needs_response = TRUE`, which is the default for a function
+#'     that declares `response`) and as it was passed otherwise, or `NULL`.
+#'     Declaring it makes it mandatory; see "Declaring what a rule needs".}
 #'   \item{`rule`}{the rule object itself, for a function that would rather read
 #'     `rule$name` than take parameters one by one.}
 #'   \item{`idx_by_group`}{for a `grouped = TRUE` rule only: a list of integer
@@ -94,20 +95,26 @@
 #' method takes precedence, and a `fun` on the same rule is then ignored.
 #'
 #' `apply_rule()` is called once per group, with `rt` already stripped of
-#' missing values and guaranteed non-empty, and `response` already coerced to
-#' 0/1 (or `NULL`). Methods therefore do no validation of their own. A method
-#' returns a list of three elements:
+#' missing values and guaranteed non-empty, and `response` coerced to 0/1 when
+#' the rule was built with `needs_response = TRUE` and as it was passed
+#' otherwise (or `NULL`). Methods therefore do no validation of their own. A
+#' method returns a list of three elements:
 #'
 #' \describe{
 #'   \item{`prob`}{numeric, `length(rt)`, in \[0, 1\]: the probability that the
 #'     trial came from the decision process. Note the direction: this is
-#'     P(valid), not P(contaminant). A deterministic rule returns 0 and 1.}
+#'     P(valid), not P(contaminant). A deterministic rule returns 0 and 1.
+#'     `NA` is an error, whichever route the rule takes.}
 #'   \item{`reason`}{character, `length(rt)`, `NA` wherever the trial is valid.
+#'     A vector that is `NA` throughout is accepted whatever its type, so a
+#'     group with no flagged trial can return `ifelse(cond, "x", NA)`.
 #'     `rtprep`'s own rules use `"too_fast"`, `"too_slow"` and `"contaminant"`;
 #'     a new rule may use any label.}
 #'   \item{`fit`}{a one-row `data.frame` of whatever the rule estimated for that
 #'     group (bounds, criteria, convergence), or `NULL` if it estimated
-#'     nothing. These become the extra columns of [screen_fits()].}
+#'     nothing. These become the extra columns of [screen_fits()]. The names
+#'     `.group`, `n_trials`, `n_dropped` and `prop_dropped` are the screen's own
+#'     columns and are reserved: a `fit` column with one of them is an error.}
 #' }
 #'
 #' A rule that cannot be evaluated on a group returns
@@ -117,6 +124,37 @@
 #' A `grouped = TRUE` rule gets a method for [apply_rule_grouped()] instead,
 #' called once with every group, and returns `fit` as a list of one-row data
 #' frames, one per group.
+#'
+#' @section Describing a rule for the report:
+#' [report_screening()] writes a rule into a Methods paragraph from three
+#' arguments that are set when the rule is built, so a rule from outside the
+#' package is reported in its own words, not by its label.
+#'
+#' `phrase` completes the sentence "Response times were screened with ...".
+#' Write a noun phrase, with the settings that change the answer in it, and no
+#' tense: the same string is embedded in the sentence for a combination of
+#' rules, where it is joined to the phrases of the other rules. A phrase is used
+#' as given; nothing checks its capitals or its full stop.
+#'
+#' `references` is a `bibentry`, or keys of the references `rtprep` holds:
+#' `ratcliff1993`, `ratcliff2002`, `ratcliffkang2021`, `cousineau2010`,
+#' `leys2013`, `miller1991`, `miller2023`, `tukey1977`, `ulrich1994`,
+#' `vandekerckhove2007` and `vanselst1994`. A key that is not on
+#' that list is an error when the rule is built. When several rules in one
+#' screen name the same key, it is cited once.
+#'
+#' `estimates = FALSE` marks a criterion fixed in advance.
+#'
+#' The wording is written when the rule is built and is not recomputed. A rule
+#' whose settings change is built again with the new settings, never edited:
+#' after `rule$min <- 0.5` the rule screens with 0.5 and still reports the
+#' wording it was built with.
+#'
+#' `reason` is worded by the report for the three reasons `rtprep` uses
+#' (`"too_fast"`, `"too_slow"` and `"contaminant"`) and for `"not_fitted"`,
+#' which [rule_residual()] gives a trial without a residual; any other reason
+#' appears as written, so a plural noun reads best: `reason = "anticipations"`
+#' gives "All the exclusions were anticipations."
 #'
 #' @section Saving a rule:
 #' The function travels with the rule, and a screen carries the rule that made
@@ -138,9 +176,29 @@
 #'   method instead. See "What the screening function receives" and "What the
 #'   screening function must return".
 #' @param description A sentence saying what the rule does, shown by `print()`.
+#' @param phrase How the rule reads in a Methods paragraph, after "Response
+#'   times were screened with": a noun phrase with no capital, no full stop and
+#'   no tense, carrying the settings that change the answer ("a lower cutoff at
+#'   0.35 seconds"). [report_screening()] uses it as given, also inside
+#'   [rule_all()], [rule_any()] and [rule_then()], and in the future tense
+#'   ("will be screened with") when it writes a plan from the rule alone, so a
+#'   phrase with a verb in it would read wrongly in one of the two. Without
+#'   one, the report names the rule by its `label` and says so in `notes`. See
+#'   "Describing a rule for the report".
+#' @param references What the criterion cites: a `bibentry` (one or several
+#'   entries; one without a key gets one from the first author's family name
+#'   and the year), or a character vector of keys of references `rtprep` holds,
+#'   listed in "Describing a rule for the report". `NULL` means nothing to cite.
+#' @param estimates Whether the rule computes its criterion from the trials it
+#'   is given, within each group. `FALSE` for a criterion fixed in advance, such
+#'   as an absolute cutoff; the report then leaves out the sentence that says
+#'   where the criterion was computed.
 #' @param reason A string naming what a dropped trial was dropped for, used for
 #'   the `.reason` column when `fun` returns a bare vector. `rtprep`'s own rules
-#'   use `"too_fast"`, `"too_slow"` and `"contaminant"`.
+#'   use `"too_fast"`, `"too_slow"` and `"contaminant"`; the report words those
+#'   three ("fast trials", "slow trials", "trials flagged as contaminants") and
+#'   writes any other reason as given, so a plural noun reads best
+#'   (`"anticipations"`).
 #' @param needs_response,per_trial,grouped See "Declaring what a rule needs".
 #' @param rule A rule object, as built by `new_rule()`.
 #' @param rt Numeric vector of response times for one group, in seconds, with
@@ -160,6 +218,9 @@
 #'     label = paste0("middle(", p, ")"),
 #'     p = p,
 #'     description = "Keep the middle 90% of each group by quantile.",
+#'     phrase = paste0(
+#'       "the middle ", 100 * (1 - 2 * p), "% of each participant's trials"
+#'     ),
 #'     fun = function(rt, p) {
 #'       b <- stats::quantile(rt, c(p, 1 - p), names = FALSE)
 #'       rt >= b[1] & rt <= b[2]
@@ -168,6 +229,9 @@
 #' }
 #' rule_middle()
 #' screen_fits(rt_example$rt, rule_middle(), .by = rt_example$id)
+#' report_screening(
+#'   rt_screen(rt_example$rt, rule_middle(), .by = rt_example$id)
+#' )$text
 #'
 #' # a graded rule returns a probability and lets rt_screen() decide
 #' shrinking <- rule_custom(
@@ -186,7 +250,8 @@
 #'   list(
 #'     prob = as.numeric(rt >= b[1] & rt <= b[2]),
 #'     reason = ifelse(
-#'       rt < b[1], "too_fast", ifelse(rt > b[2], "too_slow", NA)
+#'       rt < b[1], "too_fast",
+#'       ifelse(rt > b[2], "too_slow", NA_character_)
 #'     ),
 #'     fit = data.frame(lower = b[1], upper = b[2])
 #'   )
@@ -204,6 +269,7 @@ NULL
 #' @rdname extending
 #' @export
 new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
+                     phrase = NULL, references = NULL, estimates = TRUE,
                      reason = "contaminant", needs_response = NULL,
                      per_trial = character(), grouped = FALSE) {
   .check_string(subclass, "subclass")
@@ -232,9 +298,32 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
       paste(missing_pars, collapse = ", "), "."
     )
   )
+  # the three fields take names out of `...`, so a refusal says what the name
+  # now means
+  hint <- " A parameter for the screening function needs another name."
+  .stopif(
+    !is.null(phrase) && (
+      !is.character(phrase) || length(phrase) != 1L || is.na(phrase) ||
+        !nzchar(phrase)
+    ),
+    paste0(
+      "'phrase' must be a single non-empty string: the rule's wording in ",
+      "report_screening().", hint
+    )
+  )
+  .stopif(
+    !is.null(references) && !inherits(references, "bibentry") &&
+      !is.character(references),
+    paste0(
+      "'references' must be a bibentry or a character vector of reference ",
+      "keys.", hint
+    )
+  )
+  .check_flag(estimates, "estimates")
+  references <- .as_reference_entries(references)
   # needs_response is settled below, on either route, but it is named here so
-  # that the attributes keep the order every rule has always had: replacing one
-  # leaves it in place, while adding it later would append it after the rest.
+  # that the attributes keep a fixed order: replacing one leaves it in place,
+  # while adding it later would append it after the rest.
   out <- structure(
     c(pars, list(label = label)),
     class = c(paste0("rtprep_rule_", subclass), "rtprep_rule"),
@@ -246,6 +335,9 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
     .check_string(description, "description")
     attr(out, "description") <- description
   }
+  attr(out, "phrase") <- phrase
+  attr(out, "references") <- references
+  attr(out, "estimates") <- estimates
 
   # The method route: the object is finished, and a registered apply_rule()
   # method will do the work.
@@ -278,21 +370,18 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
   out
 }
 
-# Retained so the package's own constructors read as they always did.
-.new_rule <- function(subclass, label, ...) new_rule(subclass, label, ...)
-
-# --- the function route, checked at construction ----------------------------
+.check_string <- function(x, name) {
+  .stopif(
+    !is.character(x) || length(x) != 1L || is.na(x) || !nzchar(x),
+    paste0("'", name, "' must be a single non-empty string.")
+  )
+  invisible(NULL)
+}
 
 # Formals of any function, primitives included, where formals() is NULL.
 .fun_formals <- function(fun) {
   nms <- names(formals(args(fun)))
   if (is.null(nms)) character() else nms
-}
-
-# Everything the engine can hand a rule's own function, by name. `label` is
-# stored on the rule like any other value, so a function may declare it.
-.rule_supply_names <- function(rule, grouped) {
-  c("rt", "response", "rule", if (grouped) "idx_by_group", names(rule))
 }
 
 # Checked when the rule is built, so a function that asks for something the
@@ -310,13 +399,23 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
     )
   )
 
-  supply <- .rule_supply_names(rule, grouped)
+  # `label` is stored on the rule like any other value, so a function may
+  # declare it.
+  supply <- c(
+    "rt", "response", "rule", if (grouped) "idx_by_group", names(rule)
+  )
   # a formal with a default is left alone: the engine simply does not pass it
   # and the default applies, which is ordinary R. One without a default would
   # be an error at call time, so it is an error here instead, where the message
-  # can say what went wrong.
-  required <- .fun_formals_required(fun)
-  unknown <- setdiff(required, supply)
+  # can say what went wrong. A formal with no default holds the empty symbol,
+  # the only symbol whose name is the empty string; `...` is never supplied.
+  fmls <- formals(args(fun))
+  no_default <- vapply(
+    fmls,
+    function(d) is.symbol(d) && !nzchar(as.character(d)),
+    logical(1)
+  )
+  unknown <- setdiff(names(fmls)[no_default], c(supply, "..."))
   .stopif(
     length(unknown) > 0L,
     paste0(
@@ -328,22 +427,6 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
     )
   )
   invisible(NULL)
-}
-
-# Formals with no default, `...` excluded: the ones the engine has to supply.
-.fun_formals_required <- function(fun) {
-  fmls <- formals(args(fun))
-  if (is.null(fmls)) {
-    return(character())
-  }
-  # a formal with no default holds the empty symbol, which is the only symbol
-  # whose name is the empty string
-  no_default <- vapply(
-    fmls,
-    function(d) is.symbol(d) && !nzchar(as.character(d)),
-    logical(1)
-  )
-  setdiff(names(fmls)[no_default], "...")
 }
 
 #' A screening rule from a function, in one call
@@ -362,8 +445,7 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
 #'   screening function receives" in [extending]; what it may return, under
 #'   "What the screening function must return".
 #' @param ... Named parameters stored on the rule and passed to `fun` by name.
-#' @param description,reason,needs_response,per_trial,grouped As in
-#'   [new_rule()].
+#' @inheritParams new_rule
 #' @param subclass The rule family, for the rare case of wanting a class to hang
 #'   a method on later. The default is shared by every `rule_custom()` rule,
 #'   which costs nothing: the function travels on the object, not on the class,
@@ -378,10 +460,14 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
 #'   function(rt, cut) rt >= cut,
 #'   cut = 0.35,
 #'   description = "Exclude trials faster than 350 ms.",
+#'   phrase = "a lower cutoff at 0.35 seconds",
+#'   references = "ratcliff1993",
+#'   estimates = FALSE,
 #'   reason = "too_fast"
 #' )
 #' fast
-#' rt_screen(rt_example$rt, fast, .by = rt_example$id)
+#' scr <- rt_screen(rt_example$rt, fast, .by = rt_example$id)
+#' report_screening(scr)$text
 #'
 #' # against one of the rules rtprep ships
 #' screen_compare(
@@ -394,6 +480,7 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
 #'   your own in a constructor.
 #' @export
 rule_custom <- function(label, fun, ..., description = NULL,
+                        phrase = NULL, references = NULL, estimates = TRUE,
                         reason = "contaminant", needs_response = NULL,
                         per_trial = character(), grouped = FALSE,
                         subclass = "custom") {
@@ -403,7 +490,8 @@ rule_custom <- function(label, fun, ..., description = NULL,
   )
   new_rule(
     subclass, label, ...,
-    fun = fun, description = description, reason = reason,
+    fun = fun, description = description, phrase = phrase,
+    references = references, estimates = estimates, reason = reason,
     needs_response = needs_response, per_trial = per_trial, grouped = grouped
   )
 }
@@ -441,14 +529,23 @@ apply_rule_grouped.default <- function(rule, rt, response = NULL,
   )
 }
 
-# --- the contract, enforced -------------------------------------------------
+# Names where a result came from, so a rule built from a function is not
+# blamed on a method it does not have. Two callers: the result and the fit
+# check.
+.rule_source <- function(rule, what) {
+  if (inherits(rule, "rtprep_rule_fun")) {
+    paste0("The function of rule '", rule$label, "' ")
+  } else {
+    paste0("The ", what, " method for '", class(rule)[1], "' ")
+  }
+}
 
 # Checked on every return, because the generic is public: without this a method
 # returning the wrong length recycles into prob[idx] and produces a wrong answer
 # under a warning R raises three assignments later.
 .check_rule_result <- function(res, n, rule, grouped = FALSE) {
   what <- if (grouped) "apply_rule_grouped()" else "apply_rule()"
-  where <- paste0("The ", what, " method for '", class(rule)[1], "' ")
+  where <- .rule_source(rule, what)
   .stopif(
     !is.list(res) || !all(c("prob", "reason", "fit") %in% names(res)),
     paste0(where, "must return a list with elements 'prob', 'reason', 'fit'.")
@@ -461,14 +558,23 @@ apply_rule_grouped.default <- function(rule, rt, response = NULL,
     )
   )
   .stopif(
-    !all(is.na(res$prob) | (res$prob >= 0 & res$prob <= 1)),
+    anyNA(res$prob),
+    paste0(
+      where, "returned NA in 'prob' for ", sum(is.na(res$prob)), " trial(s). ",
+      "A rule that cannot evaluate a trial keeps it: return 1 for that trial."
+    )
+  )
+  .stopif(
+    !all(res$prob >= 0 & res$prob <= 1),
     paste0(
       where, "returned 'prob' outside [0, 1]. 'prob' is the probability ",
       "that a trial is valid."
     )
   )
   .stopif(
-    !is.character(res$reason) || length(res$reason) != n,
+    !(is.character(res$reason) ||
+      (is.logical(res$reason) && all(is.na(res$reason)))) ||
+      length(res$reason) != n,
     paste0(
       where, "returned 'reason' of length ", length(res$reason),
       "; it must be a character vector of length ", n, "."
@@ -483,7 +589,21 @@ apply_rule_grouped.default <- function(rule, rt, response = NULL,
     return(invisible(NULL))
   }
   what <- if (grouped) "apply_rule_grouped()" else "apply_rule()"
-  where <- paste0("The ", what, " method for '", class(rule)[1], "' ")
+  where <- .rule_source(rule, what)
+  # the engine puts its own counts under these names, and a second column with
+  # the same name would sit beside them in the fits table
+  reserved <- c(".group", "n_trials", "n_dropped", "prop_dropped")
+  no_clash <- function(f) {
+    clash <- intersect(names(f), reserved)
+    .stopif(
+      length(clash) > 0L,
+      paste0(
+        where, "returned a 'fit' column named '", clash[1], "'. ",
+        paste0("'", reserved, "'", collapse = ", "),
+        " are reserved for the screen's own counts; rename it."
+      )
+    )
+  }
   if (grouped) {
     .stopif(
       !is.list(fit) || length(fit) != n_groups,
@@ -499,6 +619,7 @@ apply_rule_grouped.default <- function(rule, rt, response = NULL,
           where, "returned a 'fit' entry that is not a one-row data frame."
         )
       )
+      if (!is.null(f)) no_clash(f)
     }
   } else {
     .stopif(
@@ -509,6 +630,7 @@ apply_rule_grouped.default <- function(rule, rt, response = NULL,
         "."
       )
     )
+    no_clash(fit)
   }
   invisible(fit)
 }

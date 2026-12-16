@@ -198,7 +198,8 @@ impatient |>
   select(.group, converged, iterations, n_dropped)
 ```
 
-The default is `maxit = 500`; `bmm::flag_contaminant_rts()` uses 100.
+The default is `maxit = 500`, as in `bmm::flag_contaminant_rts()` since `bmm`
+1.4, which used 100 before.
 Whether the cap binds depends on the data. Shifted-exponential response
 times are a shape the lognormal core fits slowly, and on 50 groups of 100
 such trials the two caps leave different numbers of groups unconverged:
@@ -223,8 +224,8 @@ unconverged
 
 At 100 iterations `r unconverged[["at_100"]]` of the 50 groups stop at the
 cap; at 500, `r unconverged[["at_500"]]`. An unconverged fit is not a wrong
-fit, but it is a fit that removed nothing, and a comparison between the two
-packages should pass `maxit` explicitly on both sides. `bmm` also returns
+fit, but it is a fit that removed nothing, and a comparison with a `bmm`
+older than 1.4 should pass `maxit` explicitly on both sides. `bmm` also returns
 `NA` probabilities where its fit fails; `rtprep` keeps the trials instead,
 because an `NA` would propagate into `.keep`.
 
@@ -478,9 +479,10 @@ $\gamma / p_c$, which is below 1 whenever $p_c$ is above chance, so a joint
 fit that reports a smaller proportion than the RT-only fit is doing what
 the equation says rather than finding a cleaner data set. Two further
 things the variant cannot enforce: it assumes contaminants respond at
-`chance`, and `response` must be coded correct/error rather than
-upper/lower boundary, which `rtprep` cannot tell apart because both are
-0/1. When a fit returns $p_c$ below chance the component labels have
+`chance`, and `response` must be accuracy, 1 for a correct response and 0 for an
+error. `rtprep` reads the labels `"upper"` and `"lower"` as correct and error
+too, so a column that codes the boundary reached is right only when the upper
+boundary is the correct response. When a fit returns $p_c$ below chance the component labels have
 swapped, and `accuracy_inverted` says so. `check_guessing()` is the
 diagnostic counterpart of this variant: it tests the accuracy of the
 removed fast trials after the flagging, and because it does not enter the

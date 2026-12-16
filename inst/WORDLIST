@@ -1,3 +1,5 @@
+Analyzing
+Baayen
 Behavior
 CMD
 Chartier
@@ -18,6 +20,7 @@ Kish's
 Licata
 Maas
 Maruyama
+Milin
 ORCID
 Peña
 Psychonomic
@@ -31,6 +34,7 @@ Winsorized
 Winsorizing
 askable
 bmm
+brms
 composite's
 cutoff
 cutoff's
@@ -38,14 +42,24 @@ cutoffs
 discretised
 doi
 dplyr
+dplyr's
+easystats
 ed
 estimand
 ggplot
 informationless
+lme
 modeling
 ndt
 offs
+pandoc
 rd
+studentised
 th
+tibble
+tidyverse
 unconverged
 unnesting
+Henrich
+Klauer
+Modeling

@@ -13,6 +13,9 @@ new_rule(
   ...,
   fun = NULL,
   description = NULL,
+  phrase = NULL,
+  references = NULL,
+  estimates = TRUE,
   reason = "contaminant",
   needs_response = NULL,
   per_trial = character(),
@@ -41,9 +44,32 @@ screening function must return".}
 
 \item{description}{A sentence saying what the rule does, shown by \code{print()}.}
 
+\item{phrase}{How the rule reads in a Methods paragraph, after "Response
+times were screened with": a noun phrase with no capital, no full stop and
+no tense, carrying the settings that change the answer ("a lower cutoff at
+0.35 seconds"). \code{\link[=report_screening]{report_screening()}} uses it as given, also inside
+\code{\link[=rule_all]{rule_all()}}, \code{\link[=rule_any]{rule_any()}} and \code{\link[=rule_then]{rule_then()}}, and in the future tense
+("will be screened with") when it writes a plan from the rule alone, so a
+phrase with a verb in it would read wrongly in one of the two. Without
+one, the report names the rule by its \code{label} and says so in \code{notes}. See
+"Describing a rule for the report".}
+
+\item{references}{What the criterion cites: a \code{bibentry} (one or several
+entries; one without a key gets one from the first author's family name
+and the year), or a character vector of keys of references \code{rtprep} holds,
+listed in "Describing a rule for the report". \code{NULL} means nothing to cite.}
+
+\item{estimates}{Whether the rule computes its criterion from the trials it
+is given, within each group. \code{FALSE} for a criterion fixed in advance, such
+as an absolute cutoff; the report then leaves out the sentence that says
+where the criterion was computed.}
+
 \item{reason}{A string naming what a dropped trial was dropped for, used for
 the \code{.reason} column when \code{fun} returns a bare vector. \code{rtprep}'s own rules
-use \code{"too_fast"}, \code{"too_slow"} and \code{"contaminant"}.}
+use \code{"too_fast"}, \code{"too_slow"} and \code{"contaminant"}; the report words those
+three ("fast trials", "slow trials", "trials flagged as contaminants") and
+writes any other reason as given, so a plural noun reads best
+(\code{"anticipations"}).}
 
 \item{needs_response, per_trial, grouped}{See "Declaring what a rule needs".}
 
@@ -84,9 +110,10 @@ that and nothing else. It can supply:
 \item{\code{rt}}{the response times of one group, in seconds, with missing
 values already removed and never empty. The function therefore does no
 validation of its own.}
-\item{\code{response}}{accuracy for the same trials, already coerced to 0/1, or
-\code{NULL}. Declaring it makes it mandatory; see "Declaring what a rule
-needs".}
+\item{\code{response}}{accuracy for the same trials, coerced to 0/1 when the rule
+needs it (\code{needs_response = TRUE}, which is the default for a function
+that declares \code{response}) and as it was passed otherwise, or \code{NULL}.
+Declaring it makes it mandatory; see "Declaring what a rule needs".}
 \item{\code{rule}}{the rule object itself, for a function that would rather read
 \code{rule$name} than take parameters one by one.}
 \item{\code{idx_by_group}}{for a \code{grouped = TRUE} rule only: a list of integer
@@ -161,20 +188,26 @@ routes are equivalent; a registered \verb{apply_rule.rtprep_rule_<subclass>()}
 method takes precedence, and a \code{fun} on the same rule is then ignored.
 
 \code{apply_rule()} is called once per group, with \code{rt} already stripped of
-missing values and guaranteed non-empty, and \code{response} already coerced to
-0/1 (or \code{NULL}). Methods therefore do no validation of their own. A method
-returns a list of three elements:
+missing values and guaranteed non-empty, and \code{response} coerced to 0/1 when
+the rule was built with \code{needs_response = TRUE} and as it was passed
+otherwise (or \code{NULL}). Methods therefore do no validation of their own. A
+method returns a list of three elements:
 
 \describe{
 \item{\code{prob}}{numeric, \code{length(rt)}, in [0, 1]: the probability that the
 trial came from the decision process. Note the direction: this is
-P(valid), not P(contaminant). A deterministic rule returns 0 and 1.}
+P(valid), not P(contaminant). A deterministic rule returns 0 and 1.
+\code{NA} is an error, whichever route the rule takes.}
 \item{\code{reason}}{character, \code{length(rt)}, \code{NA} wherever the trial is valid.
+A vector that is \code{NA} throughout is accepted whatever its type, so a
+group with no flagged trial can return \code{ifelse(cond, "x", NA)}.
 \code{rtprep}'s own rules use \code{"too_fast"}, \code{"too_slow"} and \code{"contaminant"};
 a new rule may use any label.}
 \item{\code{fit}}{a one-row \code{data.frame} of whatever the rule estimated for that
 group (bounds, criteria, convergence), or \code{NULL} if it estimated
-nothing. These become the extra columns of \code{\link[=screen_fits]{screen_fits()}}.}
+nothing. These become the extra columns of \code{\link[=screen_fits]{screen_fits()}}. The names
+\code{.group}, \code{n_trials}, \code{n_dropped} and \code{prop_dropped} are the screen's own
+columns and are reserved: a \code{fit} column with one of them is an error.}
 }
 
 A rule that cannot be evaluated on a group returns
@@ -184,6 +217,39 @@ screening function returns \code{TRUE}.
 A \code{grouped = TRUE} rule gets a method for \code{\link[=apply_rule_grouped]{apply_rule_grouped()}} instead,
 called once with every group, and returns \code{fit} as a list of one-row data
 frames, one per group.
+}
+
+\section{Describing a rule for the report}{
+
+\code{\link[=report_screening]{report_screening()}} writes a rule into a Methods paragraph from three
+arguments that are set when the rule is built, so a rule from outside the
+package is reported in its own words, not by its label.
+
+\code{phrase} completes the sentence "Response times were screened with ...".
+Write a noun phrase, with the settings that change the answer in it, and no
+tense: the same string is embedded in the sentence for a combination of
+rules, where it is joined to the phrases of the other rules. A phrase is used
+as given; nothing checks its capitals or its full stop.
+
+\code{references} is a \code{bibentry}, or keys of the references \code{rtprep} holds:
+\code{ratcliff1993}, \code{ratcliff2002}, \code{ratcliffkang2021}, \code{cousineau2010},
+\code{leys2013}, \code{miller1991}, \code{miller2023}, \code{tukey1977}, \code{ulrich1994},
+\code{vandekerckhove2007} and \code{vanselst1994}. A key that is not on
+that list is an error when the rule is built. When several rules in one
+screen name the same key, it is cited once.
+
+\code{estimates = FALSE} marks a criterion fixed in advance.
+
+The wording is written when the rule is built and is not recomputed. A rule
+whose settings change is built again with the new settings, never edited:
+after \code{rule$min <- 0.5} the rule screens with 0.5 and still reports the
+wording it was built with.
+
+\code{reason} is worded by the report for the three reasons \code{rtprep} uses
+(\code{"too_fast"}, \code{"too_slow"} and \code{"contaminant"}) and for \code{"not_fitted"},
+which \code{\link[=rule_residual]{rule_residual()}} gives a trial without a residual; any other reason
+appears as written, so a plural noun reads best: \code{reason = "anticipations"}
+gives "All the exclusions were anticipations."
 }
 
 \section{Saving a rule}{
@@ -204,6 +270,9 @@ rule_middle <- function(p = 0.05) {
     label = paste0("middle(", p, ")"),
     p = p,
     description = "Keep the middle 90\% of each group by quantile.",
+    phrase = paste0(
+      "the middle ", 100 * (1 - 2 * p), "\% of each participant's trials"
+    ),
     fun = function(rt, p) {
       b <- stats::quantile(rt, c(p, 1 - p), names = FALSE)
       rt >= b[1] & rt <= b[2]
@@ -212,6 +281,9 @@ rule_middle <- function(p = 0.05) {
 }
 rule_middle()
 screen_fits(rt_example$rt, rule_middle(), .by = rt_example$id)
+report_screening(
+  rt_screen(rt_example$rt, rule_middle(), .by = rt_example$id)
+)$text
 
 # a graded rule returns a probability and lets rt_screen() decide
 shrinking <- rule_custom(
@@ -230,7 +302,8 @@ apply_rule.rtprep_rule_bounded <- function(rule, rt, response = NULL) {
   list(
     prob = as.numeric(rt >= b[1] & rt <= b[2]),
     reason = ifelse(
-      rt < b[1], "too_fast", ifelse(rt > b[2], "too_slow", NA)
+      rt < b[1], "too_fast",
+      ifelse(rt > b[2], "too_slow", NA_character_)
     ),
     fit = data.frame(lower = b[1], upper = b[2])
   )

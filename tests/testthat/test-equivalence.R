@@ -126,29 +126,58 @@ test_that("the frozen reference still matches the installed trimr", {
 # passes minRT = 0 to sidestep that, because until rule_then() there was no way
 # to express the two stages as one rule. This is the test that closes the gap,
 # and it is the reason the staged composite exists.
+#
+# Two things this test has to get right to be able to fail at all:
+#   * units: the fixture's RTs are in seconds. trimr's minRT is in the unit of
+#     the data, so trimr gets milliseconds (a floor of 150 on seconds removes
+#     every trial, and so does rtprep's, and the comparison is empty on both
+#     sides); rtprep gets seconds.
+#   * the fast side of the SD stage: measured on the fixture, trimr's SD stage
+#     applies only an upper bound (`rt < mean + sd * SD` in sdTrim()'s source),
+#     so it never drops a fast trial for being far below the mean. rtprep's
+#     rule_sd() is two-sided. At 2 SD it drops one fast trial (254.98 ms,
+#     against a lower bound of 281.47 ms) that trimr keeps, as it does at
+#     minRT = 0. That is the documented convention behind rtprep_sd_kept(),
+#     not a divergence, so those drops are masked here: a trial counts as
+#     dropped if the floor drops it, or if the SD stage drops it as too_slow.
+# The fixture has no trial under 250 ms, so a floor of 150 to 250 removes
+# nothing and only the SD stage is compared there. The floor at 300 and 400
+# removes trials, which is what exercises the staging.
 test_that("rule_then() reproduces trimr's two-stage sdTrim()", {
   skip_on_cran()
   skip_if_not_installed("trimr")
   d <- reference$data
+  d_ms <- transform(d, rt = rt * 1000)
+  floor_dropped <- 0L
 
-  for (min_rt in c(150, 200, 250)) {
+  for (min_rt in c(150, 200, 250, 300, 400)) {
     for (n_sd in c(2, 2.5, 3)) {
+      info <- paste0("minRT = ", min_rt, ", sd = ", n_sd)
       kept <- trimr::sdTrim(
-        d,
+        d_ms,
         minRT = min_rt, sd = n_sd, perCondition = FALSE,
         perParticipant = TRUE, omitErrors = FALSE, returnType = "raw"
       )
-      staged <- rule_then(rule_cutoff(min_rt / 1000), rule_sd(n_sd))
-      ours <- d$rt[rt_screen(
-        d$rt / 1000, staged,
+      screened <- rt_screen(
+        d$rt, rule_then(rule_cutoff(min_rt / 1000), rule_sd(n_sd)),
         .by = d$participant
-      )$.keep]
-      expect_equal(
-        sort(ours), sort(kept$rt),
-        info = paste0("minRT = ", min_rt, ", sd = ", n_sd)
       )
+      below_floor <- !rt_screen(d$rt, rule_cutoff(min_rt / 1000))$.keep
+      sd_fast <- !screened$.keep & !below_floor & screened$.reason == "too_fast"
+      ours <- d_ms$rt[screened$.keep | sd_fast]
+
+      expect_gt(nrow(kept), 0, label = paste("trimr kept trials,", info))
+      expect_gt(length(ours), 0, label = paste("rtprep kept trials,", info))
+      expect_lt(
+        nrow(kept), nrow(d),
+        label = paste("trimr dropped trials,", info)
+      )
+      expect_equal(sort(ours), sort(kept$rt), info = info)
+      floor_dropped <- floor_dropped + sum(below_floor)
     }
   }
+  # the floor has to have been exercised somewhere, or the staging is untested
+  expect_gt(floor_dropped, 0)
 })
 
 test_that("staging is not the same as applying both rules to the raw data", {

@@ -24,11 +24,15 @@ another is a one-word change and the difference between them can be measured.
 decision, the probability behind it, and the reason. \code{\link[=rt_keep]{rt_keep()}} gives
 the decision alone for \code{filter()}; \code{\link[=screen_fits]{screen_fits()}} gives the per-group
 diagnostics. The rules are in \link{rules}, and \code{\link[=rule_all]{rule_all()}} and its
-companions combine them.}
+companions combine them. \code{\link[=rule_residual]{rule_residual()}} screens on the residuals of
+a model you have fitted.}
 \item{Aggregation}{\code{\link[=rt_summary]{rt_summary()}} turns surviving trials into the mean,
 variance and accuracy the EZ-diffusion equations take, by sample moments,
 robust moments, trimming, or a fitted mixture. \code{\link[=ez_ddm]{ez_ddm()}} inverts them
-into parameters; \code{\link[=adjust_accuracy]{adjust_accuracy()}} corrects the counts.}
+into parameters; \code{\link[=adjust_accuracy]{adjust_accuracy()}} corrects the counts.
+\code{\link[=rt_describe]{rt_describe()}} gives the descriptive table a classical analysis needs
+instead: counts, accuracy, and the mean, median and standard deviation
+of correct and error response times per cell.}
 \item{Comparison}{\code{\link[=screen_compare]{screen_compare()}} applies several rules at once and
 reports how much each removed and how far they disagree.
 \code{\link[=check_guessing]{check_guessing()}} asks whether the fast trials a rule removed were
@@ -49,7 +53,16 @@ threshold being chosen.
 
 A rule that cannot be evaluated removes nothing: too few trials, zero spread
 or a fit that did not converge keeps every trial in the group and records why
-in \code{\link[=screen_fits]{screen_fits()}}. \link{extending} states the contract that follows from.
+in \code{\link[=screen_fits]{screen_fits()}}. \link{extending} states the contract that follows from. The
+one exception is chosen and visible: \code{\link[=rule_residual]{rule_residual()}} excludes a trial its
+model has no residual for, with a reason of its own, unless told to keep it.
+}
+
+\section{Randomness}{
+
+No function in \code{rtprep} sets a random seed, so a result that involves a draw
+(\code{\link[=r_contaminated]{r_contaminated()}}, \code{policy = "probabilistic"}, \code{\link[=adjust_accuracy]{adjust_accuracy()}}) is
+reproduced by calling \code{set.seed()} before it.
 }
 
 \section{Terms}{

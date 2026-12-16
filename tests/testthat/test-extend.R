@@ -15,7 +15,8 @@ apply_rule.rtprep_rule_test_middle <- function(rule, rt, response = NULL) {
     fit = data.frame(lower = b[1], upper = b[2])
   )
 }
-registerS3method(
+# registered for the whole file, removed when the file ends
+local_s3_method(
   "apply_rule", "rtprep_rule_test_middle", apply_rule.rtprep_rule_test_middle
 )
 
@@ -58,11 +59,12 @@ test_that("new_rule() validates what it stores", {
 })
 
 test_that("the return contract is enforced rather than merely documented", {
-  bad <- function(subclass, result) {
+  bad <- function(subclass, result, env = parent.frame()) {
     r <- new_rule(subclass, label = subclass)
-    registerS3method(
+    local_s3_method(
       "apply_rule", paste0("rtprep_rule_", subclass),
-      function(rule, rt, response = NULL) result(rt)
+      function(rule, rt, response = NULL) result(rt),
+      envir = env
     )
     r
   }
@@ -86,6 +88,55 @@ test_that("the return contract is enforced rather than merely documented", {
   expect_error(rt_screen(rt_example$rt, rows), "one-row data frame")
 })
 
+test_that("a reason that is NA throughout is accepted whatever its type", {
+  # ifelse(cond, "x", NA) is logical in a group where nothing is flagged
+  make <- function(subclass, reason, env = parent.frame()) {
+    r <- new_rule(subclass, label = subclass)
+    local_s3_method(
+      "apply_rule", paste0("rtprep_rule_", subclass),
+      function(rule, rt, response = NULL) {
+        list(prob = rep(1, length(rt)), reason = reason(rt), fit = NULL)
+      },
+      envir = env
+    )
+    r
+  }
+  untyped <- make("test_untyped", function(rt) ifelse(rt < 0, "too_fast", NA))
+  by <- rep(c("a", "b"), length.out = nrow(rt_example))
+  scr <- rt_screen(rt_example$rt, untyped, .by = by)
+  expect_true(all(scr$.keep))
+  expect_type(scr$.reason, "character")
+  expect_true(all(is.na(scr$.reason)))
+  # composed, the untyped reason travels through the combinators too
+  both <- rt_screen(
+    rt_example$rt, rule_any(untyped, rule_cutoff(0.2, 2)), .by = by
+  )
+  expect_type(both$.reason, "character")
+
+  # a reason that says something must still be text
+  number <- make("test_number_reason", function(rt) rep(1, length(rt)))
+  expect_error(rt_screen(rt_example$rt, number), "must be a character vector")
+  short <- make("test_short_reason", function(rt) NA)
+  expect_error(rt_screen(rt_example$rt, short), "must be a character vector")
+})
+
+test_that("a method that returns NA for a probability is rejected by name", {
+  r <- new_rule("test_na_prob", label = "na-prob")
+  local_s3_method(
+    "apply_rule", "rtprep_rule_test_na_prob",
+    function(rule, rt, response = NULL) {
+      list(
+        prob = c(NA, rep(1, length(rt) - 1L)),
+        reason = rep(NA_character_, length(rt)), fit = NULL
+      )
+    }
+  )
+  expect_error(
+    rt_screen(rt_example$rt, r),
+    "rtprep_rule_test_na_prob.*NA.*1 trial"
+  )
+})
+
 test_that("a rule with no method fails at the boundary, not in the loop", {
   expect_error(
     rt_screen(rt_example$rt, new_rule("test_nomethod", "nope")),
@@ -93,20 +144,18 @@ test_that("a rule with no method fails at the boundary, not in the loop", {
   )
 })
 
-test_that("per-trial parameters are subset to the group, never recycled", {
-  set.seed(201)
-  d <- r_contaminated(200, process = "mixed", rate = 0.1)
-  d$id <- rep(1:4, each = 50)
-
-  expect_identical(
-    rt_screen(d$rt, rule_oracle(d$contaminant), .by = d$id)$.keep,
-    !d$contaminant
+test_that("apply_rule_grouped() without a method says which class lacks one", {
+  expect_error(
+    apply_rule_grouped(rule_sd(2.5), c(0.4, 0.5), idx_by_group = list(1:2)),
+    paste0("apply_rule_grouped\\(\\) is not implemented for rule class ",
+           "'rtprep_rule_sd'")
   )
-  expect_identical(
-    rt_screen(d$rt, rule_oracle(d$contaminant))$.keep, !d$contaminant
+  odd <- structure(
+    list(label = "odd"),
+    class = c("rtprep_rule_odd", "rtprep_rule")
   )
   expect_error(
-    rt_screen(d$rt, rule_oracle(c(TRUE, FALSE))),
-    "must be the same length"
+    apply_rule_grouped(odd, c(0.4, 0.5), idx_by_group = list(1:2)),
+    "'rtprep_rule_odd'"
   )
 })

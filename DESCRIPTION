@@ -1,6 +1,6 @@
 Package: rtprep
 Title: Screening, Trimming, and Aggregating Response Time Data
-Version: 0.1.1
+Version: 0.2.0
 Authors@R:
     person("Gidon T.", "Frischkorn", , "gfrischkorn@icloud.com",
            role = c("aut", "cre", "cph"),
@@ -33,20 +33,25 @@ Imports:
 Suggests:
     testthat (>= 3.0.0),
     bmm,
+    broom,
     trimr,
     rtdists,
     SimDesign,
-    dplyr,
+    data.table,
+    dplyr (>= 1.1.0),
     tibble,
     ggplot2,
+    generics,
     knitr,
+    lme4,
+    report,
     rmarkdown,
     spelling,
     withr
 Config/testthat/edition: 3
 URL: https://github.com/GidonFrischkorn/rtprep, https://www.gfrischkorn.org/rtprep/
 BugReports: https://github.com/GidonFrischkorn/rtprep/issues
-Config/Needs/website: rmarkdown, ggplot2, dplyr, tidyr
+Config/Needs/website: rmarkdown, ggplot2, dplyr, tidyr, performance, datawizard, trimr, report, generics, lme4, brms, data.table
 VignetteBuilder: knitr
 LazyData: true
 Language: en-GB
