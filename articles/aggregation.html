@@ -30,7 +30,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">rtprep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -56,6 +56,11 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Ecosystem</h6></li>
     <li><a class="dropdown-item" href="../articles/rtprep-and-bmm.html">rtprep and bmm: the correspondence, function by function</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-tidyverse.html">rtprep in a tidyverse or data.table pipeline</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-mixed-models.html">Before a mixed model: lme4 and brms</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-easystats.html">rtprep next to easystats and trimr</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -107,14 +112,29 @@ generated from.</p>
 response time, its variance, and the proportion correct.
 <code><a href="../reference/rt_summary.html">rt_summary()</a></code> returns the first two and the counts behind
 the third, one row per call, so it fits inside <code><a href="https://dplyr.tidyverse.org/reference/reframe.html" class="external-link">reframe()</a></code>
-the way <code><a href="../reference/rt_screen.html">rt_screen()</a></code> fits inside <code><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate()</a></code>:</p>
+the way <code><a href="../reference/rt_screen.html">rt_screen()</a></code> fits inside <code><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate()</a></code>.
+Passing the cells as <code>.by = rt_example[c("id", "condition")]</code>
+returns one row per cell, with the grouping columns first, in one
+call:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">p3_hard</span> <span class="op">&lt;-</span> <span class="va">rt_example</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">id</span> <span class="op">==</span> <span class="st">"p3"</span>, <span class="va">condition</span> <span class="op">==</span> <span class="st">"hard"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/rt_summary.html">rt_summary</a></span><span class="op">(</span><span class="va">p3_hard</span><span class="op">$</span><span class="va">rt</span>, <span class="va">p3_hard</span><span class="op">$</span><span class="va">response</span><span class="op">)</span></span>
 <span><span class="co">#&gt;     mean_rt    var_rt n_upper n_trials contaminant_prop</span></span>
-<span><span class="co">#&gt; 1 0.6412949 0.1046185      84      100               NA</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 0.6412949 0.1046185      84      100               NA</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="../reference/rt_summary.html">rt_summary</a></span><span class="op">(</span></span>
+<span>  <span class="va">rt_example</span><span class="op">$</span><span class="va">rt</span>, <span class="va">rt_example</span><span class="op">$</span><span class="va">response</span>,</span>
+<span>  .by <span class="op">=</span> <span class="va">rt_example</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"condition"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   id condition   mean_rt     var_rt n_upper n_trials contaminant_prop</span></span>
+<span><span class="co">#&gt; 1 p1      hard 0.5751634 0.04370437      75      100               NA</span></span>
+<span><span class="co">#&gt; 2 p1      easy 0.6307338 0.06335161      85      100               NA</span></span>
+<span><span class="co">#&gt; 3 p2      hard 0.6561347 0.10660096      89      100               NA</span></span>
+<span><span class="co">#&gt; 4 p2      easy 0.5690471 0.03690178      86      100               NA</span></span>
+<span><span class="co">#&gt; 5 p3      hard 0.6412949 0.10461851      84      100               NA</span></span>
+<span><span class="co">#&gt; 6 p3      easy 0.6242974 0.12886641      91      100               NA</span></span></code></pre></div>
 <p><code>contaminant_prop</code> is <code>NA</code> for every method but
 <code>"mixture"</code>, which is the only one that estimates it.
 <code>version = "4par"</code> summarises the two response boundaries
@@ -231,13 +251,14 @@ of modelling the contaminant instead of deleting it:</p>
 <span><span class="co">#&gt; 2    lognormal 0.6076591 0.04476575       0.02722565</span></span>
 <span><span class="co">#&gt; 3  invgaussian 0.6092693 0.04484182       0.02756894</span></span></code></pre></div>
 <p>The <code>...</code> arguments go to the fit as in
-<code><a href="../reference/rules.html">rule_mixture()</a></code>, with the same defaults, including
-<code>maxit = 500</code> where <code><a href="https://venpopov.com/bmm/reference/ezdm_summary_stats.html" class="external-link">bmm::ezdm_summary_stats()</a></code>
-uses 100. When the fit fails the moments fall back to the robust ones
-with a warning, as in <code>bmm</code>. That differs from
-<code><a href="../reference/rt_screen.html">rt_screen()</a></code>, where the analogous failure keeps every trial,
-and the difference is deliberate: a screen that cannot be evaluated
-should remove nothing, but a summary still has to return a number.</p>
+<code><a href="../reference/rules.html">rule_mixture()</a></code>, with the same defaults,
+<code>maxit = 500</code> among them, as in
+<code><a href="https://venpopov.com/bmm/reference/ezdm_summary_stats.html" class="external-link">bmm::ezdm_summary_stats()</a></code> since <code>bmm</code> 1.4. When
+the fit fails the moments fall back to the robust ones with a warning,
+as in <code>bmm</code>. That differs from <code><a href="../reference/rt_screen.html">rt_screen()</a></code>,
+where the analogous failure keeps every trial, and the difference is
+deliberate: a screen that cannot be evaluated should remove nothing, but
+a summary still has to return a number.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/rt_summary.html">rt_summary</a></span><span class="op">(</span><span class="va">p3_hard</span><span class="op">$</span><span class="va">rt</span>, <span class="va">p3_hard</span><span class="op">$</span><span class="va">response</span>, method <span class="op">=</span> <span class="st">"mixture"</span>, maxit <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Warning: The mixture fit did not converge; using robust moments instead.</span></span>
@@ -305,8 +326,9 @@ inside the package, so the seed is yours:</p>
 <p>The function is vectorised over its rows and draws each row
 independently, so it takes the columns of a summary table directly. For
 a single row the two draws are made in the same order as
-<code><a href="https://venpopov.com/bmm/reference/adjust_ezdm_accuracy.html" class="external-link">bmm::adjust_ezdm_accuracy()</a></code>, and the two functions agree
-draw for draw from the same seed.</p>
+<code><a href="https://venpopov.com/bmm/reference/adjust_ezdm_accuracy.html" class="external-link">bmm::adjust_ezdm_accuracy()</a></code>, which <code>bmm</code> 1.4
+deprecates, and the two functions agree draw for draw from the same
+seed.</p>
 </div>
 <div class="section level2">
 <h2 id="ez_ddm-and-the-scaling-constant">
@@ -340,11 +362,12 @@ both conventions:</p>
 packages or papers has to be on one scale first; <code>bmm</code> uses 1
 as well.</p>
 <p>The equations divide by the logit of accuracy and break down at 0,
-0.5, and 1. The published edge correction moves the offending value by
-<span class="math inline">\(1 / (2n)\)</span>, and <code><a href="../reference/ez_ddm.html">ez_ddm()</a></code>
-applies it silently, because a warning per cell would bury a simulation
-run. Which rows it touched comes back as a column, so that it survives
-subsetting and the dplyr verbs:</p>
+0.5, and 1. Wagenmakers et al. correct the case of 1 only, by <span class="math inline">\(1 / (2n)\)</span>; <code><a href="../reference/ez_ddm.html">ez_ddm()</a></code> applies
+the same shift at 0 and at 0.5, which is the package’s own choice and
+gives a cell at exactly 0.5 a small positive drift whose sign comes from
+the correction. It does so silently, because a warning per cell would
+bury a simulation run. Which rows it touched comes back as a column, so
+that it survives subsetting and the dplyr verbs:</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">edges</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ez_ddm.html">ez_ddm</a></span><span class="op">(</span></span>
 <span>  mean_rt <span class="op">=</span> <span class="fl">0.5</span>, var_rt <span class="op">=</span> <span class="fl">0.02</span>, accuracy <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">0.5</span>, <span class="fl">0.9</span><span class="op">)</span>, n_trials <span class="op">=</span> <span class="fl">50</span></span>
@@ -445,21 +468,69 @@ chain through on data matched to a task of your own, with a
 perfect-exclusion oracle as the ceiling.</p>
 </div>
 <div class="section level2">
+<h2 id="descriptive-statistics-for-a-classical-analysis">Descriptive statistics for a classical analysis<a class="anchor" aria-label="anchor" href="#descriptive-statistics-for-a-classical-analysis"></a>
+</h2>
+<p><code><a href="../reference/rt_summary.html">rt_summary()</a></code> returns what the EZ-diffusion equations
+need, which is not what a <em>t</em>-test or a plot of condition means
+needs: its <code>mean_rt</code> is over all trials, and under
+<code>method = "robust"</code> it holds a median.
+<code><a href="../reference/rt_describe.html">rt_describe()</a></code> returns the descriptive table instead, one
+row per cell: counts, accuracy, and the mean, median and standard
+deviation of the correct and of the error response times. The columns
+say which trials they hold, and the key columns are the grouping
+variables themselves, so the table goes into <code><a href="https://rdrr.io/r/stats/aov.html" class="external-link">aov()</a></code> as it
+is:</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">cells</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/rt_describe.html">rt_describe</a></span><span class="op">(</span></span>
+<span>  <span class="va">rt_example</span><span class="op">$</span><span class="va">rt</span>, <span class="va">rt_example</span><span class="op">$</span><span class="va">response</span>,</span>
+<span>  .by <span class="op">=</span> <span class="va">rt_example</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"condition"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">cells</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">id</span>, <span class="va">condition</span>, <span class="va">n_trials</span>, <span class="va">accuracy</span>, <span class="va">mean_rt_correct</span>, <span class="va">sd_rt_correct</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fl">4</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   id condition n_trials accuracy mean_rt_correct sd_rt_correct</span></span>
+<span><span class="co">#&gt; 1 p1      hard      100     0.75       0.5640400     0.1812042</span></span>
+<span><span class="co">#&gt; 2 p1      easy      100     0.85       0.6273692     0.2604734</span></span>
+<span><span class="co">#&gt; 3 p2      hard      100     0.89       0.6467469     0.3322412</span></span>
+<span><span class="co">#&gt; 4 p2      easy      100     0.86       0.5677558     0.1803405</span></span></code></pre></div>
+<p>Inside <code><a href="https://dplyr.tidyverse.org/reference/reframe.html" class="external-link">reframe()</a></code> it works without <code>.by</code>, like
+<code><a href="../reference/rt_summary.html">rt_summary()</a></code>:</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">rt_example</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/reframe.html" class="external-link">reframe</a></span><span class="op">(</span><span class="fu"><a href="../reference/rt_describe.html">rt_describe</a></span><span class="op">(</span><span class="va">rt</span>, <span class="va">response</span>, stats <span class="op">=</span> <span class="st">"mean"</span><span class="op">)</span>, .by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">id</span>, <span class="va">condition</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fl">2</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   id condition n_trials n_correct n_error accuracy mean_rt_correct</span></span>
+<span><span class="co">#&gt; 1 p1      easy      100        85      15     0.85       0.6273692</span></span>
+<span><span class="co">#&gt; 2 p1      hard      100        75      25     0.75       0.5640400</span></span>
+<span><span class="co">#&gt;   mean_rt_error</span></span>
+<span><span class="co">#&gt; 1     0.6498000</span></span>
+<span><span class="co">#&gt; 2     0.6085335</span></span></code></pre></div>
+<p>Quantiles are added with <code>probs</code>, and a screen’s
+<code>.prob</code> can be passed as <code>weights</code> for the mean,
+the standard deviation and the accuracy. The counts do not use the
+weights, as in <code><a href="../reference/rt_summary.html">rt_summary()</a></code>. The median and the quantiles
+have no weighted form, so combining them with weights is an error; drop
+the flagged trials first instead.</p>
+</div>
+<div class="section level2">
 <h2 id="differences-from-bmm">Differences from <code>bmm</code><a class="anchor" aria-label="anchor" href="#differences-from-bmm"></a>
 </h2>
 <p><code><a href="https://venpopov.com/bmm/reference/ezdm_summary_stats.html" class="external-link">bmm::ezdm_summary_stats()</a></code> returns the same columns under
 the same names, and the two functions are compared over the full grid of
 methods, versions, and cores in <code>rtprep</code>’s test suite. Three
-defaults differ. <code><a href="../reference/rt_summary.html">rt_summary()</a></code> defaults to
+things differ. <code><a href="../reference/rt_summary.html">rt_summary()</a></code> defaults to
 <code>method = "simple"</code> where <code>bmm</code> defaults to
 <code>"mixture"</code>, because a package about preprocessing choices
-should not make one of them silently. The mixture route defaults to
-<code>maxit = 500</code> where <code>bmm</code> uses 100. And for
-<code>version = "4par"</code> with mixture moments, the contaminant
-bounds are resolved once on the pooled response times before the split,
-so that the two halves are fitted against the same uniform component.
-The correspondence between the two packages, function by function, is
-the subject of <a href="rtprep-and-bmm.html">its own article</a>.</p>
+should not make one of them silently. With
+<code>method = "mixture"</code>, <code>bmm</code> 1.4 returns
+<code>n_upper</code> and <code>n_trials</code> with the estimated
+contaminants already removed, where <code><a href="../reference/rt_summary.html">rt_summary()</a></code> returns
+the counts of the trials passed in and leaves the correction to
+<code><a href="../reference/adjust_accuracy.html">adjust_accuracy()</a></code>. And for <code>version = "4par"</code>
+with mixture moments, the contaminant bounds are resolved once on the
+pooled response times before the split, so that the two halves are
+fitted against the same uniform component. The correspondence between
+the two packages, function by function, is the subject of <a href="rtprep-and-bmm.html">its own article</a>.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

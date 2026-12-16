@@ -145,18 +145,17 @@ c(
 ``` r
 
 slow_fit <- screen_fits(slow$rt, rule_cutoff(0.18, 3))
-#> Warning: Some RT values > 10. Ensure RTs are in seconds, not milliseconds.
 slow_fit
 #>   .group n_trials n_dropped prop_dropped lower upper
 #> 1    all     2000       525       0.2625  0.18     3
 ```
 
 Not one of these trials is a contaminant, and the 180 ms / 3 s pair
-removes 26% of them. The warning above comes from the package’s units
-check, which fires whenever a response time exceeds 10 s because that
-usually means milliseconds were passed as seconds. Here it means what it
-says: a slow, variable task produces a handful of genuine responses that
-long, and they are the trials a fixed upper bound removes first.
+removes 26% of them. The package’s units check warns only when the
+*median* response time exceeds 10 s, which is what milliseconds passed
+as seconds look like, so a slow, variable task does not trigger it: a
+handful of genuine responses that long are exactly the trials a fixed
+upper bound removes first.
 
 ## Location and spread
 
@@ -291,6 +290,55 @@ rate has settled. The modified recursive criterion in the second column
 was built to remove that dependence, and its rate moves from 2.9% at 10
 trials to 2.3% at 200. The third column is a different rule with a
 different problem, and the next two sections take them in turn.
+
+### The same criterion on a log or inverse scale
+
+A location and spread criterion can be computed on log response times or
+on speed (1/RT) instead of on seconds. Miller (2023) evaluates a Z
+criterion on log-transformed response times, and Cousineau and Chartier
+(2010) describe transforming the data before locating outliers.
+[`rule_sd()`](https://www.gfrischkorn.org/rtprep/reference/rules.md),
+[`rule_mad()`](https://www.gfrischkorn.org/rtprep/reference/rules.md),
+[`rule_iqr()`](https://www.gfrischkorn.org/rtprep/reference/rules.md)
+and
+[`rule_hierarchical()`](https://www.gfrischkorn.org/rtprep/reference/rule_hierarchical.md)
+take `transform = "log"` or `"inverse"` for that. The response times are
+still passed in seconds and the bounds are still reported in seconds, so
+the three criteria below can sit in one table. Only `center` and `scale`
+change their unit, to log seconds and responses per second, and a
+`transform` column says which:
+
+``` r
+
+p1 <- filter(rt_example, id == "p1")
+
+bind_rows(
+  screen_fits(p1$rt, rule_sd(2.5)),
+  screen_fits(p1$rt, rule_sd(2.5, transform = "log")),
+  screen_fits(p1$rt, rule_sd(2.5, transform = "inverse"))
+)
+#>   .group n_trials n_dropped prop_dropped     center     scale      lower
+#> 1    all      200         6         0.03  0.6029486 0.2324541 0.02181338
+#> 2    all      200         6         0.03 -0.5630819 0.3217217 0.25477203
+#> 3    all      200         0         0.00  1.8396445 0.5183174 0.31893472
+#>      upper transform
+#> 1 1.184084      <NA>
+#> 2 1.272804       log
+#> 3 1.838739   inverse
+```
+
+A criterion that is symmetric on the transformed scale is not symmetric
+in seconds. On the log scale the bounds on this cell are 0.255 and 1.273
+s around a geometric mean of 0.569 s, so the upper bound is 0.703 s
+above it and the lower one 0.315 s below. And the scale decides which
+tail the criterion reads. Over the four cells of `rt_example` the
+criterion on seconds flags 25 slow and 0 fast trials; on speed it flags
+0 slow and 4 fast ones. On speed the fast trials are the ones with the
+large values, and the reported `lower` and `upper` are still in
+response-time order; where the lower speed bound is at or below zero,
+`upper` is `Inf`, because no response time is slow enough to be flagged.
+The reason always describes the response time, never the transformed
+value.
 
 ## Recursive and moving criteria
 

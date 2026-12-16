@@ -7,9 +7,12 @@ articles:
   articles/ground-truth: ground-truth.html
   articles/mixture-screening: mixture-screening.html
   articles/rtprep-and-bmm: rtprep-and-bmm.html
+  articles/rtprep-and-easystats: rtprep-and-easystats.html
+  articles/rtprep-and-mixed-models: rtprep-and-mixed-models.html
+  articles/rtprep-and-tidyverse: rtprep-and-tidyverse.html
   rtprep: rtprep.html
   articles/screening-rules: screening-rules.html
-last_built: 2026-12-04T14:37Z
+last_built: 2026-12-16T19:40Z
 urls:
   reference: https://www.gfrischkorn.org/rtprep/reference
   article: https://www.gfrischkorn.org/rtprep/articles

@@ -121,9 +121,10 @@ rather than to
 [`filter()`](https://dplyr.tidyverse.org/reference/filter.html), as a
 list of the grouping columns, because inside
 [`filter()`](https://dplyr.tidyverse.org/reference/filter.html) there is
-no tidy selection and `c(id, condition)` would concatenate them. The
-keep vector is the same either way, and the count then covers the whole
-data set in one line.
+no tidy selection and `c(id, condition)` would concatenate them (the
+error says so if you try). `dplyr::pick(id, condition)` inside a dplyr
+verb works too. The keep vector is the same either way, and the count
+then covers the whole data set in one line.
 
 ``` r
 
@@ -217,7 +218,7 @@ and return one row, so they fit the same grammar:
 
 estimates <- clean |>
   reframe(rt_summary(rt, response), .by = c(id, condition)) |>
-  mutate(ez_ddm(mean_rt, var_rt, n_upper / n_trials, n_trials))
+  mutate(ez_ddm(mean_rt, var_rt, n_trials = n_trials, n_upper = n_upper))
 
 estimates |>
   select(id, condition, n_trials, drift, bound, ndt)
@@ -253,7 +254,7 @@ truth <- rt_example |>
 
 no_screen <- rt_example |>
   reframe(rt_summary(rt, response), .by = c(id, condition)) |>
-  mutate(ez_ddm(mean_rt, var_rt, n_upper / n_trials, n_trials)) |>
+  mutate(ez_ddm(mean_rt, var_rt, n_trials = n_trials, n_upper = n_upper)) |>
   select(id, condition, drift_none = drift)
 
 estimates |>
@@ -423,6 +424,33 @@ rt_example |>
 #> 2 sd(2.5, mean, sd)     <NA> 774
 ```
 
+After [`mutate()`](https://dplyr.tidyverse.org/reference/mutate.html)
+the fits are gone but `.keep` and `.reason` are columns, so
+[`screen_counts()`](https://www.gfrischkorn.org/rtprep/reference/screen_counts.md)
+gives the per-cell counts, one column per reason, without refitting:
+
+``` r
+
+rt_example |>
+  mutate(rt_screen(rt, rule), .by = c(id, condition)) |>
+  reframe(screen_counts(.keep, .reason), .by = c(id, condition)) |>
+  head()
+#>   id condition n_trials n_dropped prop_dropped n_missing n_too_fast n_too_slow
+#> 1 p1      easy      100         4         0.04         0          0          4
+#> 2 p1      hard      100         2         0.02         0          0          2
+#> 3 p2      easy      100         2         0.02         0          0          2
+#> 4 p2      hard      100         4         0.04         0          0          4
+#> 5 p3      easy      100         4         0.04         0          0          4
+#> 6 p3      hard      100         2         0.02         0          0          2
+#>   n_contaminant
+#> 1             0
+#> 2             0
+#> 3             0
+#> 4             0
+#> 5             0
+#> 6             0
+```
+
 Which gives a Methods sentence that can be written from the output
 rather than around it.
 [`report_screening()`](https://www.gfrischkorn.org/rtprep/reference/report_screening.md)
@@ -465,6 +493,10 @@ rep$cells
 #>   n fitted  min  max
 #> 1 8      8 0.02 0.05
 ```
+
+`rep$cells` is one row, the range of the per-cell drop rate. The table
+of the cells themselves is `rep$counts` (and `rep$fits` for the rule’s
+fitted values).
 
 Note which denominator the percentage uses: the trials the criterion
 actually saw. `rt_example` has no missing response times, so here it is

@@ -25,7 +25,8 @@ screen_fits(
 - rt:
 
   Numeric vector of response times **in seconds**. `NA` is allowed;
-  non-positive values are an error.
+  non-positive and infinite values are an error, and a median above 10
+  warns that the times may be in milliseconds; see "Units".
 
 - rule:
 
@@ -34,9 +35,15 @@ screen_fits(
 
 - response:
 
-  Optional response coding of the same length as `rt`, given as numeric
-  0/1, logical, or a character or factor using labels such as
-  `"correct"`/`"error"` or `"upper"`/`"lower"`. Required by
+  Optional accuracy of each trial, of the same length as `rt`: `1`,
+  `TRUE` or a label such as `"correct"` for a correct response, and `0`,
+  `FALSE` or `"error"` for an error. A numeric value other than 0 or 1
+  is an error. The labels `"upper"` and `"lower"` are accepted as
+  synonyms of `"correct"` and `"error"`: `response` is always read as
+  accuracy, never as the boundary reached, so a column that codes the
+  boundary is right only when the upper boundary is the correct
+  response. A missing value marks a trial without a response. Required
+  by
   [`rule_ewma()`](https://www.gfrischkorn.org/rtprep/reference/rules.md)
   and by
   [`rule_mixture()`](https://www.gfrischkorn.org/rtprep/reference/rules.md)
@@ -46,7 +53,10 @@ screen_fits(
 
   Optional grouping of the same length as `rt`: a vector, factor, list
   of vectors, or data frame. Rules are fitted separately within each
-  group. `NULL` treats all trials as one group.
+  group. `NULL` treats all trials as one group. Several columns go in as
+  a list or a data frame, which is what `dplyr::pick(id, condition)`
+  returns inside a dplyr verb; `c(id, condition)` joins them into one
+  vector twice as long and is an error.
 
 - policy:
 
@@ -67,6 +77,12 @@ A `data.frame` with one row per group, in group order: `.group`,
 [rules](https://www.gfrischkorn.org/rtprep/reference/rules.md)).
 `n_dropped` and `prop_dropped` count under the stated `policy` and
 `threshold`, exactly as `attr(rt_screen(...), "fits")` would.
+
+## Units
+
+Every time is in seconds. See "Units" in
+[`rt_screen()`](https://www.gfrischkorn.org/rtprep/reference/rt_screen.md)
+for what is checked and how often it warns.
 
 ## See also
 

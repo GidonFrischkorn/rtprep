@@ -9,11 +9,19 @@
 survivors are summarised as. They fail differently, so rtprep keeps them
 apart and makes both comparable: the same trials summarised three ways can
 give three different parameter estimates, and that is a preprocessing choice
-as consequential as the exclusion rule."><meta property="og:description" content="Screening decides which trials survive; aggregation decides what the
+as consequential as the exclusion rule.
+This function returns the inputs of the EZ-diffusion equations. For
+per-cell means, medians, standard deviations, accuracy and quantiles of the
+correct response times, as a classical analysis needs them, use
+rt_describe()."><meta property="og:description" content="Screening decides which trials survive; aggregation decides what the
 survivors are summarised as. They fail differently, so rtprep keeps them
 apart and makes both comparable: the same trials summarised three ways can
 give three different parameter estimates, and that is a preprocessing choice
-as consequential as the exclusion rule."><meta property="og:image" content="https://www.gfrischkorn.org/rtprep/logo.png"></head><body>
+as consequential as the exclusion rule.
+This function returns the inputs of the EZ-diffusion equations. For
+per-cell means, medians, standard deviations, accuracy and quantiles of the
+correct response times, as a classical analysis needs them, use
+rt_describe()."><meta property="og:image" content="https://www.gfrischkorn.org/rtprep/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -21,7 +29,7 @@ as consequential as the exclusion rule."><meta property="og:image" content="http
 
     <a class="navbar-brand me-2" href="../index.html">rtprep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,6 +53,11 @@ as consequential as the exclusion rule."><meta property="og:image" content="http
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Ecosystem</h6></li>
     <li><a class="dropdown-item" href="../articles/rtprep-and-bmm.html">rtprep and bmm: the correspondence, function by function</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-tidyverse.html">rtprep in a tidyverse or data.table pipeline</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-mixed-models.html">Before a mixed model: lme4 and brms</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-easystats.html">rtprep next to easystats and trimr</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -68,6 +81,10 @@ survivors are summarised <em>as</em>. They fail differently, so <code>rtprep</co
 apart and makes both comparable: the same trials summarised three ways can
 give three different parameter estimates, and that is a preprocessing choice
 as consequential as the exclusion rule.</p>
+<p>This function returns the inputs of the EZ-diffusion equations. For
+per-cell means, medians, standard deviations, accuracy and quantiles of the
+correct response times, as a classical analysis needs them, use
+<code><a href="rt_describe.html">rt_describe()</a></code>.</p>
     </div>
 
     <div class="section level2">
@@ -82,6 +99,7 @@ as consequential as the exclusion rule.</p>
 <span>  trim <span class="op">=</span> <span class="fl">0.1</span>,</span>
 <span>  weights <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  min_trials <span class="op">=</span> <span class="fl">10</span>,</span>
+<span>  .by <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -91,7 +109,9 @@ as consequential as the exclusion rule.</p>
 
 
 <dl><dt id="arg-rt">rt<a class="anchor" aria-label="anchor" href="#arg-rt"></a></dt>
-<dd><p>Numeric vector of response times <strong>in seconds</strong>.</p></dd>
+<dd><p>Numeric vector of response times <strong>in seconds</strong>. <code>NA</code> is allowed;
+non-positive and infinite values are an error, and a median above 10 warns
+that the times may be in milliseconds; see "Units".</p></dd>
 
 
 <dt id="arg-response">response<a class="anchor" aria-label="anchor" href="#arg-response"></a></dt>
@@ -104,7 +124,10 @@ missing. Drop those trials first if that matters.</p></dd>
 
 
 <dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
-<dd><p>How the moments are computed.</p><ul><li><p><code>"simple"</code> gives the sample mean and variance. The baseline, and what
+<dd><p>How the moments are computed. Whichever it is, <code>n_upper</code> and
+<code>n_trials</code> count the trials passed in, trimmed, Winsorized or contaminant
+trials included, and <code>mean_rt</code> is a mean over all of them rather than over
+correct trials only. With <code>"robust"</code> it holds the median.</p><ul><li><p><code>"simple"</code> gives the sample mean and variance. The baseline, and what
 almost everyone does.</p></li>
 <li><p><code>"robust"</code> gives the median, with the variance from the interquartile
 range (divided by 1.349) or the median absolute deviation.
@@ -121,8 +144,10 @@ proportion.</p></li>
 
 
 <dt id="arg-version">version<a class="anchor" aria-label="anchor" href="#arg-version"></a></dt>
-<dd><p><code>"3par"</code> pools the two response boundaries; <code>"4par"</code>
-summarises each separately.</p></dd>
+<dd><p><code>"3par"</code> pools correct and error responses; <code>"4par"</code>
+summarises each separately, the <code>_upper</code> columns for the correct responses
+and the <code>_lower</code> columns for the errors. <code>response</code> is read as accuracy,
+as in <code><a href="rt_screen.html">rt_screen()</a></code>.</p></dd>
 
 
 <dt id="arg-distribution">distribution<a class="anchor" aria-label="anchor" href="#arg-distribution"></a></dt>
@@ -142,7 +167,10 @@ summarises each separately.</p></dd>
 
 <dt id="arg-weights">weights<a class="anchor" aria-label="anchor" href="#arg-weights"></a></dt>
 <dd><p>Optional per-trial weights, typically the <code>.prob</code> column of
-<code><a href="rt_screen.html">rt_screen()</a></code>. Defined for <code>method = "simple"</code> only.</p></dd>
+<code><a href="rt_screen.html">rt_screen()</a></code>. Defined for <code>method = "simple"</code> only. Weights enter the
+moments and not the counts: a trial with weight 0 still counts in
+<code>n_upper</code> and <code>n_trials</code>. To count only the trials a screen kept, subset
+them first (see the examples).</p></dd>
 
 
 <dt id="arg-min-trials">min_trials<a class="anchor" aria-label="anchor" href="#arg-min-trials"></a></dt>
@@ -152,15 +180,26 @@ Kish's effective sample size <code>sum(w)^2 / sum(w^2)</code>, so two unit weigh
 among ninety-eight zeros count as two trials rather than a hundred.</p></dd>
 
 
+<dt id="arg--by">.by<a class="anchor" aria-label="anchor" href="#arg--by"></a></dt>
+<dd><p>Optional grouping, as in <code><a href="rt_describe.html">rt_describe()</a></code>: a vector, a factor, a
+list of vectors or a data frame, each as long as <code>rt</code>. The result then has
+one row per cell, with the grouping columns first, and each row is the call
+on that cell's trials: <code>min_trials</code>, <code>trim</code>, the split of
+<code>version = "4par"</code> and the mixture's contaminant bounds are all per cell.
+See <code><a href="rt_describe.html">rt_describe()</a></code> for how the key columns are named and ordered. A cell
+whose weights are all zero gives <code>NA</code> moments rather than an error, and
+the mixture's fallback and bound warnings are given once for all cells.</p></dd>
+
+
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Passed to the mixture fit: <code>bound</code>, <code>init</code>, <code>max_prop</code>, <code>maxit</code>,
-<code>tol</code>, as documented in <code><a href="rules.html">rule_mixture()</a></code> and with the same defaults,
-including <code>maxit = 500</code> where <code><a href="https://venpopov.com/bmm/reference/ezdm_summary_stats.html" class="external-link">bmm::ezdm_summary_stats()</a></code> uses 100.</p></dd>
+<code>tol</code>, as documented in <code><a href="rules.html">rule_mixture()</a></code> and with the same defaults.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A one-row <code>data.frame</code> holding the inputs <code><a href="ez_ddm.html">ez_ddm()</a></code> needs.</p>
+    <p>A one-row <code>data.frame</code> holding the inputs <code><a href="ez_ddm.html">ez_ddm()</a></code> needs; with
+<code>.by</code>, one row per cell with the grouping columns first.</p>
 <p><code>version = "3par"</code>: <code>mean_rt</code>, <code>var_rt</code>, <code>n_upper</code>, <code>n_trials</code>,
 <code>contaminant_prop</code>.</p>
 <p><code>version = "4par"</code>: <code>mean_rt_upper</code>, <code>mean_rt_lower</code>, <code>var_rt_upper</code>,
@@ -168,6 +207,12 @@ including <code>maxit = 500</code> where <code><a href="https://venpopov.com/bmm
 <code>contaminant_prop_lower</code>.</p>
 <p><code>contaminant_prop</code> is <code>NA</code> for every method but <code>"mixture"</code>, which is the
 only one that estimates it.</p>
+<p><code>n_trials</code> counts the trials passed in that have a response time and
+<code>n_upper</code> those of them with a correct response, whatever <code>method</code>
+and <code>weights</code>; neither is reduced by trimming, by weights of zero or by the
+mixture's contaminant trials. <code>mean_rt</code> is over all of these trials, not
+over correct trials only, and under <code>method = "robust"</code> it holds the
+median.</p>
     </div>
     <div class="section level2">
     <h2 id="two-ways-of-not-letting-contaminants-count">Two ways of not letting contaminants count<a class="anchor" aria-label="anchor" href="#two-ways-of-not-letting-contaminants-count"></a></h2>
@@ -207,6 +252,17 @@ surviving count per boundary is about <code>(1 - 2 * trim)</code> of what arrive
     <p><code><a href="https://venpopov.com/bmm/reference/ezdm_summary_stats.html" class="external-link">bmm::ezdm_summary_stats()</a></code> defaults to <code>method = "mixture"</code>; this function
 defaults to <code>"simple"</code>. A package about preprocessing choices should not
 make one of the choices silently.</p>
+<p>With <code>method = "mixture"</code> the counts differ. From <code>bmm</code> 1.4 on,
+<code><a href="https://venpopov.com/bmm/reference/ezdm_summary_stats.html" class="external-link">bmm::ezdm_summary_stats()</a></code> returns <code>n_upper</code> and <code>n_trials</code> with the
+estimated contaminants already taken out: the expected number of
+contaminants, <code>n_trials * contaminant_prop</code>, comes off <code>n_trials</code>, and with
+<code>version = "3par"</code> the share of them that would have been correct, at its
+<code>guess_rate</code>, comes off <code>n_upper</code>, both rounded. This function returns the
+counts of the trials passed in, whatever <code>method</code>, and leaves the correction
+to <code><a href="adjust_accuracy.html">adjust_accuracy()</a></code>. The mixture moments and <code>contaminant_prop</code> agree
+with <code>bmm</code>'s to the optimiser's tolerance, so the same data give a larger
+<code>n_trials</code> here than there; the counts of the other methods are identical.
+Apply the correction once: to this function's counts, not to <code>bmm</code>'s.</p>
 <p>For <code>version = "4par"</code> with <code>method = "mixture"</code>, the contaminant bounds are
 resolved once on the pooled response times before the split. Resolving them
 per boundary would make the uniform component's density depend on which side
@@ -216,6 +272,13 @@ different models.</p>
 warning, as in <code>bmm</code>. <code><a href="rt_screen.html">rt_screen()</a></code> resolves the analogous failure the other
 way and keeps every trial (see <a href="extending.html">extending</a>). The two layers differ because a
 screen can decline to act, and a summary still has to return a number.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="units">Units<a class="anchor" aria-label="anchor" href="#units"></a></h2>
+
+
+<p>Every time is in seconds. See "Units" in <code><a href="rt_screen.html">rt_screen()</a></code> for what is checked
+and how often it warns.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
@@ -228,7 +291,8 @@ Methods</em>, <em>58</em>(7), 177. <a href="https://doi.org/10.3758/s13428-026-0
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="ez_ddm.html">ez_ddm()</a></code> to invert these statistics into parameters,
+    <div class="dont-index"><p><code><a href="rt_describe.html">rt_describe()</a></code> for descriptive statistics per cell,
+<code><a href="ez_ddm.html">ez_ddm()</a></code> to invert these statistics into parameters,
 <code><a href="adjust_accuracy.html">adjust_accuracy()</a></code> to correct the counts for contamination,
 <code><a href="rt_screen.html">rt_screen()</a></code> to decide which trials get here.</p></div>
     </div>
@@ -250,6 +314,32 @@ Methods</em>, <em>58</em>(7), 177. <a href="https://doi.org/10.3758/s13428-026-0
 <span class="r-in"><span><span class="fu">rt_summary</span><span class="op">(</span><span class="va">rt</span>, <span class="va">correct</span>, weights <span class="op">=</span> <span class="va">scr</span><span class="op">$</span><span class="va">.prob</span>, min_trials <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   mean_rt     var_rt n_upper n_trials contaminant_prop</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1   0.475 0.01518333       8       11               NA</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># weights leave the counts alone; subsetting to the kept trials changes them</span></span></span>
+<span class="r-in"><span><span class="va">kept</span> <span class="op">&lt;-</span> <span class="va">scr</span><span class="op">$</span><span class="va">.keep</span></span></span>
+<span class="r-in"><span><span class="fu">rt_summary</span><span class="op">(</span><span class="va">rt</span>, <span class="va">correct</span>, weights <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="va">kept</span><span class="op">)</span>, min_trials <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   mean_rt     var_rt n_upper n_trials contaminant_prop</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1   0.475 0.01518333       8       11               NA</span>
+<span class="r-in"><span><span class="fu">rt_summary</span><span class="op">(</span><span class="va">rt</span><span class="op">[</span><span class="va">kept</span><span class="op">]</span>, <span class="va">correct</span><span class="op">[</span><span class="va">kept</span><span class="op">]</span>, min_trials <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   mean_rt     var_rt n_upper n_trials contaminant_prop</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1   0.475 0.01518333       8       10               NA</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># one row per participant and condition, ready for ez_ddm()</span></span></span>
+<span class="r-in"><span><span class="va">cells</span> <span class="op">&lt;-</span> <span class="fu">rt_summary</span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="va">rt_example</span><span class="op">$</span><span class="va">rt</span>, <span class="va">rt_example</span><span class="op">$</span><span class="va">response</span>,</span></span>
+<span class="r-in"><span>  .by <span class="op">=</span> <span class="va">rt_example</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"condition"</span><span class="op">)</span><span class="op">]</span>, min_trials <span class="op">=</span> <span class="fl">5</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="ez_ddm.html">ez_ddm</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="va">cells</span><span class="op">$</span><span class="va">mean_rt</span>, <span class="va">cells</span><span class="op">$</span><span class="va">var_rt</span>,</span></span>
+<span class="r-in"><span>  n_trials <span class="op">=</span> <span class="va">cells</span><span class="op">$</span><span class="va">n_trials</span>, n_upper <span class="op">=</span> <span class="va">cells</span><span class="op">$</span><span class="va">n_upper</span></span></span>
+<span class="r-in"><span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      drift    bound       ndt edge_corrected</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 1.025577 1.071214 0.3140386          FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2 1.370477 1.265691 0.3074946          FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3 1.380744 1.514213 0.2284357          FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4 1.624116 1.117710 0.3212966          FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5 1.167293 1.420576 0.2275205          FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6 1.410579 1.640202 0.1475550          FALSE</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

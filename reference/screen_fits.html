@@ -19,7 +19,7 @@ of reach inside a pipeline."><meta property="og:image" content="https://www.gfri
 
     <a class="navbar-brand me-2" href="../index.html">rtprep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -43,6 +43,11 @@ of reach inside a pipeline."><meta property="og:image" content="https://www.gfri
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Ecosystem</h6></li>
     <li><a class="dropdown-item" href="../articles/rtprep-and-bmm.html">rtprep and bmm: the correspondence, function by function</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-tidyverse.html">rtprep in a tidyverse or data.table pipeline</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-mixed-models.html">Before a mixed model: lme4 and brms</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-easystats.html">rtprep next to easystats and trimr</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -85,7 +90,8 @@ of reach inside a pipeline.</p>
 
 <dl><dt id="arg-rt">rt<a class="anchor" aria-label="anchor" href="#arg-rt"></a></dt>
 <dd><p>Numeric vector of response times <strong>in seconds</strong>. <code>NA</code> is allowed;
-non-positive values are an error.</p></dd>
+non-positive and infinite values are an error, and a median above 10 warns
+that the times may be in milliseconds; see "Units".</p></dd>
 
 
 <dt id="arg-rule">rule<a class="anchor" aria-label="anchor" href="#arg-rule"></a></dt>
@@ -93,16 +99,24 @@ non-positive values are an error.</p></dd>
 
 
 <dt id="arg-response">response<a class="anchor" aria-label="anchor" href="#arg-response"></a></dt>
-<dd><p>Optional response coding of the same length as <code>rt</code>, given as
-numeric 0/1, logical, or a character or factor using labels such as
-<code>"correct"</code>/<code>"error"</code> or <code>"upper"</code>/<code>"lower"</code>. Required by <code><a href="rules.html">rule_ewma()</a></code> and
-by <code><a href="rules.html">rule_mixture()</a></code> with <code>use_accuracy = TRUE</code>.</p></dd>
+<dd><p>Optional accuracy of each trial, of the same length as <code>rt</code>:
+<code>1</code>, <code>TRUE</code> or a label such as <code>"correct"</code> for a correct response, and <code>0</code>,
+<code>FALSE</code> or <code>"error"</code> for an error. A numeric value other than 0 or 1 is
+an error. The labels <code>"upper"</code> and <code>"lower"</code> are accepted as synonyms of
+<code>"correct"</code> and <code>"error"</code>: <code>response</code> is always read as accuracy, never
+as the boundary reached, so a column that codes the boundary is right only
+when the upper boundary is the correct response. A missing value marks a
+trial without a response. Required by <code><a href="rules.html">rule_ewma()</a></code> and by
+<code><a href="rules.html">rule_mixture()</a></code> with <code>use_accuracy = TRUE</code>.</p></dd>
 
 
 <dt id="arg--by">.by<a class="anchor" aria-label="anchor" href="#arg--by"></a></dt>
 <dd><p>Optional grouping of the same length as <code>rt</code>: a vector, factor,
 list of vectors, or data frame. Rules are fitted separately within each
-group. <code>NULL</code> treats all trials as one group.</p></dd>
+group. <code>NULL</code> treats all trials as one group. Several columns go in as a
+list or a data frame, which is what <code>dplyr::pick(id, condition)</code> returns
+inside a dplyr verb; <code>c(id, condition)</code> joins them into one vector twice
+as long and is an error.</p></dd>
 
 
 <dt id="arg-policy">policy<a class="anchor" aria-label="anchor" href="#arg-policy"></a></dt>
@@ -123,6 +137,13 @@ the probabilistic policy.</p></dd>
 (bounds, criterion, iterations, EM convergence, and so on; see <a href="rules.html">rules</a>).
 <code>n_dropped</code> and <code>prop_dropped</code> count under the stated <code>policy</code> and
 <code>threshold</code>, exactly as <code>attr(rt_screen(...), "fits")</code> would.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="units">Units<a class="anchor" aria-label="anchor" href="#units"></a></h2>
+
+
+<p>Every time is in seconds. See "Units" in <code><a href="rt_screen.html">rt_screen()</a></code> for what is checked
+and how often it warns.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

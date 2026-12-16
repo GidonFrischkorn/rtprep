@@ -24,7 +24,12 @@ rule_mixture() fits a uniform-contaminant mixture by EM.
 rule_none() is a pass-through baseline.
 rule_oracle() is perfect exclusion, for generated data with known truth.
 
-"><meta property="og:description" content="Rule constructors are parameter objects: they validate their arguments and
+
+A rule carries the wording that print() and report_screening() use, built
+from its settings when it is built. To change a setting, build the rule
+again with the new value; editing an element (rule$min &amp;lt;- 0.5) changes what
+the rule screens with and leaves its label, description and wording as they
+were."><meta property="og:description" content="Rule constructors are parameter objects: they validate their arguments and
 describe themselves, but perform no computation on data. Pass one to
 rt_screen(), which applies it and returns the same four per-trial columns
 whichever rule was used.
@@ -43,7 +48,12 @@ rule_mixture() fits a uniform-contaminant mixture by EM.
 rule_none() is a pass-through baseline.
 rule_oracle() is perfect exclusion, for generated data with known truth.
 
-"><meta property="og:image" content="https://www.gfrischkorn.org/rtprep/logo.png"></head><body>
+
+A rule carries the wording that print() and report_screening() use, built
+from its settings when it is built. To change a setting, build the rule
+again with the new value; editing an element (rule$min &amp;lt;- 0.5) changes what
+the rule screens with and leaves its label, description and wording as they
+were."><meta property="og:image" content="https://www.gfrischkorn.org/rtprep/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -51,7 +61,7 @@ rule_oracle() is perfect exclusion, for generated data with known truth.
 
     <a class="navbar-brand me-2" href="../index.html">rtprep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -75,6 +85,11 @@ rule_oracle() is perfect exclusion, for generated data with known truth.
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Ecosystem</h6></li>
     <li><a class="dropdown-item" href="../articles/rtprep-and-bmm.html">rtprep and bmm: the correspondence, function by function</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-tidyverse.html">rtprep in a tidyverse or data.table pipeline</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-mixed-models.html">Before a mixed model: lme4 and brms</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-easystats.html">rtprep next to easystats and trimr</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -110,17 +125,27 @@ Tuerlinckx (2007).</p></li>
 <li><p><code>rule_mixture()</code> fits a uniform-contaminant mixture by EM.</p></li>
 <li><p><code>rule_none()</code> is a pass-through baseline.</p></li>
 <li><p><code>rule_oracle()</code> is perfect exclusion, for generated data with known truth.</p></li>
-</ul></div>
+</ul><p>A rule carries the wording that <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="report_screening.html">report_screening()</a></code> use, built
+from its settings when it is built. To change a setting, build the rule
+again with the new value; editing an element (<code>rule$min &lt;- 0.5</code>) changes what
+the rule screens with and leaves its label, description and wording as they
+were.</p>
+    </div>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">rule_cutoff</span><span class="op">(</span>min <span class="op">=</span> <span class="fl">0</span>, max <span class="op">=</span> <span class="cn">Inf</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">rule_sd</span><span class="op">(</span>n_sd <span class="op">=</span> <span class="fl">2.5</span>, center <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"mean"</span>, <span class="st">"median"</span><span class="op">)</span>, scale <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"sd"</span>, <span class="st">"mad"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">rule_sd</span><span class="op">(</span></span>
+<span>  n_sd <span class="op">=</span> <span class="fl">2.5</span>,</span>
+<span>  center <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"mean"</span>, <span class="st">"median"</span><span class="op">)</span>,</span>
+<span>  scale <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"sd"</span>, <span class="st">"mad"</span><span class="op">)</span>,</span>
+<span>  transform <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"none"</span>, <span class="st">"log"</span>, <span class="st">"inverse"</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">rule_mad</span><span class="op">(</span>n_mad <span class="op">=</span> <span class="fl">2.5</span><span class="op">)</span></span>
+<span><span class="fu">rule_mad</span><span class="op">(</span>n_mad <span class="op">=</span> <span class="fl">2.5</span>, transform <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"none"</span>, <span class="st">"log"</span>, <span class="st">"inverse"</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">rule_iqr</span><span class="op">(</span>k <span class="op">=</span> <span class="fl">1.5</span><span class="op">)</span></span>
+<span><span class="fu">rule_iqr</span><span class="op">(</span>k <span class="op">=</span> <span class="fl">1.5</span>, transform <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"none"</span>, <span class="st">"log"</span>, <span class="st">"inverse"</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">rule_recursive</span><span class="op">(</span>type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"moving"</span>, <span class="st">"modified"</span>, <span class="st">"hybrid"</span><span class="op">)</span>, include_max <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
@@ -152,7 +177,9 @@ Tuerlinckx (2007).</p></li>
 <dl><dt id="arg-min-max">min, max<a class="anchor" aria-label="anchor" href="#arg-min-max"></a></dt>
 <dd><p>Absolute bounds in seconds. Bounds are <strong>inclusive</strong>: a trial
 is flagged only when it falls strictly outside. <code>max = Inf</code> leaves the
-upper tail untouched.</p></dd>
+upper tail untouched. A bound in
+milliseconds is caught when it removes every trial; see "Units" in
+<code><a href="rt_screen.html">rt_screen()</a></code>.</p></dd>
 
 
 <dt id="arg-n-sd-n-mad">n_sd, n_mad<a class="anchor" aria-label="anchor" href="#arg-n-sd-n-mad"></a></dt>
@@ -166,6 +193,14 @@ upper tail untouched.</p></dd>
 <dt id="arg-scale">scale<a class="anchor" aria-label="anchor" href="#arg-scale"></a></dt>
 <dd><p>Spread statistic, <code>"sd"</code> or <code>"mad"</code>. <code>"mad"</code> uses <code><a href="https://rdrr.io/r/stats/mad.html" class="external-link">stats::mad()</a></code>
 and so carries the usual consistency constant of 1.4826.</p></dd>
+
+
+<dt id="arg-transform">transform<a class="anchor" aria-label="anchor" href="#arg-transform"></a></dt>
+<dd><p>The scale a location and spread criterion is computed on:
+<code>"none"</code> (seconds, the default), <code>"log"</code> (<code>log(rt)</code>, the natural
+logarithm) or <code>"inverse"</code> (<code>1 / rt</code>, speed in responses per second).
+Response times are passed in seconds whatever the scale, and the bounds in
+<code><a href="screen_fits.html">screen_fits()</a></code> are in seconds; see "Criteria on a transformed scale".</p></dd>
 
 
 <dt id="arg-k">k<a class="anchor" aria-label="anchor" href="#arg-k"></a></dt>
@@ -223,9 +258,8 @@ element may be a number, or <code>"min"</code>/<code>"max"</code> for a data-dri
 
 <dt id="arg-maxit">maxit<a class="anchor" aria-label="anchor" href="#arg-maxit"></a></dt>
 <dd><p>Maximum number of EM iterations. A fit that reaches <code>maxit</code> is
-reported as unconverged and keeps every trial in its group.
-<code><a href="https://venpopov.com/bmm/reference/flag_contaminant_rts.html" class="external-link">bmm::flag_contaminant_rts()</a></code> uses 100; pass <code>maxit</code> explicitly when
-comparing the two packages.</p></dd>
+reported as unconverged and keeps every trial in its group. The default
+is the one <code><a href="https://venpopov.com/bmm/reference/flag_contaminant_rts.html" class="external-link">bmm::flag_contaminant_rts()</a></code> has (500, as of <code>bmm</code> 1.4.2).</p></dd>
 
 
 <dt id="arg-tol">tol<a class="anchor" aria-label="anchor" href="#arg-tol"></a></dt>
@@ -249,7 +283,9 @@ are contaminants. <code>NA</code> means unknown, and an unknown trial is kept.</
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>c("rtprep_rule_&lt;name&gt;", "rtprep_rule")</code>: a list
 of validated parameters plus a <code>label</code> element used for the <code>.rule</code> column
-of <code><a href="rt_screen.html">rt_screen()</a></code>.</p>
+of <code><a href="rt_screen.html">rt_screen()</a></code>. The attributes <code>description</code>, <code>phrase</code>, <code>references</code> and
+<code>estimates</code> hold what <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="report_screening.html">report_screening()</a></code> say about it; see
+"Describing a rule for the report" in <a href="extending.html">extending</a>.</p>
     </div>
     <div class="section level2">
     <h2 id="absolute-cutoffs">Absolute cutoffs<a class="anchor" aria-label="anchor" href="#absolute-cutoffs"></a></h2>
@@ -281,6 +317,30 @@ two observed trials or because the spread is zero, nothing is flagged; see
 <a href="extending.html">extending</a> for the contract this follows from.</p>
     </div>
     <div class="section level2">
+    <h2 id="criteria-on-a-transformed-scale">Criteria on a transformed scale<a class="anchor" aria-label="anchor" href="#criteria-on-a-transformed-scale"></a></h2>
+
+
+<p><code>rule_sd()</code>, <code>rule_mad()</code>, <code>rule_iqr()</code> and <code><a href="rule_hierarchical.html">rule_hierarchical()</a></code> take
+<code>transform = "log"</code> or <code>"inverse"</code>, which places the criterion on
+<code>log(rt)</code> or on <code>1 / rt</code> instead of on seconds. Miller (2023) evaluates a Z
+criterion on log-transformed response times, and Cousineau and Chartier
+(2010) describe transforming the data before locating outliers. The
+response times are still passed in seconds, so the units check and every
+other rule are unaffected, and a trial is judged in seconds against the
+bounds that <code><a href="screen_fits.html">screen_fits()</a></code> reports: <code>lower</code> and <code>upper</code> are response times
+whatever the scale, so they compare across rules and transforms. The
+location and spread (<code>center</code>, <code>scale</code>, <code>q1</code>, <code>q3</code>, <code>iqr</code>) stay on the scale
+of the criterion, and a <code>transform</code> column says which. <code>.reason</code> always
+describes the response time: a trial with a large speed is <code>"too_fast"</code>.</p>
+<p>A criterion that is symmetric on the transformed scale is not symmetric in
+seconds: on the log scale the upper bound lies further from the centre than
+the lower one, and on the inverse scale a lower speed bound at or below zero
+means that no response time is slow enough to be flagged, in which case
+<code>upper</code> is <code>Inf</code>.</p>
+<p>A group that cannot be evaluated on the transformed scale (too few trials,
+or no spread) keeps every trial, as on the raw scale.</p>
+    </div>
+    <div class="section level2">
     <h2 id="quartile-fences">Quartile fences<a class="anchor" aria-label="anchor" href="#quartile-fences"></a></h2>
     <p><code>rule_iqr()</code> flags trials outside Tukey's fences, <code>Q1 - k * IQR</code> and
 <code>Q3 + k * IQR</code>, with quartiles at R's default type 7. <code>k = 1.5</code> is Tukey's
@@ -310,13 +370,16 @@ ships their published criteria (their Table 4, tabulated at 4 to 15, 20,
 25, 30, 35, 50, and 100 trials), linearly interpolated between the tabulated
 sample sizes as the table's note instructs and as <code>trimr</code> does. Below 4 no
 criterion exists and nothing is flagged; above 100 the value for 100 is
-used.</p><ul><li><p><code>type = "moving"</code> is their non-recursive moving criterion: one pass, with
+used. At one size the values follow <code>trimr</code> and not the article: for the
+moving criterion at 10 trials <code>trimr</code> has 2.17 where Table 4 prints 2.173.</p><ul><li><p><code>type = "moving"</code> is their non-recursive moving criterion: one pass, with
 the multiplier read off the table for the group's trial count.</p></li>
 <li><p><code>type = "modified"</code> is the modified recursive procedure: the largest
 remaining response time is <em>temporarily set aside</em> while the mean and
 standard deviation are computed, the most extreme trial at each end is
 removed if it falls outside the resulting bounds, and the procedure repeats
-until nothing is removed or fewer than five trials remain. The temporary
+until nothing is removed or fewer than five trials remain. That stop
+follows <code>trimr</code>, which also stops below five; the article stops when the
+sample falls below four. The temporary
 exclusion is what makes the rule bite, so it applies whatever <code>include_max</code>
 says; <code>include_max</code> governs <code>type = "moving"</code> only.</p></li>
 <li><p><code>type = "hybrid"</code> averages the two. Per trial, <code>.prob</code> is the mean of the
@@ -353,8 +416,9 @@ just above it are flagged along with the guesses. Smaller <code>lambda</code> av
 over more trials and overshoots further. Ratcliff and Kang (2021) note that
 this rule has not found much use; <code>rtprep</code> ships it as the published
 accuracy-based comparator, not as a recommendation.</p>
-<p>This rule requires <code>response</code>, coded as correct/error rather than as an
-upper/lower boundary.</p>
+<p>This rule requires <code>response</code>, read as accuracy: 1 for a correct response and
+0 for an error. <code>"upper"</code> and <code>"lower"</code> are accepted as synonyms of
+<code>"correct"</code> and <code>"error"</code>, never as the boundary reached.</p>
     </div>
     <div class="section level2">
     <h2 id="mixture-flagging">Mixture flagging<a class="anchor" aria-label="anchor" href="#mixture-flagging"></a></h2>
@@ -404,12 +468,16 @@ and \(p_c\) the estimated accuracy of the decision process:</p>
   + \pi\, U(rt \mid a, b)\, \gamma^{y}(1-\gamma)^{1-y}.$$</p>
 <p>\(\gamma\) is fixed, not estimated. The M-step for \(p_c\) is the
 responsibility-weighted mean of <code>y</code>, so the extension costs the EM almost
-nothing; the fitted value comes back as <code>p_correct</code> in <code>attr(x, "fits")</code>.</p><div class="section">
+nothing; the fitted value comes back as <code>p_correct</code> in <code>attr(x, "fits")</code>.</p>
+<p>The accuracy term is this package's own. Liu et al. (2020), listed under
+References, are related work: they classify test-takers as effortful or not
+with a latent class model of each person's accuracy and response times
+across items. The unit they classify is the person, not a single response.</p><div class="section">
 <h3 id="what-is-known-so-far-and-it-is-not-all-good">What is known so far, and it is not all good<a class="anchor" aria-label="anchor" href="#what-is-known-so-far-and-it-is-not-all-good"></a></h3>
 
 
-<p>The staging is deliberate, and the reasons are concrete. Three things the
-package's own tests establish:</p><ul><li><p><strong>It can order overlapping guesses better than response time alone.</strong> Where
+<p>The staging is deliberate, and the reasons are concrete. Three things hold
+in the cases tried:</p><ul><li><p><strong>It can order overlapping guesses better than response time alone.</strong> Where
 contaminants fall inside the valid distribution's range, which is the case
 RT-only detection fails at, the joint posterior ranks them more accurately.</p></li>
 <li><p><strong>But the fit tends to collapse.</strong> A contaminant proportion of zero is a
@@ -422,17 +490,19 @@ ordering is one the keep policy never gets to act on. Check <code>collapsed</cod
 <li><p><strong>It actively hurts when contaminants are as accurate as valid trials.</strong>
 A delayed start-up still runs the decision process, so it is usually
 correct, and every correct contaminant has its contaminant evidence
-attenuated by \(\gamma / p_c\). This is not neutrality: in the package's
-own test the joint model loses a large part of the sensitivity the RT-only
-model had.</p></li>
+attenuated by \(\gamma / p_c\). This is not neutrality: in the case tried
+the joint model loses a large part of the sensitivity the RT-only model
+had.</p></li>
 </ul><p>The same deflation applies whenever observed accuracy is well above chance,
 which in most response time paradigms is always. Treat a contaminant
 proportion below the RT-only estimate as expected rather than as evidence of
 a cleaner data set.</p>
 <p>Two things the method cannot enforce for you:</p><ul><li><p>It assumes contaminants respond at <code>chance</code>. Get <code>chance</code> wrong, by
 screening a four-alternative task at 0.5, and detection degrades sharply.</p></li>
-<li><p><code>response</code> must be coded <strong>correct/error</strong>, not upper/lower boundary. Both
-are 0/1, so <code>rtprep</code> cannot tell them apart.</p></li>
+<li><p><code>response</code> is read as accuracy, 1 for correct and 0 for error.
+<code>"upper"</code> and <code>"lower"</code> are accepted as synonyms of <code>"correct"</code> and
+<code>"error"</code>, never as the boundary reached, so a column that codes the
+boundary is right only when the upper boundary is the correct response.</p></li>
 </ul><p>Nothing forces the valid component to be the accurate one either. When a fit
 comes back with \(p_c\) below <code>chance</code> the labels have swapped, which
 usually means the two components are not separable at that contamination
@@ -469,6 +539,9 @@ rule works under <code>.by</code> grouping like any other.</p>
 <p>Ulrich, R., &amp; Miller, J. (1994). Effects of truncation on reaction time
 analysis. <em>Journal of Experimental Psychology: General</em>, <em>123</em>(1), 34–80.
 <a href="https://doi.org/10.1037/0096-3445.123.1.34" class="external-link">doi:10.1037/0096-3445.123.1.34</a></p>
+<p>Cousineau, D., &amp; Chartier, S. (2010). Outliers detection and treatment: A
+review. <em>International Journal of Psychological Research</em>, <em>3</em>(1), 58–67.
+<a href="https://doi.org/10.21500/20112084.844" class="external-link">doi:10.21500/20112084.844</a></p>
 <p>Leys, C., Ley, C., Klein, O., Bernard, P., &amp; Licata, L. (2013). Detecting
 outliers: Do not use standard deviation around the mean, use absolute
 deviation around the median. <em>Journal of Experimental Social Psychology</em>,
@@ -476,6 +549,9 @@ deviation around the median. <em>Journal of Experimental Social Psychology</em>,
 <p>Miller, J. (1991). Reaction time analysis with outlier exclusion: Bias varies
 with sample size. <em>The Quarterly Journal of Experimental Psychology Section
 A</em>, <em>43</em>(4), 907–912. <a href="https://doi.org/10.1080/14640749108400962" class="external-link">doi:10.1080/14640749108400962</a></p>
+<p>Miller, J. (2023). Outlier exclusion procedures for reaction time analysis:
+The cures are generally worse than the disease. <em>Journal of Experimental
+Psychology: General</em>, <em>152</em>(11), 3189–3217. <a href="https://doi.org/10.1037/xge0001450" class="external-link">doi:10.1037/xge0001450</a></p>
 <p>Tukey, J. W. (1977). <em>Exploratory data analysis</em>. Addison-Wesley.</p>
 <p>Van Selst, M., &amp; Jolicoeur, P. (1994). A solution to the effect of sample
 size on outlier elimination. <em>The Quarterly Journal of Experimental
@@ -502,7 +578,8 @@ variability. <em>Psychonomic Bulletin &amp; Review</em>, <em>9</em>(3), 438–48
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="rt_screen.html">rt_screen()</a></code> to apply a rule; <code><a href="screen_compare.html">screen_compare()</a></code> to apply several;
 <code><a href="rules_compose.html">rule_all()</a></code> to combine them; <code><a href="rule_hierarchical.html">rule_hierarchical()</a></code> for a criterion pooled
-across groups. Two further, experimental rules are unexported and
+across groups; <code><a href="rule_residual.html">rule_residual()</a></code> for a criterion on the residuals of a
+model you have fitted. Two further, experimental rules are unexported and
 documented in <code><a href="rules_experimental.html">?rules_experimental</a></code>.</p></div>
     </div>
 
@@ -519,12 +596,33 @@ documented in <code><a href="rules_experimental.html">?rules_experimental</a></c
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;rtprep rule&gt; sd(3, median, mad) </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  Exclude trials more than 3 x mad from the median, computed per group.</span>
 <span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># the same criterion on seconds, on log response times and on speed</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="screen_compare.html">screen_compare</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="va">rt_example</span><span class="op">$</span><span class="va">rt</span>,</span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>    seconds <span class="op">=</span> <span class="fu">rule_sd</span><span class="op">(</span><span class="fl">2.5</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>    log <span class="op">=</span> <span class="fu">rule_sd</span><span class="op">(</span><span class="fl">2.5</span>, transform <span class="op">=</span> <span class="st">"log"</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>    inverse <span class="op">=</span> <span class="fu">rule_sd</span><span class="op">(</span><span class="fl">2.5</span>, transform <span class="op">=</span> <span class="st">"inverse"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="op">)</span>,</span></span>
+<span class="r-in"><span>  .by <span class="op">=</span> <span class="va">rt_example</span><span class="op">$</span><span class="va">id</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;rtprep comparison&gt; 800 trials, 3 rules</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   seconds                      dropped   3.1%</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   log                          dropped   2.8%</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   inverse                      dropped   0.5%</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   least agreement: seconds vs inverse, 96.4% of decisions (Jaccard 0.00)</span>
+<span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="fu">rule_iqr</span><span class="op">(</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;rtprep rule&gt; iqr(1.5) </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  Exclude trials outside Tukey's fences, Q1 - 1.5 x IQR and Q3 + 1.5 x IQR, computed per group.</span>
 <span class="r-in"><span><span class="fu">rule_iqr</span><span class="op">(</span><span class="fl">3</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;rtprep rule&gt; iqr(3) </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  Exclude trials outside Tukey's fences, Q1 - 3 x IQR and Q3 + 3 x IQR, computed per group.</span>
+<span class="r-in"><span><span class="fu">rule_iqr</span><span class="op">(</span><span class="fl">1.5</span>, transform <span class="op">=</span> <span class="st">"log"</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;rtprep rule&gt; iqr(1.5, log) </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  Exclude trials outside Tukey's fences on log(rt), Q1 - 1.5 x IQR and Q3 + 1.5 x IQR, computed per group.</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="fu">rule_recursive</span><span class="op">(</span><span class="st">"modified"</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;rtprep rule&gt; recursive(modified) </span>

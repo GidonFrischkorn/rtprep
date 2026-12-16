@@ -20,7 +20,11 @@ rule_then(..., threshold = 0.5)
 
 - ...:
 
-  Two or more rule objects.
+  Two or more rule objects. A rule that works across every group at
+  once, such as
+  [`rule_hierarchical()`](https://www.gfrischkorn.org/rtprep/reference/rule_hierarchical.md),
+  cannot be a component: building the combination stops with an error.
+  Screen it separately and combine the `.keep` columns.
 
 - threshold:
 
@@ -80,6 +84,18 @@ does not veto.
 `rule_then()` reports the probability from the stage that flagged the
 trial, or from the last stage to see it if none did. `.reason` comes
 from the first component to flag, in the order given.
+
+## A stage whose criterion was fixed beforehand
+
+[`rule_residual()`](https://www.gfrischkorn.org/rtprep/reference/rule_residual.md)
+takes its criterion from a model fitted before the screen, so as a stage
+of `rule_then()` it is applied to the trials the earlier stages left and
+not estimated on them, and neither
+[`print()`](https://rdrr.io/r/base/print.html) nor
+[`report_screening()`](https://www.gfrischkorn.org/rtprep/reference/report_screening.md)
+says that it was. The stage checks that the model was not fitted to a
+trial an earlier stage removed; see "Trials without a residual" in
+[`rule_residual()`](https://www.gfrischkorn.org/rtprep/reference/rule_residual.md).
 
 ## What [`screen_fits()`](https://www.gfrischkorn.org/rtprep/reference/screen_fits.md) reports
 

@@ -19,7 +19,7 @@ rule changes one word and nothing around it."><meta property="og:image" content=
 
     <a class="navbar-brand me-2" href="../index.html">rtprep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -43,6 +43,11 @@ rule changes one word and nothing around it."><meta property="og:image" content=
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Ecosystem</h6></li>
     <li><a class="dropdown-item" href="../articles/rtprep-and-bmm.html">rtprep and bmm: the correspondence, function by function</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-tidyverse.html">rtprep in a tidyverse or data.table pipeline</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-mixed-models.html">Before a mixed model: lme4 and brms</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-easystats.html">rtprep next to easystats and trimr</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -85,7 +90,8 @@ rule changes one word and nothing around it.</p>
 
 <dl><dt id="arg-rt">rt<a class="anchor" aria-label="anchor" href="#arg-rt"></a></dt>
 <dd><p>Numeric vector of response times <strong>in seconds</strong>. <code>NA</code> is allowed;
-non-positive values are an error.</p></dd>
+non-positive and infinite values are an error, and a median above 10 warns
+that the times may be in milliseconds; see "Units".</p></dd>
 
 
 <dt id="arg-rule">rule<a class="anchor" aria-label="anchor" href="#arg-rule"></a></dt>
@@ -93,16 +99,24 @@ non-positive values are an error.</p></dd>
 
 
 <dt id="arg-response">response<a class="anchor" aria-label="anchor" href="#arg-response"></a></dt>
-<dd><p>Optional response coding of the same length as <code>rt</code>, given as
-numeric 0/1, logical, or a character or factor using labels such as
-<code>"correct"</code>/<code>"error"</code> or <code>"upper"</code>/<code>"lower"</code>. Required by <code><a href="rules.html">rule_ewma()</a></code> and
-by <code><a href="rules.html">rule_mixture()</a></code> with <code>use_accuracy = TRUE</code>.</p></dd>
+<dd><p>Optional accuracy of each trial, of the same length as <code>rt</code>:
+<code>1</code>, <code>TRUE</code> or a label such as <code>"correct"</code> for a correct response, and <code>0</code>,
+<code>FALSE</code> or <code>"error"</code> for an error. A numeric value other than 0 or 1 is
+an error. The labels <code>"upper"</code> and <code>"lower"</code> are accepted as synonyms of
+<code>"correct"</code> and <code>"error"</code>: <code>response</code> is always read as accuracy, never
+as the boundary reached, so a column that codes the boundary is right only
+when the upper boundary is the correct response. A missing value marks a
+trial without a response. Required by <code><a href="rules.html">rule_ewma()</a></code> and by
+<code><a href="rules.html">rule_mixture()</a></code> with <code>use_accuracy = TRUE</code>.</p></dd>
 
 
 <dt id="arg--by">.by<a class="anchor" aria-label="anchor" href="#arg--by"></a></dt>
 <dd><p>Optional grouping of the same length as <code>rt</code>: a vector, factor,
 list of vectors, or data frame. Rules are fitted separately within each
-group. <code>NULL</code> treats all trials as one group.</p></dd>
+group. <code>NULL</code> treats all trials as one group. Several columns go in as a
+list or a data frame, which is what <code>dplyr::pick(id, condition)</code> returns
+inside a dplyr verb; <code>c(id, condition)</code> joins them into one vector twice
+as long and is an error.</p></dd>
 
 
 <dt id="arg-policy">policy<a class="anchor" aria-label="anchor" href="#arg-policy"></a></dt>
@@ -132,7 +146,8 @@ decision process, that is <strong>P(valid)</strong>. Deterministic rules return 
 
 <dt><code>.reason</code></dt>
 <dd><p>character; why the <strong>rule</strong> flagged the trial:
-<code>"too_fast"</code>, <code>"too_slow"</code>, <code>"contaminant"</code>, or <code>"missing"</code>. <code>NA</code>
+<code>"too_fast"</code>, <code>"too_slow"</code>, <code>"contaminant"</code>, or <code>"missing"</code>
+(<code><a href="rule_residual.html">rule_residual()</a></code> gives <code>"outliers"</code> and <code>"not_fitted"</code>). <code>NA</code>
 whenever the rule did not flag it, which includes trials the keep
 policy dropped anyway (at <code>threshold = 1</code>, or on a probabilistic draw
 against a fractional <code>.prob</code>). A kept trial never carries a reason.</p></dd>
@@ -153,8 +168,14 @@ first, and that the same comparison machinery covers both families.</p>
 <p>Trials with a missing response time, or a missing value in any <code>.by</code>
 component, are excluded from every rule's computation and returned with
 <code>.keep = FALSE</code>, <code>.prob = NA</code>, and <code>.reason = "missing"</code>.</p>
-<p>Under <code>policy = "probabilistic"</code> the decision is stochastic by design. There
-is no <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> anywhere in <code>rtprep</code>; reproducibility is the caller's.</p>
+<p>A missing grouping key is treated differently on the two routes, because
+dplyr forms a group of the missing key before rtprep is called. Through
+<code>.by</code>, trials with a missing key come back as <code>.reason = "missing"</code>. Inside
+<code>dplyr::mutate(.by = )</code> they are a group of their own and are screened. To
+make the vector call do the second, wrap the key in <code>addNA(factor())</code>; to
+do the first in a grouped verb, <code>filter(!is.na(id))</code> beforehand.</p>
+<p>Under <code>policy = "probabilistic"</code> the decision is stochastic by design; see
+"Randomness" in <a href="rtprep-package.html">rtprep-package</a>.</p>
     </div>
     <div class="section level2">
     <h2 id="inside-a-data-frame-pipeline">Inside a data-frame pipeline<a class="anchor" aria-label="anchor" href="#inside-a-data-frame-pipeline"></a></h2>
@@ -166,6 +187,31 @@ use <code><a href="screen_fits.html">screen_fits()</a></code> when the per-group
 reads <code>.keep =</code> as its own argument, so assign the column by splicing
 rather than by name. When only the filter is needed, <code><a href="rt_keep.html">rt_keep()</a></code> returns
 the logical vector directly.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="units">Units<a class="anchor" aria-label="anchor" href="#units"></a></h2>
+    <p>Every time in rtprep is in seconds: <code>rt</code>, the bounds of <code><a href="rules.html">rule_cutoff()</a></code>, a
+numeric <code>bound</code> of <code><a href="rules.html">rule_mixture()</a></code>, an absolute <code>rt_threshold</code> of
+<code><a href="check_guessing.html">check_guessing()</a></code>, <code>mean_rt</code> and (in squared seconds) <code>var_rt</code> of
+<code><a href="ez_ddm.html">ez_ddm()</a></code>, and the <code>ndt</code> it returns. There is no <code>unit</code> argument.</p>
+<p>Two mistakes are caught, each as a warning, never an error, because some
+tasks do have response times above 10 s. The first is data that look like
+milliseconds: the median of the observed response times is above 10 (in
+<code><a href="ez_ddm.html">ez_ddm()</a></code>, any <code>mean_rt</code> above 10). The second is a <code><a href="rules.html">rule_cutoff()</a></code>, alone
+or inside a combination, that removes every observed trial of the call while
+its bound is at least 100 times the median (or the median at least 100 times
+the bound): a cutoff of 200 on data in seconds. A call raises at most one
+warning, of class <code>rtprep_unit_warning</code>. A cutoff in milliseconds on data
+whose median is above <code>min / 100</code> seconds is not caught.</p>
+<p>Inside a grouped pipeline the function is called once per cell, so the
+warning is shown once for calls less than
+<code>getOption("rtprep.unit_warning_interval")</code> seconds apart (5 by default).
+A call that is quiet for that reason is not evidence that the units are
+right, and a warning you suppressed also restarts the period.
+<code>options(rtprep.unit_warning_interval = 0)</code> shows every one and <code>Inf</code> shows
+one per session. To silence it for one
+call, <code>suppressWarnings(rt_screen(...), classes = "rtprep_unit_warning")</code>;
+inside a dplyr verb the wrapper goes around the rtprep call, not the verb.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -201,22 +247,31 @@ to apply several rules at once; <code><a href="rt_summary.html">rt_summary()</a>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1      a        4         0            0  0.290 0.1169045  0.05619096 0.523809</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 2      b        4         0            0  1.085 1.2111840 -1.33736799 3.507368</span>
 <span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># a missing key: left unscreened, or screened as a group of its own</span></span></span>
+<span class="r-in"><span><span class="va">id</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">1</span>, <span class="cn">NA</span>, <span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">2</span>, <span class="cn">NA</span>, <span class="fl">2</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">rt</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.40</span>, <span class="fl">0.45</span>, <span class="fl">0.50</span>, <span class="fl">0.42</span>, <span class="fl">0.48</span>, <span class="fl">0.46</span>, <span class="fl">0.44</span>, <span class="fl">0.52</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">rt_screen</span><span class="op">(</span><span class="va">rt</span>, <span class="fu"><a href="rules.html">rule_sd</a></span><span class="op">(</span><span class="fl">2</span><span class="op">)</span>, .by <span class="op">=</span> <span class="va">id</span><span class="op">)</span><span class="op">$</span><span class="va">.reason</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] NA        NA        "missing" NA        NA        NA        "missing"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [8] NA       </span>
+<span class="r-in"><span><span class="fu">rt_screen</span><span class="op">(</span><span class="va">rt</span>, <span class="fu"><a href="rules.html">rule_sd</a></span><span class="op">(</span><span class="fl">2</span><span class="op">)</span>, .by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">addNA</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">id</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">.reason</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] NA NA NA NA NA NA NA NA</span>
+<span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># a rule that reads accuracy takes it by name</span></span></span>
 <span class="r-in"><span><span class="va">correct</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">0</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">rt_screen</span><span class="op">(</span><span class="va">rt</span>, <span class="fu"><a href="rules.html">rule_ewma</a></span><span class="op">(</span>lambda <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span>, response <span class="op">=</span> <span class="va">correct</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;rtprep screen&gt; 8 trials, ewma(0.1, 1.5), 1 group</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   kept 1 (12.5%), dropped 7 (87.5%)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   reasons: too_fast 7</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   kept 4 (50.0%), dropped 4 (50.0%)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   reasons: too_fast 4</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   policy: keep where .prob &gt; 0.5</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   per-group diagnostics: screen_fits(), or attr(x, "fits") -- 1 row</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   .keep .prob          .rule  .reason</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1 FALSE     0 ewma(0.1, 1.5) too_fast</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 2 FALSE     0 ewma(0.1, 1.5) too_fast</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3 FALSE     0 ewma(0.1, 1.5) too_fast</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3  TRUE     1 ewma(0.1, 1.5)     &lt;NA&gt;</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 4 FALSE     0 ewma(0.1, 1.5) too_fast</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5 FALSE     0 ewma(0.1, 1.5) too_fast</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6 FALSE     0 ewma(0.1, 1.5) too_fast</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5  TRUE     1 ewma(0.1, 1.5)     &lt;NA&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6  TRUE     1 ewma(0.1, 1.5)     &lt;NA&gt;</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> # 2 more trials; as.data.frame(x) for all of them</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>

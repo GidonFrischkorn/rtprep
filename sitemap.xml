@@ -8,6 +8,9 @@
 <url><loc>https://www.gfrischkorn.org/rtprep/articles/index.html</loc></url>
 <url><loc>https://www.gfrischkorn.org/rtprep/articles/mixture-screening.html</loc></url>
 <url><loc>https://www.gfrischkorn.org/rtprep/articles/rtprep-and-bmm.html</loc></url>
+<url><loc>https://www.gfrischkorn.org/rtprep/articles/rtprep-and-easystats.html</loc></url>
+<url><loc>https://www.gfrischkorn.org/rtprep/articles/rtprep-and-mixed-models.html</loc></url>
+<url><loc>https://www.gfrischkorn.org/rtprep/articles/rtprep-and-tidyverse.html</loc></url>
 <url><loc>https://www.gfrischkorn.org/rtprep/articles/rtprep.html</loc></url>
 <url><loc>https://www.gfrischkorn.org/rtprep/articles/screening-rules.html</loc></url>
 <url><loc>https://www.gfrischkorn.org/rtprep/authors.html</loc></url>
@@ -18,8 +21,12 @@
 <url><loc>https://www.gfrischkorn.org/rtprep/reference/extending.html</loc></url>
 <url><loc>https://www.gfrischkorn.org/rtprep/reference/ez_ddm.html</loc></url>
 <url><loc>https://www.gfrischkorn.org/rtprep/reference/index.html</loc></url>
+<url><loc>https://www.gfrischkorn.org/rtprep/reference/participant_criteria.html</loc></url>
+<url><loc>https://www.gfrischkorn.org/rtprep/reference/plan_residual.html</loc></url>
 <url><loc>https://www.gfrischkorn.org/rtprep/reference/r_contaminated.html</loc></url>
+<url><loc>https://www.gfrischkorn.org/rtprep/reference/r_contaminated_simulation.html</loc></url>
 <url><loc>https://www.gfrischkorn.org/rtprep/reference/report_screening.html</loc></url>
+<url><loc>https://www.gfrischkorn.org/rtprep/reference/rt_describe.html</loc></url>
 <url><loc>https://www.gfrischkorn.org/rtprep/reference/rt_example.html</loc></url>
 <url><loc>https://www.gfrischkorn.org/rtprep/reference/rt_keep.html</loc></url>
 <url><loc>https://www.gfrischkorn.org/rtprep/reference/rt_screen.html</loc></url>
@@ -30,10 +37,13 @@
 <url><loc>https://www.gfrischkorn.org/rtprep/reference/rtprep_screen.html</loc></url>
 <url><loc>https://www.gfrischkorn.org/rtprep/reference/rule_custom.html</loc></url>
 <url><loc>https://www.gfrischkorn.org/rtprep/reference/rule_hierarchical.html</loc></url>
+<url><loc>https://www.gfrischkorn.org/rtprep/reference/rule_residual.html</loc></url>
 <url><loc>https://www.gfrischkorn.org/rtprep/reference/rules.html</loc></url>
 <url><loc>https://www.gfrischkorn.org/rtprep/reference/rules_compose.html</loc></url>
 <url><loc>https://www.gfrischkorn.org/rtprep/reference/rules_experimental.html</loc></url>
 <url><loc>https://www.gfrischkorn.org/rtprep/reference/screen_compare.html</loc></url>
+<url><loc>https://www.gfrischkorn.org/rtprep/reference/screen_counts.html</loc></url>
 <url><loc>https://www.gfrischkorn.org/rtprep/reference/screen_fits.html</loc></url>
+<url><loc>https://www.gfrischkorn.org/rtprep/reference/screen_participants.html</loc></url>
 </urlset>
 

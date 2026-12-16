@@ -179,13 +179,15 @@ which is its lag showing per participant.
 
 ## The plot
 
-The plot method draws the drop rates and returns a ggplot when ggplot2
-is installed, with a base-graphics fallback when it is not, so the usual
-additions apply:
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the drop
+rates with base graphics and returns its input invisibly, so there is
+nothing to add to.
+[`autoplot()`](https://ggplot2.tidyverse.org/reference/autoplot.html)
+returns the same bars as a ggplot, so the usual additions apply:
 
 ``` r
 
-plot(cmp) +
+autoplot(cmp) +
   labs(title = "Proportion of trials each rule removed") +
   theme_minimal()
 ```
@@ -194,8 +196,6 @@ plot(cmp) +
 six screening rules on rt_example, ordered from the absolute cutoff at
 zero to the MAD criterion at about eleven
 percent.](comparing-rules_files/figure-html/plot-1.png)
-
-    #> NULL
 
 The agreement table draws as a tile plot of the Jaccard overlap, which
 makes the two clusters visible at once: the rules that cut from above

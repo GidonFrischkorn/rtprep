@@ -27,6 +27,8 @@ them can be measured.
   [rules](https://www.gfrischkorn.org/rtprep/reference/rules.md), and
   [`rule_all()`](https://www.gfrischkorn.org/rtprep/reference/rules_compose.md)
   and its companions combine them.
+  [`rule_residual()`](https://www.gfrischkorn.org/rtprep/reference/rule_residual.md)
+  screens on the residuals of a model you have fitted.
 
 - Aggregation:
 
@@ -38,6 +40,10 @@ them can be measured.
   inverts them into parameters;
   [`adjust_accuracy()`](https://www.gfrischkorn.org/rtprep/reference/adjust_accuracy.md)
   corrects the counts.
+  [`rt_describe()`](https://www.gfrischkorn.org/rtprep/reference/rt_describe.md)
+  gives the descriptive table a classical analysis needs instead:
+  counts, accuracy, and the mean, median and standard deviation of
+  correct and error response times per cell.
 
 - Comparison:
 
@@ -68,7 +74,21 @@ spread or a fit that did not converge keeps every trial in the group and
 records why in
 [`screen_fits()`](https://www.gfrischkorn.org/rtprep/reference/screen_fits.md).
 [extending](https://www.gfrischkorn.org/rtprep/reference/extending.md)
-states the contract that follows from.
+states the contract that follows from. The one exception is chosen and
+visible:
+[`rule_residual()`](https://www.gfrischkorn.org/rtprep/reference/rule_residual.md)
+excludes a trial its model has no residual for, with a reason of its
+own, unless told to keep it.
+
+## Randomness
+
+No function in `rtprep` sets a random seed, so a result that involves a
+draw
+([`r_contaminated()`](https://www.gfrischkorn.org/rtprep/reference/r_contaminated.md),
+`policy = "probabilistic"`,
+[`adjust_accuracy()`](https://www.gfrischkorn.org/rtprep/reference/adjust_accuracy.md))
+is reproduced by calling
+[`set.seed()`](https://rdrr.io/r/base/Random.html) before it.
 
 ## Terms
 

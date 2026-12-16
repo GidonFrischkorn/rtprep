@@ -23,7 +23,7 @@ applies like any other."><meta property="og:image" content="https://www.gfrischk
 
     <a class="navbar-brand me-2" href="../index.html">rtprep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -47,6 +47,11 @@ applies like any other."><meta property="og:image" content="https://www.gfrischk
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Ecosystem</h6></li>
     <li><a class="dropdown-item" href="../articles/rtprep-and-bmm.html">rtprep and bmm: the correspondence, function by function</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-tidyverse.html">rtprep in a tidyverse or data.table pipeline</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-mixed-models.html">Before a mixed model: lme4 and brms</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-easystats.html">rtprep next to easystats and trimr</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -156,7 +161,9 @@ and fits that would flag more than half the group all remove nothing, with
 <code>c_ndt &lt;= 1</code> a first-pass EZ threshold cannot exceed the sample median,
 because the mean never sits more than one standard deviation above the
 median while the implied decision-time mean always exceeds it.</p>
-<p>This rule requires <code>response</code>, coded as correct/error.</p>
+<p>This rule requires <code>response</code>, read as accuracy: 1 for a correct response and
+0 for an error. <code>"upper"</code> and <code>"lower"</code> are accepted as synonyms of
+<code>"correct"</code> and <code>"error"</code>, never as the boundary reached.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

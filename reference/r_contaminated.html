@@ -21,7 +21,7 @@ screen requires: sensitivity and specificity need labels."><meta property="og:im
 
     <a class="navbar-brand me-2" href="../index.html">rtprep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,6 +45,11 @@ screen requires: sensitivity and specificity need labels."><meta property="og:im
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Ecosystem</h6></li>
     <li><a class="dropdown-item" href="../articles/rtprep-and-bmm.html">rtprep and bmm: the correspondence, function by function</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-tidyverse.html">rtprep in a tidyverse or data.table pipeline</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-mixed-models.html">Before a mixed model: lme4 and brms</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-easystats.html">rtprep next to easystats and trimr</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -132,8 +137,7 @@ lapses on the same continuum.</p></li>
 <dd><p>Generator parameters as a list. For <code>"ddm"</code>: <code>drift</code>, <code>bound</code>,
 <code>ndt</code>, <code>zr</code> (defaults <code>1.5, 1.2, 0.30, 0.5</code>). For <code>"rdm"</code>: <code>drift</code> as
 <code>c(correct, error)</code>, <code>bound</code>, <code>ndt</code> (defaults <code>c(3, 1.5), 1.5, 0.30</code>).
-The defaults are illustrative, not calibrated; simulation designs should
-set parameters from an observable target instead.</p></dd>
+The defaults are illustrative, not calibrated.</p></dd>
 
 
 <dt id="arg-st-">st0<a class="anchor" aria-label="anchor" href="#arg-st-"></a></dt>
@@ -177,31 +181,41 @@ internally.</p></dd>
 Smaller steps are slower and more faithful: a discretised first-passage
 sampler misses boundary crossings that happen inside a step, which
 shifts the response times slightly late. The default of one millisecond
-was validated against <code><a href="https://rdrr.io/pkg/rtdists/man/Diffusion.html" class="external-link">rtdists::rdiffusion()</a></code> in the package's tests,
-where the two agree in accuracy and in the response time quantiles.</p></dd>
+was checked against <code><a href="https://rdrr.io/pkg/rtdists/man/Diffusion.html" class="external-link">rtdists::rdiffusion()</a></code> for one parameter set, where
+the two agree in accuracy and in the response time quantiles.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A <code>data.frame</code> with <code>n</code> rows:</p><ul><li><p><code>rt</code> is the response time in seconds,</p></li>
-<li><p><code>response</code> is <code>1</code> for a correct (upper-boundary / winning-accumulator)
-response and <code>0</code> otherwise,</p></li>
+<li><p><code>response</code> is <code>1</code> when the diffusion process reached the upper boundary
+(<code>"ddm"</code>) or the correct accumulator won (<code>"rdm"</code>), and <code>0</code> otherwise.
+With a positive <code>drift</code> the upper boundary is the correct response, so
+this is accuracy as <code><a href="rt_screen.html">rt_screen()</a></code> reads <code>response</code>; with a negative
+<code>"ddm"</code> drift most trials end at the lower boundary and the mean of
+<code>response</code> is low, although it is still read as accuracy,</p></li>
 <li><p><code>contaminant</code> is the logical ground truth,</p></li>
 <li><p><code>process</code> is <code>"clean"</code> or the generating contaminant process per trial.</p></li>
 </ul></div>
     <div class="section level2">
     <h2 id="reproducibility">Reproducibility<a class="anchor" aria-label="anchor" href="#reproducibility"></a></h2>
-    <p>There is no <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> anywhere in <code>rtprep</code>; reproducibility belongs to
-the caller.</p>
+    <p>The function draws random numbers; see "Randomness" in <a href="rtprep-package.html">rtprep-package</a>.</p>
     </div>
     <div class="section level2">
     <h2 id="the-three-processes-are-clusters-not-point-definitions">The three processes are clusters, not point definitions<a class="anchor" aria-label="anchor" href="#the-three-processes-are-clusters-not-point-definitions"></a></h2>
     <p>Each named process is one implementation of a psychological cluster, whether
 premature responding, late starts or disengagement, and the arguments
 (<code>anticipation_anchor</code>, <code>anticipation_depth</code>, <code>delay_min</code>/<code>delay_max</code>,
-<code>lapse_prop</code>) sweep within the cluster. Which implementations a simulation
-uses, and how many per cluster, is a design decision for that simulation to
-record and defend, not a package default.</p>
+<code>lapse_prop</code>) sweep within the cluster. Which implementations to use, and
+how many per cluster, is a design decision to record and defend, not a
+package default.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="units">Units<a class="anchor" aria-label="anchor" href="#units"></a></h2>
+
+
+<p>Every time is in seconds. See "Units" in <code><a href="rt_screen.html">rt_screen()</a></code> for what is checked
+and how often it warns.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
@@ -215,7 +229,8 @@ parameter variability. <em>Psychonomic Bulletin &amp; Review</em>, <em>9</em>(3)
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="rt_screen.html">rt_screen()</a></code> for what the flags make of these trials,
+    <div class="dont-index"><p><code><a href="r_contaminated_simulation.html">r_contaminated_simulation()</a></code> for a whole study of participants
+and conditions, <code><a href="rt_screen.html">rt_screen()</a></code> for what the flags make of these trials,
 <code><a href="rt_summary.html">rt_summary()</a></code> and <code><a href="ez_ddm.html">ez_ddm()</a></code> for what the contamination does to the
 parameters.</p></div>
     </div>

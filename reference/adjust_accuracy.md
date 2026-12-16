@@ -1,9 +1,16 @@
 # Correct accuracy counts for contamination
 
 Removes the estimated contaminant trials from the accuracy counts, on
-the assumption that contaminants respond correctly at `guess_rate`. A
-port of
-[`bmm::adjust_ezdm_accuracy()`](https://venpopov.com/bmm/reference/adjust_ezdm_accuracy.html).
+the assumption that contaminants respond correctly at `guess_rate`. It
+corresponds to
+[`bmm::adjust_ezdm_accuracy()`](https://venpopov.com/bmm/reference/adjust_ezdm_accuracy.html),
+which `bmm` 1.4 deprecates:
+[`bmm::ezdm_summary_stats()`](https://venpopov.com/bmm/reference/ezdm_summary_stats.html)
+now returns counts with the estimated contaminants already removed, as
+expected numbers, where this function draws them at random and starts
+from the raw counts that
+[`rt_summary()`](https://www.gfrischkorn.org/rtprep/reference/rt_summary.md)
+returns.
 
 ## Usage
 
@@ -15,10 +22,9 @@ adjust_accuracy(n_upper, n_trials, contaminant_prop, guess_rate = 0.5)
 
 - n_upper:
 
-  Count of upper-boundary (correct) responses. Vectorised: the three
-  count and proportion arguments recycle to a common length, one row per
-  element, so the function takes the columns of a summary table
-  directly.
+  Count of correct responses. Vectorised: the three count and proportion
+  arguments recycle to a common length, one row per element, so the
+  function takes the columns of a summary table directly.
 
 - n_trials:
 
@@ -47,14 +53,16 @@ back `NA`.
 **Stochastic by design.** How many trials were contaminants, and how
 many of those happened to be correct, are both binomial draws, so
 repeated calls differ. That is faithful to the uncertainty in a mixture
-estimate, which a point estimate would understate, and it matches `bmm`.
-There is no [`set.seed()`](https://rdrr.io/r/base/Random.html) anywhere
-in `rtprep`; reproducibility is the caller's.
+estimate, which a point estimate would understate, and it is how
+[`bmm::adjust_ezdm_accuracy()`](https://venpopov.com/bmm/reference/adjust_ezdm_accuracy.html)
+worked. See "Randomness" in
+[rtprep-package](https://www.gfrischkorn.org/rtprep/reference/rtprep-package.md).
 
 Each row draws independently. For a single row the two draws are made in
 the same order as
 [`bmm::adjust_ezdm_accuracy()`](https://venpopov.com/bmm/reference/adjust_ezdm_accuracy.html),
-so the two functions give the same answer from the same random seed.
+so the two functions give the same answer from the same random seed for
+as long as `bmm` keeps its deprecated function.
 
 ## See also
 

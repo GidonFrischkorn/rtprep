@@ -74,8 +74,7 @@ r_contaminated(
   Generator parameters as a list. For `"ddm"`: `drift`, `bound`, `ndt`,
   `zr` (defaults `1.5, 1.2, 0.30, 0.5`). For `"rdm"`: `drift` as
   `c(correct, error)`, `bound`, `ndt` (defaults `c(3, 1.5), 1.5, 0.30`).
-  The defaults are illustrative, not calibrated; simulation designs
-  should set parameters from an observable target instead.
+  The defaults are illustrative, not calibrated.
 
 - st0:
 
@@ -116,9 +115,9 @@ r_contaminated(
   Smaller steps are slower and more faithful: a discretised
   first-passage sampler misses boundary crossings that happen inside a
   step, which shifts the response times slightly late. The default of
-  one millisecond was validated against
+  one millisecond was checked against
   [`rtdists::rdiffusion()`](https://rdrr.io/pkg/rtdists/man/Diffusion.html)
-  in the package's tests, where the two agree in accuracy and in the
+  for one parameter set, where the two agree in accuracy and in the
   response time quantiles.
 
 ## Value
@@ -127,8 +126,14 @@ A `data.frame` with `n` rows:
 
 - `rt` is the response time in seconds,
 
-- `response` is `1` for a correct (upper-boundary / winning-accumulator)
-  response and `0` otherwise,
+- `response` is `1` when the diffusion process reached the upper
+  boundary (`"ddm"`) or the correct accumulator won (`"rdm"`), and `0`
+  otherwise. With a positive `drift` the upper boundary is the correct
+  response, so this is accuracy as
+  [`rt_screen()`](https://www.gfrischkorn.org/rtprep/reference/rt_screen.md)
+  reads `response`; with a negative `"ddm"` drift most trials end at the
+  lower boundary and the mean of `response` is low, although it is still
+  read as accuracy,
 
 - `contaminant` is the logical ground truth,
 
@@ -137,8 +142,8 @@ A `data.frame` with `n` rows:
 
 ## Reproducibility
 
-There is no [`set.seed()`](https://rdrr.io/r/base/Random.html) anywhere
-in `rtprep`; reproducibility belongs to the caller.
+The function draws random numbers; see "Randomness" in
+[rtprep-package](https://www.gfrischkorn.org/rtprep/reference/rtprep-package.md).
 
 ## The three processes are clusters, not point definitions
 
@@ -146,9 +151,14 @@ Each named process is one implementation of a psychological cluster,
 whether premature responding, late starts or disengagement, and the
 arguments (`anticipation_anchor`, `anticipation_depth`,
 `delay_min`/`delay_max`, `lapse_prop`) sweep within the cluster. Which
-implementations a simulation uses, and how many per cluster, is a design
-decision for that simulation to record and defend, not a package
-default.
+implementations to use, and how many per cluster, is a design decision
+to record and defend, not a package default.
+
+## Units
+
+Every time is in seconds. See "Units" in
+[`rt_screen()`](https://www.gfrischkorn.org/rtprep/reference/rt_screen.md)
+for what is checked and how often it warns.
 
 ## References
 
@@ -163,6 +173,8 @@ and parameter variability. *Psychonomic Bulletin & Review*, *9*(3),
 
 ## See also
 
+[`r_contaminated_simulation()`](https://www.gfrischkorn.org/rtprep/reference/r_contaminated_simulation.md)
+for a whole study of participants and conditions,
 [`rt_screen()`](https://www.gfrischkorn.org/rtprep/reference/rt_screen.md)
 for what the flags make of these trials,
 [`rt_summary()`](https://www.gfrischkorn.org/rtprep/reference/rt_summary.md)

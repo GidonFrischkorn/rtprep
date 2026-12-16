@@ -20,6 +20,9 @@ new_rule(
   ...,
   fun = NULL,
   description = NULL,
+  phrase = NULL,
+  references = NULL,
+  estimates = TRUE,
   reason = "contaminant",
   needs_response = NULL,
   per_trial = character(),
@@ -61,11 +64,47 @@ apply_rule_grouped(rule, rt, response = NULL, idx_by_group)
   A sentence saying what the rule does, shown by
   [`print()`](https://rdrr.io/r/base/print.html).
 
+- phrase:
+
+  How the rule reads in a Methods paragraph, after "Response times were
+  screened with": a noun phrase with no capital, no full stop and no
+  tense, carrying the settings that change the answer ("a lower cutoff
+  at 0.35 seconds").
+  [`report_screening()`](https://www.gfrischkorn.org/rtprep/reference/report_screening.md)
+  uses it as given, also inside
+  [`rule_all()`](https://www.gfrischkorn.org/rtprep/reference/rules_compose.md),
+  [`rule_any()`](https://www.gfrischkorn.org/rtprep/reference/rules_compose.md)
+  and
+  [`rule_then()`](https://www.gfrischkorn.org/rtprep/reference/rules_compose.md),
+  and in the future tense ("will be screened with") when it writes a
+  plan from the rule alone, so a phrase with a verb in it would read
+  wrongly in one of the two. Without one, the report names the rule by
+  its `label` and says so in `notes`. See "Describing a rule for the
+  report".
+
+- references:
+
+  What the criterion cites: a `bibentry` (one or several entries; one
+  without a key gets one from the first author's family name and the
+  year), or a character vector of keys of references `rtprep` holds,
+  listed in "Describing a rule for the report". `NULL` means nothing to
+  cite.
+
+- estimates:
+
+  Whether the rule computes its criterion from the trials it is given,
+  within each group. `FALSE` for a criterion fixed in advance, such as
+  an absolute cutoff; the report then leaves out the sentence that says
+  where the criterion was computed.
+
 - reason:
 
   A string naming what a dropped trial was dropped for, used for the
   `.reason` column when `fun` returns a bare vector. `rtprep`'s own
-  rules use `"too_fast"`, `"too_slow"` and `"contaminant"`.
+  rules use `"too_fast"`, `"too_slow"` and `"contaminant"`; the report
+  words those three ("fast trials", "slow trials", "trials flagged as
+  contaminants") and writes any other reason as given, so a plural noun
+  reads best (`"anticipations"`).
 
 - needs_response, per_trial, grouped:
 
@@ -116,7 +155,9 @@ exactly that and nothing else. It can supply:
 
 - `response`:
 
-  accuracy for the same trials, already coerced to 0/1, or `NULL`.
+  accuracy for the same trials, coerced to 0/1 when the rule needs it
+  (`needs_response = TRUE`, which is the default for a function that
+  declares `response`) and as it was passed otherwise, or `NULL`.
   Declaring it makes it mandatory; see "Declaring what a rule needs".
 
 - `rule`:
@@ -207,21 +248,25 @@ two routes are equivalent; a registered
 `fun` on the same rule is then ignored.
 
 `apply_rule()` is called once per group, with `rt` already stripped of
-missing values and guaranteed non-empty, and `response` already coerced
-to 0/1 (or `NULL`). Methods therefore do no validation of their own. A
-method returns a list of three elements:
+missing values and guaranteed non-empty, and `response` coerced to 0/1
+when the rule was built with `needs_response = TRUE` and as it was
+passed otherwise (or `NULL`). Methods therefore do no validation of
+their own. A method returns a list of three elements:
 
 - `prob`:
 
   numeric, `length(rt)`, in \[0, 1\]: the probability that the trial
   came from the decision process. Note the direction: this is P(valid),
-  not P(contaminant). A deterministic rule returns 0 and 1.
+  not P(contaminant). A deterministic rule returns 0 and 1. `NA` is an
+  error, whichever route the rule takes.
 
 - `reason`:
 
-  character, `length(rt)`, `NA` wherever the trial is valid. `rtprep`'s
-  own rules use `"too_fast"`, `"too_slow"` and `"contaminant"`; a new
-  rule may use any label.
+  character, `length(rt)`, `NA` wherever the trial is valid. A vector
+  that is `NA` throughout is accepted whatever its type, so a group with
+  no flagged trial can return `ifelse(cond, "x", NA)`. `rtprep`'s own
+  rules use `"too_fast"`, `"too_slow"` and `"contaminant"`; a new rule
+  may use any label.
 
 - `fit`:
 
@@ -229,6 +274,9 @@ method returns a list of three elements:
   (bounds, criteria, convergence), or `NULL` if it estimated nothing.
   These become the extra columns of
   [`screen_fits()`](https://www.gfrischkorn.org/rtprep/reference/screen_fits.md).
+  The names `.group`, `n_trials`, `n_dropped` and `prop_dropped` are the
+  screen's own columns and are reserved: a `fit` column with one of them
+  is an error.
 
 A rule that cannot be evaluated on a group returns
 `prob = rep(1, length(rt))` and removes nothing, for the same reason a
@@ -237,6 +285,41 @@ screening function returns `TRUE`.
 A `grouped = TRUE` rule gets a method for `apply_rule_grouped()`
 instead, called once with every group, and returns `fit` as a list of
 one-row data frames, one per group.
+
+## Describing a rule for the report
+
+[`report_screening()`](https://www.gfrischkorn.org/rtprep/reference/report_screening.md)
+writes a rule into a Methods paragraph from three arguments that are set
+when the rule is built, so a rule from outside the package is reported
+in its own words, not by its label.
+
+`phrase` completes the sentence "Response times were screened with ...".
+Write a noun phrase, with the settings that change the answer in it, and
+no tense: the same string is embedded in the sentence for a combination
+of rules, where it is joined to the phrases of the other rules. A phrase
+is used as given; nothing checks its capitals or its full stop.
+
+`references` is a `bibentry`, or keys of the references `rtprep` holds:
+`ratcliff1993`, `ratcliff2002`, `ratcliffkang2021`, `cousineau2010`,
+`leys2013`, `miller1991`, `miller2023`, `tukey1977`, `ulrich1994`,
+`vandekerckhove2007` and `vanselst1994`. A key that is not on that list
+is an error when the rule is built. When several rules in one screen
+name the same key, it is cited once.
+
+`estimates = FALSE` marks a criterion fixed in advance.
+
+The wording is written when the rule is built and is not recomputed. A
+rule whose settings change is built again with the new settings, never
+edited: after `rule$min <- 0.5` the rule screens with 0.5 and still
+reports the wording it was built with.
+
+`reason` is worded by the report for the three reasons `rtprep` uses
+(`"too_fast"`, `"too_slow"` and `"contaminant"`) and for `"not_fitted"`,
+which
+[`rule_residual()`](https://www.gfrischkorn.org/rtprep/reference/rule_residual.md)
+gives a trial without a residual; any other reason appears as written,
+so a plural noun reads best: `reason = "anticipations"` gives "All the
+exclusions were anticipations."
 
 ## Saving a rule
 
@@ -265,6 +348,9 @@ rule_middle <- function(p = 0.05) {
     label = paste0("middle(", p, ")"),
     p = p,
     description = "Keep the middle 90% of each group by quantile.",
+    phrase = paste0(
+      "the middle ", 100 * (1 - 2 * p), "% of each participant's trials"
+    ),
     fun = function(rt, p) {
       b <- stats::quantile(rt, c(p, 1 - p), names = FALSE)
       rt >= b[1] & rt <= b[2]
@@ -281,6 +367,10 @@ screen_fits(rt_example$rt, rule_middle(), .by = rt_example$id)
 #> 2     p2      200        20         0.10
 #> 3     p3      200        20         0.10
 #> 4     p4      200        18         0.09
+report_screening(
+  rt_screen(rt_example$rt, rule_middle(), .by = rt_example$id)
+)$text
+#> [1] "Response times were screened with the middle 90% of each participant's trials, computed separately within each of the 4 groups. This removed 78 of the 800 trials it screened (9.8%), between 9% and 10% per cell. All the exclusions were trials flagged as contaminants. The criterion did not read accuracy, so error trials passed through the screen on their response times alone."
 
 # a graded rule returns a probability and lets rt_screen() decide
 shrinking <- rule_custom(
@@ -312,7 +402,8 @@ apply_rule.rtprep_rule_bounded <- function(rule, rt, response = NULL) {
   list(
     prob = as.numeric(rt >= b[1] & rt <= b[2]),
     reason = ifelse(
-      rt < b[1], "too_fast", ifelse(rt > b[2], "too_slow", NA)
+      rt < b[1], "too_fast",
+      ifelse(rt > b[2], "too_slow", NA_character_)
     ),
     fit = data.frame(lower = b[1], upper = b[2])
   )

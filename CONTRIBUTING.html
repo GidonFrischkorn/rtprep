@@ -13,7 +13,7 @@
 
     <a class="navbar-brand me-2" href="index.html">rtprep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -37,6 +37,11 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Ecosystem</h6></li>
     <li><a class="dropdown-item" href="articles/rtprep-and-bmm.html">rtprep and bmm: the correspondence, function by function</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
+    <li><a class="dropdown-item" href="articles/rtprep-and-tidyverse.html">rtprep in a tidyverse or data.table pipeline</a></li>
+    <li><a class="dropdown-item" href="articles/rtprep-and-mixed-models.html">Before a mixed model: lme4 and brms</a></li>
+    <li><a class="dropdown-item" href="articles/rtprep-and-easystats.html">rtprep next to easystats and trimr</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -151,6 +156,9 @@
 <p><strong>The equivalence tests are insurance and must stay green.</strong> <code>tests/testthat/test-equivalence.R</code> checks <code>rtprep</code> against <code>trimr</code> and <code>bmm</code>, which implement some of the same published algorithms. The package reimplements rather than depends on them, so nothing else would catch a silent divergence from the published rule. Do not “fix” a failure there by relaxing a tolerance or regenerating the fixture until you know which of the two implementations moved.</p>
 <p>The two layers are not equally safe. The <code>trimr</code> comparison has a frozen fixture — <code>tests/testthat/fixtures/trimr-reference.rds</code>, trimr 1.1.1’s own answers — that runs on every machine, with a live comparison on top of it that skips when <code>trimr</code> is absent. The <code>bmm</code> comparisons are live only: without <code>bmm</code> installed they skip entirely and assert nothing. A green local run is therefore not evidence that the <code>bmm</code> layer passed. Check that <code>bmm</code> is installed, or read the CI log.</p>
 <p><strong>Tests should be watched failing.</strong> A test that encodes a substantive claim is easy to write so that it cannot fail. Break the implementation, confirm the test goes red, then restore it.</p>
+<p><strong>Helpers and comments.</strong> A helper in <code>R/</code> exists when it has two callers or is a dispatch target; one of four lines or fewer needs three callers, and a numerical or parsing unit that tests call directly may have one. Otherwise it is inlined. Comments say why the code does something; they do not narrate it, and they carry no dates, milestones, decision numbers or pointers to files outside the repository. A function that is neither exported nor a registered S3 method has no roxygen block, only up to three <code>#</code> lines.</p>
+<p><strong>Tests.</strong> Reach code through an exported function or an S3 generic and name the behaviour in the title; call an internal directly only as a numerical or parsing unit. Draws use <code><a href="https://withr.r-lib.org/reference/with_seed.html" class="external-link">withr::local_seed()</a></code>. A fit or optimiser result is compared on CRAN only through quantities that are stable across platforms.</p>
+<p><strong>Other packages’ generics.</strong> Register a method with <code>@exportS3Method pkg::generic</code> instead of importing the package, keep the package in <code>Suggests</code>, and guard calls into it with <code><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace()</a></code>.</p>
 <p><strong>Style.</strong> Tidyverse style guide; <code>styler</code> and <code>lintr</code> must both run clean. <code>.lintr</code> disables <code>object_name_linter</code> and <code>object_usage_linter</code> for reasons given in that file — a pull request should not re-enable them in passing. Documentation and prose are en-GB (<code>Language: en-GB</code>); new technical terms may need an entry in <code>inst/WORDLIST</code>.</p>
 <p><strong>Terminology.</strong> These distinctions carry the package’s argument, so the documentation keeps them:</p>
 <ul><li>
@@ -162,7 +170,7 @@
 </ul></div>
 <div class="section level2">
 <h2 id="new-user-facing-behaviour">New user-facing behaviour<a class="anchor" aria-label="anchor" href="#new-user-facing-behaviour"></a></h2>
-<p>Add a <code>NEWS.md</code> entry under a development heading. Exported functions need roxygen documentation with a runnable <code>@examples</code> block, and a new screening rule needs a reference to the published algorithm it implements — the DOI goes in the roxygen and, if it is a new source, in <code>manuscript/references.bib</code>.</p>
+<p>Add a <code>NEWS.md</code> entry under a development heading, written for a user: under 100 words, what they see or get and what changes in their call or output, with no internal function names and no account of how it works. Exported functions need roxygen documentation with a runnable <code>@examples</code> block, and a new screening rule needs a reference to the published algorithm it implements — the DOI goes in the roxygen and, if it is a new source, in <code>manuscript/references.bib</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="releasing">Releasing<a class="anchor" aria-label="anchor" href="#releasing"></a></h2>

@@ -31,7 +31,9 @@ so it fits inside
 way
 [`rt_screen()`](https://www.gfrischkorn.org/rtprep/reference/rt_screen.md)
 fits inside
-[`mutate()`](https://dplyr.tidyverse.org/reference/mutate.html):
+[`mutate()`](https://dplyr.tidyverse.org/reference/mutate.html). Passing
+the cells as `.by = rt_example[c("id", "condition")]` returns one row
+per cell, with the grouping columns first, in one call:
 
 ``` r
 
@@ -41,6 +43,18 @@ p3_hard <- rt_example |>
 rt_summary(p3_hard$rt, p3_hard$response)
 #>     mean_rt    var_rt n_upper n_trials contaminant_prop
 #> 1 0.6412949 0.1046185      84      100               NA
+
+head(rt_summary(
+  rt_example$rt, rt_example$response,
+  .by = rt_example[c("id", "condition")]
+))
+#>   id condition   mean_rt     var_rt n_upper n_trials contaminant_prop
+#> 1 p1      hard 0.5751634 0.04370437      75      100               NA
+#> 2 p1      easy 0.6307338 0.06335161      85      100               NA
+#> 3 p2      hard 0.6561347 0.10660096      89      100               NA
+#> 4 p2      easy 0.5690471 0.03690178      86      100               NA
+#> 5 p3      hard 0.6412949 0.10461851      84      100               NA
+#> 6 p3      easy 0.6242974 0.12886641      91      100               NA
 ```
 
 `contaminant_prop` is `NA` for every method but `"mixture"`, which is
@@ -172,10 +186,10 @@ bind_rows(lapply(c("exgaussian", "lognormal", "invgaussian"), function(core) {
 
 The `...` arguments go to the fit as in
 [`rule_mixture()`](https://www.gfrischkorn.org/rtprep/reference/rules.md),
-with the same defaults, including `maxit = 500` where
+with the same defaults, `maxit = 500` among them, as in
 [`bmm::ezdm_summary_stats()`](https://venpopov.com/bmm/reference/ezdm_summary_stats.html)
-uses 100. When the fit fails the moments fall back to the robust ones
-with a warning, as in `bmm`. That differs from
+since `bmm` 1.4. When the fit fails the moments fall back to the robust
+ones with a warning, as in `bmm`. That differs from
 [`rt_screen()`](https://www.gfrischkorn.org/rtprep/reference/rt_screen.md),
 where the analogous failure keeps every trial, and the difference is
 deliberate: a screen that cannot be evaluated should remove nothing, but
@@ -261,7 +275,8 @@ The function is vectorised over its rows and draws each row
 independently, so it takes the columns of a summary table directly. For
 a single row the two draws are made in the same order as
 [`bmm::adjust_ezdm_accuracy()`](https://venpopov.com/bmm/reference/adjust_ezdm_accuracy.html),
-and the two functions agree draw for draw from the same seed.
+which `bmm` 1.4 deprecates, and the two functions agree draw for draw
+from the same seed.
 
 ## `ez_ddm()` and the scaling constant
 
@@ -296,12 +311,13 @@ same process. Anything compared across packages or papers has to be on
 one scale first; `bmm` uses 1 as well.
 
 The equations divide by the logit of accuracy and break down at 0, 0.5,
-and 1. The published edge correction moves the offending value by \\1 /
-(2n)\\, and
+and 1. Wagenmakers et al. correct the case of 1 only, by \\1 / (2n)\\;
 [`ez_ddm()`](https://www.gfrischkorn.org/rtprep/reference/ez_ddm.md)
-applies it silently, because a warning per cell would bury a simulation
-run. Which rows it touched comes back as a column, so that it survives
-subsetting and the dplyr verbs:
+applies the same shift at 0 and at 0.5, which is the package’s own
+choice and gives a cell at exactly 0.5 a small positive drift whose sign
+comes from the correction. It does so silently, because a warning per
+cell would bury a simulation run. Which rows it touched comes back as a
+column, so that it survives subsetting and the dplyr verbs:
 
 ``` r
 
@@ -418,19 +434,76 @@ article](https://www.gfrischkorn.org/rtprep/articles/ground-truth.md)
 carries the same chain through on data matched to a task of your own,
 with a perfect-exclusion oracle as the ceiling.
 
+## Descriptive statistics for a classical analysis
+
+[`rt_summary()`](https://www.gfrischkorn.org/rtprep/reference/rt_summary.md)
+returns what the EZ-diffusion equations need, which is not what a
+*t*-test or a plot of condition means needs: its `mean_rt` is over all
+trials, and under `method = "robust"` it holds a median.
+[`rt_describe()`](https://www.gfrischkorn.org/rtprep/reference/rt_describe.md)
+returns the descriptive table instead, one row per cell: counts,
+accuracy, and the mean, median and standard deviation of the correct and
+of the error response times. The columns say which trials they hold, and
+the key columns are the grouping variables themselves, so the table goes
+into [`aov()`](https://rdrr.io/r/stats/aov.html) as it is:
+
+``` r
+
+cells <- rt_describe(
+  rt_example$rt, rt_example$response,
+  .by = rt_example[c("id", "condition")]
+)
+cells |>
+  select(id, condition, n_trials, accuracy, mean_rt_correct, sd_rt_correct) |>
+  head(4)
+#>   id condition n_trials accuracy mean_rt_correct sd_rt_correct
+#> 1 p1      hard      100     0.75       0.5640400     0.1812042
+#> 2 p1      easy      100     0.85       0.6273692     0.2604734
+#> 3 p2      hard      100     0.89       0.6467469     0.3322412
+#> 4 p2      easy      100     0.86       0.5677558     0.1803405
+```
+
+Inside [`reframe()`](https://dplyr.tidyverse.org/reference/reframe.html)
+it works without `.by`, like
+[`rt_summary()`](https://www.gfrischkorn.org/rtprep/reference/rt_summary.md):
+
+``` r
+
+rt_example |>
+  reframe(rt_describe(rt, response, stats = "mean"), .by = c(id, condition)) |>
+  head(2)
+#>   id condition n_trials n_correct n_error accuracy mean_rt_correct
+#> 1 p1      easy      100        85      15     0.85       0.6273692
+#> 2 p1      hard      100        75      25     0.75       0.5640400
+#>   mean_rt_error
+#> 1     0.6498000
+#> 2     0.6085335
+```
+
+Quantiles are added with `probs`, and a screen’s `.prob` can be passed
+as `weights` for the mean, the standard deviation and the accuracy. The
+counts do not use the weights, as in
+[`rt_summary()`](https://www.gfrischkorn.org/rtprep/reference/rt_summary.md).
+The median and the quantiles have no weighted form, so combining them
+with weights is an error; drop the flagged trials first instead.
+
 ## Differences from `bmm`
 
 [`bmm::ezdm_summary_stats()`](https://venpopov.com/bmm/reference/ezdm_summary_stats.html)
 returns the same columns under the same names, and the two functions are
 compared over the full grid of methods, versions, and cores in
-`rtprep`’s test suite. Three defaults differ.
+`rtprep`’s test suite. Three things differ.
 [`rt_summary()`](https://www.gfrischkorn.org/rtprep/reference/rt_summary.md)
 defaults to `method = "simple"` where `bmm` defaults to `"mixture"`,
 because a package about preprocessing choices should not make one of
-them silently. The mixture route defaults to `maxit = 500` where `bmm`
-uses 100. And for `version = "4par"` with mixture moments, the
-contaminant bounds are resolved once on the pooled response times before
-the split, so that the two halves are fitted against the same uniform
-component. The correspondence between the two packages, function by
-function, is the subject of [its own
+them silently. With `method = "mixture"`, `bmm` 1.4 returns `n_upper`
+and `n_trials` with the estimated contaminants already removed, where
+[`rt_summary()`](https://www.gfrischkorn.org/rtprep/reference/rt_summary.md)
+returns the counts of the trials passed in and leaves the correction to
+[`adjust_accuracy()`](https://www.gfrischkorn.org/rtprep/reference/adjust_accuracy.md).
+And for `version = "4par"` with mixture moments, the contaminant bounds
+are resolved once on the pooled response times before the split, so that
+the two halves are fitted against the same uniform component. The
+correspondence between the two packages, function by function, is the
+subject of [its own
 article](https://www.gfrischkorn.org/rtprep/articles/rtprep-and-bmm.md).

@@ -28,6 +28,15 @@ print(x, ...)
 
 # S3 method for class 'rtprep_comparison'
 plot(x, ...)
+
+# S3 method for class 'rtprep_comparison'
+as.data.frame(x, row.names = NULL, optional = FALSE, ...)
+
+# S3 method for class 'rtprep_comparison'
+tidy(x, what = c("rules", "cells", "agreement"), ...)
+
+# S3 method for class 'rtprep_comparison'
+autoplot(object, ...)
 ```
 
 ## Arguments
@@ -58,6 +67,16 @@ plot(x, ...)
 
   An `rtprep_comparison`.
 
+- row.names, optional:
+
+  Ignored.
+
+- what:
+
+  For `tidy()`: `"rules"` (the default) for one row per rule, `"cells"`
+  for the drop rates per rule and cell, or `"agreement"` for the
+  pairwise agreement.
+
 ## Value
 
 An object of class `rtprep_comparison`: a list with
@@ -70,11 +89,14 @@ An object of class `rtprep_comparison`: a list with
 - `drops`:
 
   one row per rule and group: `n_trials`, `n_dropped`, `prop_dropped`,
-  and a count column per reason.
+  and a count column per reason, named by the reason. A reason that
+  shares a name with one of the other columns gets a suffix, such as
+  `n_trials_1`.
 
 - `agreement`:
 
-  one row per rule pair: `agree`, `jaccard`, and the counts behind them.
+  one row per rule pair: `agree`, `jaccard`, and the counts behind them,
+  computed on the trials both rules could use (see Details).
 
 - `fits`:
 
@@ -87,10 +109,19 @@ by their own method. It is a value, not a side effect, so
 [`print()`](https://rdrr.io/r/base/print.html) and
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) return their
 input invisibly.
-[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws with
-ggplot2 when it is installed and with
-[`graphics::barplot()`](https://rdrr.io/r/graphics/barplot.html) when it
-is not; the return value is the same either way.
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) draws the drop
+rate of each rule with
+[`graphics::barplot()`](https://rdrr.io/r/graphics/barplot.html),
+whether or not ggplot2 is installed; `autoplot()` returns the same bars
+as a ggplot, with one row per rule (`rule`, `drop_rate`) in its data.
+
+[`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) returns
+one row per trial and rule, all trials of the first rule and then the
+next, a plain `data.frame`: `.trial` (the trial's position in the input
+vectors, integer), `.rule` (the label in `colnames(x$keep)`), and that
+rule's `.keep`, `.prob` and `.reason`. The grouping is not stored in a
+comparison, so it is not in the table; `.trial` joins it back to the
+data. `tidy()` is described in the Methods section below.
 
 ## Details
 
@@ -100,6 +131,40 @@ same one agree on 96% of decisions, and have a Jaccard index of zero.
 Agreement alone would call them interchangeable. Jaccard is `NA`, not 1,
 when neither rule dropped anything: no overlap can be computed from two
 empty sets.
+
+Each pair is compared on the trials both rules could use: those for
+which neither rule gives the reason `"missing"` (a missing response
+time, a missing `.by` key, or a missing `response` for a rule that reads
+it). A trial that is missing for either rule of a pair is left out of
+that pair, so a trial missing for one rule only still counts in that
+rule's pairs with rules that could use it. In `agreement`, `agree` is
+the share of the compared trials that the two rules keep or drop alike;
+`n_only_x` and `n_only_y` count the compared trials that only the first
+or only the second rule drops, and `n_both` those that both drop;
+`jaccard` is `n_both` over the compared trials that at least one rule
+drops. When no trial can be compared, `agree` is `NA`. `keep`, `prob`,
+`reason` and `drops` cover every trial, missing ones included.
+
+## Units
+
+Every time is in seconds. See "Units" in
+[`rt_screen()`](https://www.gfrischkorn.org/rtprep/reference/rt_screen.md)
+for what is checked and how often it warns.
+
+## Methods
+
+These methods work on the object `screen_compare()` returns; the trials
+of a comparison are in `x$keep`, `x$prob` and `x$reason`, or in the long
+table [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html)
+makes of them.
+
+`tidy()` is registered on the `generics` package, which `broom`
+re-exports. With `what = "rules"`, the default, it returns one row per
+rule: `.rule`, `n_trials` (the trials the rule saw), `n_dropped`,
+`prop_dropped`, `n_missing`, and one `n_<reason>` column per reason
+found in any rule, 0 where a rule never gives it. `what = "cells"`
+returns `x$drops` and `what = "agreement"` returns `x$agreement`, both
+unchanged. There is no `glance()` of a comparison.
 
 ## See also
 
@@ -134,4 +199,32 @@ cmp$agreement
 #> 1 cutoff        sd 0.9766667 0.0000000        0        7      0
 #> 2 cutoff recursive 0.9833333 0.0000000        0        5      0
 #> 3     sd recursive 0.9933333 0.7142857        2        0      5
+
+# one row per trial and rule
+head(as.data.frame(cmp))
+#>   .trial  .rule .keep .prob .reason
+#> 1      1 cutoff  TRUE     1    <NA>
+#> 2      2 cutoff  TRUE     1    <NA>
+#> 3      3 cutoff  TRUE     1    <NA>
+#> 4      4 cutoff  TRUE     1    <NA>
+#> 5      5 cutoff  TRUE     1    <NA>
+#> 6      6 cutoff  TRUE     1    <NA>
+
+plot(cmp)
+
+if (requireNamespace("generics", quietly = TRUE)) {
+  generics::tidy(cmp)
+}
+#>       .rule n_trials n_dropped prop_dropped n_missing n_too_fast n_too_slow
+#> 1    cutoff      300         0   0.00000000         0          0          0
+#> 2        sd      300         7   0.02333333         0          0          7
+#> 3 recursive      300         5   0.01666667         0          0          5
+#>   n_contaminant
+#> 1             0
+#> 2             0
+#> 3             0
+if (requireNamespace("ggplot2", quietly = TRUE)) {
+  ggplot2::autoplot(cmp)
+}
+
 ```

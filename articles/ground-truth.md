@@ -124,18 +124,20 @@ summary(traits$rate)
 #> 0.0001265 0.0092651 0.0135639 0.0562093 0.0928177 0.2893043
 ```
 
+[`r_contaminated_simulation()`](https://www.gfrischkorn.org/rtprep/reference/r_contaminated_simulation.md)
+draws every participant’s trials from the rates and drifts just set, and
+returns them as one data frame with the truth on each row.
+
 ``` r
 
-simulated <- bind_rows(lapply(seq_len(n_participants), function(i) {
-  trials <- r_contaminated(
-    n_trials,
-    par = list(
-      drift = traits$true_drift[i], bound = matched$bound, ndt = matched$ndt
-    ),
-    process = "mixed", mix = process_mix, rate = traits$rate[i]
-  )
-  data.frame(id = traits$id[i], trial = seq_len(n_trials), trials)
-}))
+simulated <- r_contaminated_simulation(
+  n_participants, n_trials,
+  rate = traits$rate,
+  par = list(
+    drift = traits$true_drift, bound = matched$bound, ndt = matched$ndt
+  ),
+  process = "mixed", mix = process_mix
+)
 table(simulated$process)
 #> 
 #>           clean           delay informationless    leading_edge 

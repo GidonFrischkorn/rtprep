@@ -11,7 +11,8 @@ rule_hierarchical(
   n_sd = 2.5,
   n0 = 20,
   center = c("mean", "median"),
-  scale = c("sd", "mad")
+  scale = c("sd", "mad"),
+  transform = c("none", "log", "inverse")
 )
 ```
 
@@ -35,6 +36,16 @@ rule_hierarchical(
 
   Spread statistic, `"sd"` or `"mad"`.
 
+- transform:
+
+  The scale the criterion is computed on: `"none"` (seconds, the
+  default), `"log"` or `"inverse"` (`1 / rt`). Centres, spreads and the
+  pooling are on that scale; the bounds in
+  [`screen_fits()`](https://www.gfrischkorn.org/rtprep/reference/screen_fits.md)
+  are in seconds. See "Criteria on a transformed scale" in
+  [rules](https://www.gfrischkorn.org/rtprep/reference/rules.md). The
+  experimental status is unchanged.
+
 ## Value
 
 An object of class `c("rtprep_rule_hierarchical", "rtprep_rule")`.
@@ -54,14 +65,19 @@ really do differ in speed and variability.
 
 Shrinkage sits between the two. Each group's centre is
 `w * centre_group + (1 - w) * centre_pooled` with `w = n / (n + n0)`,
-and its spread is shrunk the same way on the log scale, which keeps it
-positive. `n0` is the number of trials at which a group is weighted
-equally between its own estimate and the pooled one: `n0 = 0` gives each
-group its own criterion, exactly as
+and its spread is shrunk the same way on the logarithm of the spread,
+which keeps it positive. `n0` is the number of trials at which a group
+is weighted equally between its own estimate and the pooled one:
+`n0 = 0` gives each group its own criterion, exactly as
 [`rule_sd()`](https://www.gfrischkorn.org/rtprep/reference/rules.md)
 under the same grouping, and `n0 = Inf` gives every group one common
-criterion. A group whose own spread cannot be computed pools completely,
-which is the case the method exists for.
+criterion. The exception is a group whose own spread cannot be computed,
+because it has a single trial or all its trials are equal: at every `n0`
+it is screened around the pooled centre with the pooled spread, which is
+the case the method exists for.
+[`rule_sd()`](https://www.gfrischkorn.org/rtprep/reference/rules.md)
+keeps all the trials of such a group, so at `n0 = 0` the two rules
+differ there.
 
 ## Grouping
 

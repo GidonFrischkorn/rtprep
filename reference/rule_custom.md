@@ -21,6 +21,9 @@ rule_custom(
   fun,
   ...,
   description = NULL,
+  phrase = NULL,
+  references = NULL,
+  estimates = TRUE,
   reason = "contaminant",
   needs_response = NULL,
   per_trial = character(),
@@ -50,10 +53,56 @@ rule_custom(
 
   Named parameters stored on the rule and passed to `fun` by name.
 
-- description, reason, needs_response, per_trial, grouped:
+- description:
 
-  As in
-  [`new_rule()`](https://www.gfrischkorn.org/rtprep/reference/extending.md).
+  A sentence saying what the rule does, shown by
+  [`print()`](https://rdrr.io/r/base/print.html).
+
+- phrase:
+
+  How the rule reads in a Methods paragraph, after "Response times were
+  screened with": a noun phrase with no capital, no full stop and no
+  tense, carrying the settings that change the answer ("a lower cutoff
+  at 0.35 seconds").
+  [`report_screening()`](https://www.gfrischkorn.org/rtprep/reference/report_screening.md)
+  uses it as given, also inside
+  [`rule_all()`](https://www.gfrischkorn.org/rtprep/reference/rules_compose.md),
+  [`rule_any()`](https://www.gfrischkorn.org/rtprep/reference/rules_compose.md)
+  and
+  [`rule_then()`](https://www.gfrischkorn.org/rtprep/reference/rules_compose.md),
+  and in the future tense ("will be screened with") when it writes a
+  plan from the rule alone, so a phrase with a verb in it would read
+  wrongly in one of the two. Without one, the report names the rule by
+  its `label` and says so in `notes`. See "Describing a rule for the
+  report".
+
+- references:
+
+  What the criterion cites: a `bibentry` (one or several entries; one
+  without a key gets one from the first author's family name and the
+  year), or a character vector of keys of references `rtprep` holds,
+  listed in "Describing a rule for the report". `NULL` means nothing to
+  cite.
+
+- estimates:
+
+  Whether the rule computes its criterion from the trials it is given,
+  within each group. `FALSE` for a criterion fixed in advance, such as
+  an absolute cutoff; the report then leaves out the sentence that says
+  where the criterion was computed.
+
+- reason:
+
+  A string naming what a dropped trial was dropped for, used for the
+  `.reason` column when `fun` returns a bare vector. `rtprep`'s own
+  rules use `"too_fast"`, `"too_slow"` and `"contaminant"`; the report
+  words those three ("fast trials", "slow trials", "trials flagged as
+  contaminants") and writes any other reason as given, so a plural noun
+  reads best (`"anticipations"`).
+
+- needs_response, per_trial, grouped:
+
+  See "Declaring what a rule needs".
 
 - subclass:
 
@@ -82,27 +131,18 @@ fast <- rule_custom(
   function(rt, cut) rt >= cut,
   cut = 0.35,
   description = "Exclude trials faster than 350 ms.",
+  phrase = "a lower cutoff at 0.35 seconds",
+  references = "ratcliff1993",
+  estimates = FALSE,
   reason = "too_fast"
 )
 fast
 #> <rtprep rule> fast(0.35) 
 #>  Exclude trials faster than 350 ms.
 #>   screened by a function of (rt, cut)
-rt_screen(rt_example$rt, fast, .by = rt_example$id)
-#> <rtprep screen> 800 trials, fast(0.35), 4 groups
-#>   kept 781 (97.6%), dropped 19 (2.4%)
-#>   reasons: too_fast 19
-#>   policy: keep where .prob > 0.5
-#>   per-group diagnostics: screen_fits(), or attr(x, "fits") -- 4 rows
-#> 
-#>   .keep .prob      .rule .reason
-#> 1  TRUE     1 fast(0.35)    <NA>
-#> 2  TRUE     1 fast(0.35)    <NA>
-#> 3  TRUE     1 fast(0.35)    <NA>
-#> 4  TRUE     1 fast(0.35)    <NA>
-#> 5  TRUE     1 fast(0.35)    <NA>
-#> 6  TRUE     1 fast(0.35)    <NA>
-#> # 794 more trials; as.data.frame(x) for all of them
+scr <- rt_screen(rt_example$rt, fast, .by = rt_example$id)
+report_screening(scr)$text
+#> [1] "Response times were screened with a lower cutoff at 0.35 seconds. This removed 19 of the 800 trials it screened (2.4%), between 2.0% and 2.5% across the 4 cells. All the exclusions were fast trials. The criterion did not read accuracy, so error trials passed through the screen on their response times alone. The criterion is described by Ratcliff (1993)."
 
 # against one of the rules rtprep ships
 screen_compare(

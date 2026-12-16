@@ -30,7 +30,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">rtprep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -56,6 +56,11 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Ecosystem</h6></li>
     <li><a class="dropdown-item" href="../articles/rtprep-and-bmm.html">rtprep and bmm: the correspondence, function by function</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-tidyverse.html">rtprep in a tidyverse or data.table pipeline</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-mixed-models.html">Before a mixed model: lme4 and brms</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-easystats.html">rtprep next to easystats and trimr</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -288,11 +293,12 @@ per group:</p>
 <span><span class="co">#&gt; 6 p3.easy     FALSE          3         0</span></span>
 <span><span class="co">#&gt; 7 p4.hard     FALSE          3         0</span></span>
 <span><span class="co">#&gt; 8 p4.easy     FALSE          3         0</span></span></code></pre></div>
-<p>The default is <code>maxit = 500</code>;
-<code><a href="https://venpopov.com/bmm/reference/flag_contaminant_rts.html" class="external-link">bmm::flag_contaminant_rts()</a></code> uses 100. Whether the cap binds
-depends on the data. Shifted-exponential response times are a shape the
-lognormal core fits slowly, and on 50 groups of 100 such trials the two
-caps leave different numbers of groups unconverged:</p>
+<p>The default is <code>maxit = 500</code>, as in
+<code><a href="https://venpopov.com/bmm/reference/flag_contaminant_rts.html" class="external-link">bmm::flag_contaminant_rts()</a></code> since <code>bmm</code> 1.4,
+which used 100 before. Whether the cap binds depends on the data.
+Shifted-exponential response times are a shape the lognormal core fits
+slowly, and on 50 groups of 100 such trials the two caps leave different
+numbers of groups unconverged:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026093</span><span class="op">)</span></span>
 <span><span class="va">heavy</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
@@ -315,8 +321,8 @@ caps leave different numbers of groups unconverged:</p>
 <span><span class="co">#&gt;     10      0</span></span></code></pre></div>
 <p>At 100 iterations 10 of the 50 groups stop at the cap; at 500, 0. An
 unconverged fit is not a wrong fit, but it is a fit that removed
-nothing, and a comparison between the two packages should pass
-<code>maxit</code> explicitly on both sides. <code>bmm</code> also
+nothing, and a comparison with a <code>bmm</code> older than 1.4 should
+pass <code>maxit</code> explicitly on both sides. <code>bmm</code> also
 returns <code>NA</code> probabilities where its fit fails;
 <code>rtprep</code> keeps the trials instead, because an <code>NA</code>
 would propagate into <code>.keep</code>.</p>
@@ -388,9 +394,9 @@ times, and add 40 guesses uniform between 100 and 200 ms:</p>
 <span></span>
 <span><span class="fu">fast_block</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">exg_core</span>, <span class="va">block</span><span class="op">)</span>, <span class="va">truth</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   distribution converged collapsed contaminant_prop n_dropped sensitivity</span></span>
-<span><span class="co">#&gt; 1   exgaussian      TRUE     FALSE       0.02993906         6           0</span></span>
-<span><span class="co">#&gt; 2    lognormal      TRUE     FALSE       0.16839198        56           1</span></span>
-<span><span class="co">#&gt; 3  invgaussian      TRUE     FALSE       0.16826913        56           1</span></span></code></pre></div>
+<span><span class="co">#&gt; 1   exgaussian      TRUE     FALSE        0.0307559         6           0</span></span>
+<span><span class="co">#&gt; 2    lognormal      TRUE     FALSE        0.1683920        56           1</span></span>
+<span><span class="co">#&gt; 3  invgaussian      TRUE     FALSE        0.1682691        56           1</span></span></code></pre></div>
 <p>The lognormal and inverse Gaussian cores find the block whole. They
 also overshoot: the fitted proportion is 0.17 against a true 0.09, and
 the 56 trials removed are the 40 guesses plus 16 genuine responses from
@@ -413,7 +419,7 @@ heavier tail:</p>
 <span></span>
 <span><span class="fu">fast_block</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">ddm_core</span>, <span class="va">block</span><span class="op">)</span>, <span class="va">truth</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   distribution converged collapsed contaminant_prop n_dropped sensitivity</span></span>
-<span><span class="co">#&gt; 1   exgaussian      TRUE      TRUE     2.029018e-07         0           0</span></span>
+<span><span class="co">#&gt; 1   exgaussian      TRUE      TRUE     2.031915e-07         0           0</span></span>
 <span><span class="co">#&gt; 2    lognormal      TRUE      TRUE     3.974696e-08         0           0</span></span>
 <span><span class="co">#&gt; 3  invgaussian      TRUE      TRUE     5.355859e-08         0           0</span></span></code></pre></div>
 <p>Every core converges, every core collapses, and the block is
@@ -539,7 +545,7 @@ first:</p>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/transmute.html" class="external-link">transmute</a></span><span class="op">(</span><span class="va">distribution</span>, use_accuracy <span class="op">=</span> <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">p_correct</span><span class="op">)</span>, <span class="va">converged</span>,</span>
 <span>            <span class="va">collapsed</span>, <span class="va">contaminant_prop</span>, <span class="va">n_dropped</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   distribution use_accuracy converged collapsed contaminant_prop n_dropped</span></span>
-<span><span class="co">#&gt; 1   exgaussian        FALSE      TRUE      TRUE     2.153722e-09         0</span></span>
+<span><span class="co">#&gt; 1   exgaussian        FALSE      TRUE      TRUE     2.377958e-09         0</span></span>
 <span><span class="co">#&gt; 2    lognormal        FALSE      TRUE      TRUE     1.657764e-07         0</span></span>
 <span><span class="co">#&gt; 3  invgaussian        FALSE      TRUE      TRUE     6.586266e-06         0</span></span>
 <span><span class="co">#&gt; 4    lognormal         TRUE      TRUE      TRUE     9.981146e-09         0</span></span></code></pre></div>
@@ -553,9 +559,11 @@ chance, so a joint fit that reports a smaller proportion than the
 RT-only fit is doing what the equation says rather than finding a
 cleaner data set. Two further things the variant cannot enforce: it
 assumes contaminants respond at <code>chance</code>, and
-<code>response</code> must be coded correct/error rather than
-upper/lower boundary, which <code>rtprep</code> cannot tell apart
-because both are 0/1. When a fit returns <span class="math inline">\(p_c\)</span> below chance the component labels
+<code>response</code> must be accuracy, 1 for a correct response and 0
+for an error. <code>rtprep</code> reads the labels <code>"upper"</code>
+and <code>"lower"</code> as correct and error too, so a column that
+codes the boundary reached is right only when the upper boundary is the
+correct response. When a fit returns <span class="math inline">\(p_c\)</span> below chance the component labels
 have swapped, and <code>accuracy_inverted</code> says so.
 <code><a href="../reference/check_guessing.html">check_guessing()</a></code> is the diagnostic counterpart of this
 variant: it tests the accuracy of the removed fast trials after the

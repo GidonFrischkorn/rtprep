@@ -35,7 +35,9 @@ check_guessing(
 
 - rt:
 
-  Numeric vector of response times, in seconds.
+  Numeric vector of response times **in seconds**. `NA` is allowed;
+  non-positive and infinite values are an error, and a median above 10
+  warns that the times may be in milliseconds; see "Units".
 
 - response:
 
@@ -110,7 +112,7 @@ since it is neither a correct response nor an error.
 
 This is the diagnostic counterpart of
 `rule_mixture(use_accuracy = TRUE)`: one checks accuracy after flagging,
-the other uses it during. The package's own tests found that the latter
+the other uses it during. In the generated cases we tried, the latter
 collapses on overlapping contamination and actively hurts when
 contaminants keep their accuracy, which makes this currently the safer
 of the two instruments.
@@ -119,6 +121,12 @@ When no trial with a response is both excluded and fast, the row comes
 back with `n_tested = 0` and `NA` statistics rather than an error. In a
 simulation that cell is common, and informative: it means the rule
 removed nothing fast.
+
+## Units
+
+Every time is in seconds. See "Units" in
+[`rt_screen()`](https://www.gfrischkorn.org/rtprep/reference/rt_screen.md)
+for what is checked and how often it warns.
 
 ## References
 

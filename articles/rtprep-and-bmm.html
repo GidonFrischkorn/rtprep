@@ -30,7 +30,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">rtprep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -56,6 +56,11 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Ecosystem</h6></li>
     <li><a class="dropdown-item" href="../articles/rtprep-and-bmm.html">rtprep and bmm: the correspondence, function by function</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-tidyverse.html">rtprep in a tidyverse or data.table pipeline</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-mixed-models.html">Before a mixed model: lme4 and brms</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-easystats.html">rtprep next to easystats and trimr</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -117,7 +122,7 @@ bottom rather than asserted.</p>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td><code>flag_contaminant_rts(rt, distribution, contaminant_bound, init_contaminant, max_contaminant, maxit = 100)</code></td>
+<td><code>flag_contaminant_rts(rt, distribution, contaminant_bound, init_contaminant, max_contaminant, maxit = 500)</code></td>
 <td><code>rt_screen(rt, rule_mixture(distribution, bound, init, max_prop, maxit = 500))</code></td>
 <td>returns P(contaminant); <code>.prob</code> is P(valid). Diagnostics
 as an attribute; <code><a href="../reference/screen_fits.html">screen_fits()</a></code> as a table. <code>NA</code>
@@ -126,14 +131,18 @@ on a failed fit; every trial kept.</td>
 <tr class="even">
 <td><code>ezdm_summary_stats(rt, response, method = "mixture", ...)</code></td>
 <td><code>rt_summary(rt, response, method = "simple", ...)</code></td>
-<td>same columns, same names; the default method differs, and
-<code>maxit</code>
-</td>
+<td>same columns, same names; the default method differs, and under
+<code>method = "mixture"</code> so do the counts</td>
 </tr>
 <tr class="odd">
-<td><code>adjust_ezdm_accuracy(n_upper, n_trials, contaminant_prop, guess_rate)</code></td>
+<td>
+<code>adjust_ezdm_accuracy(n_upper, n_trials, contaminant_prop, guess_rate)</code>,
+deprecated since <code>bmm</code> 1.4</td>
 <td><code>adjust_accuracy(n_upper, n_trials, contaminant_prop, guess_rate)</code></td>
-<td>identical, draw for draw, and vectorised over rows</td>
+<td>the same draws as <code>bmm</code>’s function, and vectorised over
+rows; <code>bmm</code> now removes the contaminants inside
+<code><a href="https://venpopov.com/bmm/reference/ezdm_summary_stats.html" class="external-link">ezdm_summary_stats()</a></code>
+</td>
 </tr>
 <tr class="even">
 <td><code>validate_fast_guesses(contam_flag, rt_data, response, ..., guess_prob)</code></td>
@@ -143,9 +152,9 @@ one-row data frame rather than a list</td>
 </tr>
 </tbody>
 </table>
-<p>The comparisons below pass <code>maxit = 500</code> on both sides,
-because that is the one default that differs and a comparison at two
-different iteration limits compares nothing.</p>
+<p>The comparisons below pass <code>maxit = 500</code> on both sides.
+That is also the default of both packages: <code>bmm</code> raised its
+default from 100 to 500 in version 1.4.</p>
 </div>
 <div class="section level2">
 <h2 id="flagging">Flagging<a class="anchor" aria-label="anchor" href="#flagging"></a>
@@ -204,7 +213,8 @@ return the same columns under the same names, for every method and both
 versions, so a summary table built with one drops into a workflow
 written for the other:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/bind_rows.html" class="external-link">bind_rows</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"simple"</span>, <span class="st">"robust"</span>, <span class="st">"mixture"</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">method</span><span class="op">)</span> <span class="op">{</span></span>
+<code class="sourceCode R"><span><span class="va">moments</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"mean_rt"</span>, <span class="st">"var_rt"</span>, <span class="st">"contaminant_prop"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/bind_rows.html" class="external-link">bind_rows</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"simple"</span>, <span class="st">"robust"</span>, <span class="st">"mixture"</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">method</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">ours</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/rt_summary.html">rt_summary</a></span><span class="op">(</span></span>
 <span>    <span class="va">p3_hard</span><span class="op">$</span><span class="va">rt</span>, <span class="va">p3_hard</span><span class="op">$</span><span class="va">response</span>,</span>
 <span>    method <span class="op">=</span> <span class="va">method</span>, distribution <span class="op">=</span> <span class="st">"lognormal"</span>, maxit <span class="op">=</span> <span class="fl">500</span></span>
@@ -216,34 +226,52 @@ written for the other:</p>
 <span>  <span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span></span>
 <span>    method <span class="op">=</span> <span class="va">method</span>,</span>
 <span>    same_names <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">ours</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">theirs</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>    max_abs_diff <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="va">ours</span><span class="op">)</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="va">theirs</span><span class="op">)</span><span class="op">)</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span>    max_moment_diff <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span></span>
+<span>      <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="va">ours</span><span class="op">[</span><span class="va">moments</span><span class="op">]</span><span class="op">)</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="va">theirs</span><span class="op">[</span><span class="va">moments</span><span class="op">]</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>      na.rm <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>    <span class="op">)</span>,</span>
+<span>    n_upper <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="va">ours</span><span class="op">$</span><span class="va">n_upper</span>, <span class="va">theirs</span><span class="op">$</span><span class="va">n_upper</span>, sep <span class="op">=</span> <span class="st">" / "</span><span class="op">)</span>,</span>
+<span>    n_trials <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="va">ours</span><span class="op">$</span><span class="va">n_trials</span>, <span class="va">theirs</span><span class="op">$</span><span class="va">n_trials</span>, sep <span class="op">=</span> <span class="st">" / "</span><span class="op">)</span></span>
 <span>  <span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 3 × 3</span></span></span>
-<span><span class="co">#&gt;   method  same_names max_abs_diff</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;lgl&gt;</span>             <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> simple  TRUE                  0</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> robust  TRUE                  0</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> mixture TRUE                  3</span></span></code></pre></div>
-<p>The simple and robust moments agree exactly; the mixture moments
-agree to the optimiser’s tolerance. Two defaults differ.
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 3 × 5</span></span></span>
+<span><span class="co">#&gt;   method  same_names max_moment_diff n_upper n_trials </span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;lgl&gt;</span>                <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>    </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> simple  TRUE            0          84 / 84 100 / 100</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> robust  TRUE            0          84 / 84 100 / 100</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> mixture TRUE            0.000<span style="text-decoration: underline;">002</span>24 84 / 83 100 / 97</span></span></code></pre></div>
+<p>The simple and robust summaries agree exactly. The mixture moments
+and the contaminant proportion differ only by the small amount
+<code>max_moment_diff</code> shows for this cell, because the two
+packages maximise the same likelihood by different routes; the test
+suite allows 5e-3 across its grid. The counts do not agree, and they are
+shown as <code>rtprep</code> / <code>bmm</code>. Since version 1.4
+<code>bmm</code> returns counts with the estimated contaminants already
+removed, as expected numbers, and <code><a href="../reference/rt_summary.html">rt_summary()</a></code> returns the
+counts of the trials passed in, whatever the method, so that <a href="#accuracy-adjustment"><code>adjust_accuracy()</code></a> is
+applied once and on raw counts. The default method differs as well:
 <code>bmm</code> defaults to <code>method = "mixture"</code> and
 <code>rtprep</code> to <code>"simple"</code>, because a package about
-preprocessing choices should not make one of them silently. And
-<code>rtprep</code> defaults to <code>maxit = 500</code> where
-<code>bmm</code> keeps 100; <a href="mixture-screening.html">the mixture
-article</a> shows what the cap does to a fit that has not converged. For
-<code>version = "4par"</code> with mixture moments both packages resolve
-the contaminant bounds once on the pooled response times before
-splitting by boundary, so the two halves are fitted against the same
-uniform component.</p>
+preprocessing choices should not make one of them silently. Both default
+to <code>maxit = 500</code>; <a href="mixture-screening.html">the
+mixture article</a> shows what the cap does to a fit that has not
+converged. For <code>version = "4par"</code> with mixture moments both
+packages resolve the contaminant bounds once on the pooled response
+times before splitting by boundary, so the two halves are fitted against
+the same uniform component.</p>
 </div>
 <div class="section level2">
 <h2 id="accuracy-adjustment">Accuracy adjustment<a class="anchor" aria-label="anchor" href="#accuracy-adjustment"></a>
 </h2>
-<p>Both functions draw the number of contaminants and the number that
-happened to be correct as binomials, and they make the two draws in the
-same order, so from the same seed they return the same counts:</p>
+<p><code>bmm</code> deprecates <code><a href="https://venpopov.com/bmm/reference/adjust_ezdm_accuracy.html" class="external-link">adjust_ezdm_accuracy()</a></code>,
+because <code><a href="https://venpopov.com/bmm/reference/ezdm_summary_stats.html" class="external-link">ezdm_summary_stats()</a></code> now removes the estimated
+contaminants from its counts itself and applying the correction on top
+would remove them twice. <code>rtprep</code> keeps the correction as a
+separate step on raw counts. Both functions draw the number of
+contaminants and the number that happened to be correct as binomials,
+and they make the two draws in the same order, so from the same seed
+they return the same counts. The call to <code>bmm</code>’s function
+warns that it is deprecated; the warning is suppressed here:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026097</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/adjust_accuracy.html">adjust_accuracy</a></span><span class="op">(</span>n_upper <span class="op">=</span> <span class="fl">84</span>, n_trials <span class="op">=</span> <span class="fl">100</span>, contaminant_prop <span class="op">=</span> <span class="fl">0.10</span><span class="op">)</span></span>
@@ -251,12 +279,9 @@ same order, so from the same seed they return the same counts:</p>
 <span><span class="co">#&gt; 1          80           91</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026097</span><span class="op">)</span></span>
-<span><span class="fu">bmm</span><span class="fu">::</span><span class="fu"><a href="https://venpopov.com/bmm/reference/adjust_ezdm_accuracy.html" class="external-link">adjust_ezdm_accuracy</a></span><span class="op">(</span>n_upper <span class="op">=</span> <span class="fl">84</span>, n_trials <span class="op">=</span> <span class="fl">100</span>, contaminant_prop <span class="op">=</span> <span class="fl">0.10</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: The function `adjust_ezdm_accuracy()` is deprecated.</span></span>
-<span><span class="co">#&gt; `ezdm_summary_stats()` already returns contaminant-free `n_upper` and</span></span>
-<span><span class="co">#&gt; `n_trials`, so applying this correction on top of them counts the same</span></span>
-<span><span class="co">#&gt; contaminants twice. Use its `guess_rate` argument to set the accuracy expected</span></span>
-<span><span class="co">#&gt; of a contaminant response.</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/warning.html" class="external-link">suppressWarnings</a></span><span class="op">(</span></span>
+<span>  <span class="fu">bmm</span><span class="fu">::</span><span class="fu"><a href="https://venpopov.com/bmm/reference/adjust_ezdm_accuracy.html" class="external-link">adjust_ezdm_accuracy</a></span><span class="op">(</span>n_upper <span class="op">=</span> <span class="fl">84</span>, n_trials <span class="op">=</span> <span class="fl">100</span>, contaminant_prop <span class="op">=</span> <span class="fl">0.10</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
 <span><span class="co">#&gt;   n_upper_adj n_trials_adj</span></span>
 <span><span class="co">#&gt; 1          80           91</span></span></code></pre></div>
 <p><code>rtprep</code>’s version is vectorised over its rows, so the
@@ -294,9 +319,14 @@ because in practice the result goes into a results table. The argument
 <div class="section level2">
 <h2 id="the-differences-listed">The differences, listed<a class="anchor" aria-label="anchor" href="#the-differences-listed"></a>
 </h2>
-<p>Beyond the two defaults, the packages part in six places, each
+<p>Beyond the default method, the packages part in seven places, each
 deliberate:</p>
 <ul>
+<li>
+<strong>The counts under <code>method = "mixture"</code> are
+raw.</strong> <code>bmm</code> 1.4 returns them with the estimated
+contaminants removed; <code><a href="../reference/rt_summary.html">rt_summary()</a></code> leaves that to
+<code><a href="../reference/adjust_accuracy.html">adjust_accuracy()</a></code>.</li>
 <li>
 <strong><code>.prob</code> is P(valid)</strong>, the complement of
 what <code><a href="https://venpopov.com/bmm/reference/flag_contaminant_rts.html" class="external-link">flag_contaminant_rts()</a></code> returns.</li>
@@ -437,7 +467,7 @@ vector.</p>
 <span>  trimr <span class="op">=</span> <span class="kw">if</span> <span class="op">(</span><span class="va">has_trimr</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/packageDescription.html" class="external-link">packageVersion</a></span><span class="op">(</span><span class="st">"trimr"</span><span class="op">)</span><span class="op">)</span> <span class="kw">else</span> <span class="st">"not installed"</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt;  rtprep     bmm   trimr </span></span>
-<span><span class="co">#&gt; "0.1.1" "1.4.2" "1.1.1"</span></span></code></pre></div>
+<span><span class="co">#&gt; "0.2.0" "1.4.2" "1.1.1"</span></span></code></pre></div>
 <p>A release of <code>bmm</code> or <code>trimr</code> that changed an
 algorithm would show here, and in <code>rtprep</code>’s check workflow,
 which installs both and runs the same comparisons with tighter

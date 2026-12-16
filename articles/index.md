@@ -20,3 +20,12 @@
 
 - [rtprep and bmm: the correspondence, function by
   function](https://www.gfrischkorn.org/rtprep/articles/rtprep-and-bmm.md):
+
+### Workflows
+
+- [rtprep in a tidyverse or data.table
+  pipeline](https://www.gfrischkorn.org/rtprep/articles/rtprep-and-tidyverse.md):
+- [Before a mixed model: lme4 and
+  brms](https://www.gfrischkorn.org/rtprep/articles/rtprep-and-mixed-models.md):
+- [rtprep next to easystats and
+  trimr](https://www.gfrischkorn.org/rtprep/articles/rtprep-and-easystats.md):

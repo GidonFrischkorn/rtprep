@@ -235,12 +235,12 @@ impatient |>
 #> 8 p4.easy     FALSE          3         0
 ```
 
-The default is `maxit = 500`;
+The default is `maxit = 500`, as in
 [`bmm::flag_contaminant_rts()`](https://venpopov.com/bmm/reference/flag_contaminant_rts.html)
-uses 100. Whether the cap binds depends on the data. Shifted-exponential
-response times are a shape the lognormal core fits slowly, and on 50
-groups of 100 such trials the two caps leave different numbers of groups
-unconverged:
+since `bmm` 1.4, which used 100 before. Whether the cap binds depends on
+the data. Shifted-exponential response times are a shape the lognormal
+core fits slowly, and on 50 groups of 100 such trials the two caps leave
+different numbers of groups unconverged:
 
 ``` r
 
@@ -267,10 +267,10 @@ unconverged
 
 At 100 iterations 10 of the 50 groups stop at the cap; at 500, 0. An
 unconverged fit is not a wrong fit, but it is a fit that removed
-nothing, and a comparison between the two packages should pass `maxit`
-explicitly on both sides. `bmm` also returns `NA` probabilities where
-its fit fails; `rtprep` keeps the trials instead, because an `NA` would
-propagate into `.keep`.
+nothing, and a comparison with a `bmm` older than 1.4 should pass
+`maxit` explicitly on both sides. `bmm` also returns `NA` probabilities
+where its fit fails; `rtprep` keeps the trials instead, because an `NA`
+would propagate into `.keep`.
 
 ## The posterior as a weight
 
@@ -344,9 +344,9 @@ fast_block <- function(rt, truth) {
 
 fast_block(c(exg_core, block), truth)
 #>   distribution converged collapsed contaminant_prop n_dropped sensitivity
-#> 1   exgaussian      TRUE     FALSE       0.02993906         6           0
-#> 2    lognormal      TRUE     FALSE       0.16839198        56           1
-#> 3  invgaussian      TRUE     FALSE       0.16826913        56           1
+#> 1   exgaussian      TRUE     FALSE        0.0307559         6           0
+#> 2    lognormal      TRUE     FALSE        0.1683920        56           1
+#> 3  invgaussian      TRUE     FALSE        0.1682691        56           1
 ```
 
 The lognormal and inverse Gaussian cores find the block whole. They also
@@ -374,7 +374,7 @@ ddm_core <- r_contaminated(
 
 fast_block(c(ddm_core, block), truth)
 #>   distribution converged collapsed contaminant_prop n_dropped sensitivity
-#> 1   exgaussian      TRUE      TRUE     2.029018e-07         0           0
+#> 1   exgaussian      TRUE      TRUE     2.031915e-07         0           0
 #> 2    lognormal      TRUE      TRUE     3.974696e-08         0           0
 #> 3  invgaussian      TRUE      TRUE     5.355859e-08         0           0
 ```
@@ -508,7 +508,7 @@ bind_rows(
   transmute(distribution, use_accuracy = !is.na(p_correct), converged,
             collapsed, contaminant_prop, n_dropped)
 #>   distribution use_accuracy converged collapsed contaminant_prop n_dropped
-#> 1   exgaussian        FALSE      TRUE      TRUE     2.153722e-09         0
+#> 1   exgaussian        FALSE      TRUE      TRUE     2.377958e-09         0
 #> 2    lognormal        FALSE      TRUE      TRUE     1.657764e-07         0
 #> 3  invgaussian        FALSE      TRUE      TRUE     6.586266e-06         0
 #> 4    lognormal         TRUE      TRUE      TRUE     9.981146e-09         0
@@ -522,10 +522,12 @@ multiplied by \\\gamma / p_c\\, which is below 1 whenever \\p_c\\ is
 above chance, so a joint fit that reports a smaller proportion than the
 RT-only fit is doing what the equation says rather than finding a
 cleaner data set. Two further things the variant cannot enforce: it
-assumes contaminants respond at `chance`, and `response` must be coded
-correct/error rather than upper/lower boundary, which `rtprep` cannot
-tell apart because both are 0/1. When a fit returns \\p_c\\ below chance
-the component labels have swapped, and `accuracy_inverted` says so.
+assumes contaminants respond at `chance`, and `response` must be
+accuracy, 1 for a correct response and 0 for an error. `rtprep` reads
+the labels `"upper"` and `"lower"` as correct and error too, so a column
+that codes the boundary reached is right only when the upper boundary is
+the correct response. When a fit returns \\p_c\\ below chance the
+component labels have swapped, and `accuracy_inverted` says so.
 [`check_guessing()`](https://www.gfrischkorn.org/rtprep/reference/check_guessing.md)
 is the diagnostic counterpart of this variant: it tests the accuracy of
 the removed fast trials after the flagging, and because it does not

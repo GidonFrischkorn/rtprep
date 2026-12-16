@@ -19,7 +19,7 @@ implementation returns a different shape."><meta property="og:image" content="ht
 
     <a class="navbar-brand me-2" href="../index.html">rtprep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -43,6 +43,11 @@ implementation returns a different shape."><meta property="og:image" content="ht
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Ecosystem</h6></li>
     <li><a class="dropdown-item" href="../articles/rtprep-and-bmm.html">rtprep and bmm: the correspondence, function by function</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-tidyverse.html">rtprep in a tidyverse or data.table pipeline</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-mixed-models.html">Before a mixed model: lme4 and brms</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-easystats.html">rtprep next to easystats and trimr</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -56,7 +61,7 @@ implementation returns a different shape."><meta property="og:image" content="ht
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Compare what several screening rules would remove</h1>
-      <small class="dont-index">Source: <a href="https://github.com/GidonFrischkorn/rtprep/blob/main/R/compare.R" class="external-link"><code>R/compare.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/GidonFrischkorn/rtprep/blob/main/R/compare.R" class="external-link"><code>R/compare.R</code></a>, <a href="https://github.com/GidonFrischkorn/rtprep/blob/main/R/methods-base.R" class="external-link"><code>R/methods-base.R</code></a>, <a href="https://github.com/GidonFrischkorn/rtprep/blob/main/R/methods-broom.R" class="external-link"><code>R/methods-broom.R</code></a>, and 1 more</small>
       <div class="d-none name"><code>screen_compare.Rd</code></div>
     </div>
 
@@ -88,7 +93,16 @@ implementation returns a different shape.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'rtprep_comparison'</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S3 method for class 'rtprep_comparison'</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">x</span>, row.names <span class="op">=</span> <span class="cn">NULL</span>, optional <span class="op">=</span> <span class="cn">FALSE</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S3 method for class 'rtprep_comparison'</span></span>
+<span><span class="fu">tidy</span><span class="op">(</span><span class="va">x</span>, what <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rules"</span>, <span class="st">"cells"</span>, <span class="st">"agreement"</span><span class="op">)</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S3 method for class 'rtprep_comparison'</span></span>
+<span><span class="fu">autoplot</span><span class="op">(</span><span class="va">object</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -117,6 +131,16 @@ in the output; unnamed entries take the rule's own label.</p></dd>
 <dt id="arg-object">object<a class="anchor" aria-label="anchor" href="#arg-object"></a></dt>
 <dd><p>An <code>rtprep_comparison</code>.</p></dd>
 
+
+<dt id="arg-row-names-optional">row.names, optional<a class="anchor" aria-label="anchor" href="#arg-row-names-optional"></a></dt>
+<dd><p>Ignored.</p></dd>
+
+
+<dt id="arg-what">what<a class="anchor" aria-label="anchor" href="#arg-what"></a></dt>
+<dd><p>For <code>tidy()</code>: <code>"rules"</code> (the default) for one row per rule,
+<code>"cells"</code> for the drop rates per rule and cell, or <code>"agreement"</code> for the
+pairwise agreement.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -127,11 +151,14 @@ per rule, so downstream analysis needs nothing else.</p></dd>
 
 <dt><code>drops</code></dt>
 <dd><p>one row per rule and group: <code>n_trials</code>, <code>n_dropped</code>,
-<code>prop_dropped</code>, and a count column per reason.</p></dd>
+<code>prop_dropped</code>, and a count column per reason, named by the reason. A
+reason that shares a name with one of the other columns gets a suffix,
+such as <code>n_trials_1</code>.</p></dd>
 
 <dt><code>agreement</code></dt>
 <dd><p>one row per rule pair: <code>agree</code>, <code>jaccard</code>, and the
-counts behind them.</p></dd>
+counts behind them, computed on the trials both rules could use (see
+Details).</p></dd>
 
 <dt><code>fits</code></dt>
 <dd><p>the per-group fit diagnostics, stacked, with a <code>.rule</code>
@@ -141,9 +168,17 @@ column.</p></dd>
 </dl><p><code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> returns an <code>rtprep_comparison_summary</code>: the <code>drops</code> and
 <code>agreement</code> tables, printed by their own method. It is a value, not a side
 effect, so <code>s &lt;- summary(cmp)</code> is quiet and <code>s$drops</code> is the table.
-<code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> return their input invisibly. <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws with
-ggplot2 when it is installed and with <code><a href="https://rdrr.io/r/graphics/barplot.html" class="external-link">graphics::barplot()</a></code> when it is not;
-the return value is the same either way.</p>
+<code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> return their input invisibly. <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draws the
+drop rate of each rule with <code><a href="https://rdrr.io/r/graphics/barplot.html" class="external-link">graphics::barplot()</a></code>, whether or not ggplot2
+is installed; <code>autoplot()</code> returns the same bars as a ggplot, with one row
+per rule (<code>rule</code>, <code>drop_rate</code>) in its data.</p>
+<p><code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> returns one row per trial and rule, all trials of the
+first rule and then the next, a plain <code>data.frame</code>: <code>.trial</code> (the trial's
+position in the input vectors, integer), <code>.rule</code> (the label in
+<code>colnames(x$keep)</code>), and that rule's <code>.keep</code>, <code>.prob</code> and <code>.reason</code>. The
+grouping is not stored in a comparison, so it is not in the table;
+<code>.trial</code> joins it back to the data. <code>tidy()</code> is described in the
+Methods section below.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -152,6 +187,40 @@ matters. Two rules that each drop 2% of trials and never the same one agree
 on 96% of decisions, and have a Jaccard index of zero. Agreement alone would
 call them interchangeable. Jaccard is <code>NA</code>, not 1, when neither rule dropped
 anything: no overlap can be computed from two empty sets.</p>
+<p>Each pair is compared on the trials both rules could use: those for which
+neither rule gives the reason <code>"missing"</code> (a missing response time, a
+missing <code>.by</code> key, or a missing <code>response</code> for a rule that reads it). A trial
+that is missing for either rule of a pair is left out of that pair, so a
+trial missing for one rule only still counts in that rule's pairs with rules
+that could use it. In <code>agreement</code>, <code>agree</code> is the share of the compared
+trials that the two rules keep or drop alike; <code>n_only_x</code> and <code>n_only_y</code>
+count the compared trials that only the first or only the second rule drops,
+and <code>n_both</code> those that both drop; <code>jaccard</code> is <code>n_both</code> over the compared
+trials that at least one rule drops. When no trial can be compared, <code>agree</code>
+is <code>NA</code>. <code>keep</code>, <code>prob</code>, <code>reason</code> and <code>drops</code> cover every trial, missing
+ones included.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="units">Units<a class="anchor" aria-label="anchor" href="#units"></a></h2>
+
+
+<p>Every time is in seconds. See "Units" in <code><a href="rt_screen.html">rt_screen()</a></code> for what is checked
+and how often it warns.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="methods">Methods<a class="anchor" aria-label="anchor" href="#methods"></a></h2>
+
+
+<p>These methods work on the object <code>screen_compare()</code> returns; the trials of
+a comparison are in <code>x$keep</code>, <code>x$prob</code> and <code>x$reason</code>, or in the long table
+<code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> makes of them.</p>
+<p><code>tidy()</code> is registered on the <code>generics</code> package, which <code>broom</code> re-exports.
+With <code>what = "rules"</code>, the default, it returns one row per rule: <code>.rule</code>,
+<code>n_trials</code> (the trials the rule saw), <code>n_dropped</code>, <code>prop_dropped</code>,
+<code>n_missing</code>, and one <code>n_&lt;reason&gt;</code> column per reason found in any rule, 0
+where a rule never gives it. <code>what = "cells"</code> returns <code>x$drops</code> and
+<code>what = "agreement"</code> returns <code>x$agreement</code>, both unchanged. There is no
+<code>glance()</code> of a comparison.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -184,6 +253,34 @@ comparison against known ground truth.</p></div>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1 cutoff        sd 0.9766667 0.0000000        0        7      0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 2 cutoff recursive 0.9833333 0.0000000        0        5      0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 3     sd recursive 0.9933333 0.7142857        2        0      5</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># one row per trial and rule</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">cmp</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   .trial  .rule .keep .prob .reason</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1      1 cutoff  TRUE     1    &lt;NA&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2      2 cutoff  TRUE     1    &lt;NA&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3      3 cutoff  TRUE     1    &lt;NA&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4      4 cutoff  TRUE     1    &lt;NA&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5      5 cutoff  TRUE     1    &lt;NA&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6      6 cutoff  TRUE     1    &lt;NA&gt;</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">cmp</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="screen_compare-1.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"generics"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span></span>
+<span class="r-in"><span>  <span class="fu">generics</span><span class="fu">::</span><span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">cmp</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">}</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       .rule n_trials n_dropped prop_dropped n_missing n_too_fast n_too_slow</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1    cutoff      300         0   0.00000000         0          0          0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2        sd      300         7   0.02333333         0          0          7</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3 recursive      300         5   0.01666667         0          0          5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   n_contaminant</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1             0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2             0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3             0</span>
+<span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"ggplot2"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span></span>
+<span class="r-in"><span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot</a></span><span class="op">(</span><span class="va">cmp</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">}</span></span></span>
+<span class="r-plt img"><img src="screen_compare-2.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

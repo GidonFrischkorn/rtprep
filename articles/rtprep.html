@@ -30,7 +30,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">rtprep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -56,6 +56,11 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Ecosystem</h6></li>
     <li><a class="dropdown-item" href="../articles/rtprep-and-bmm.html">rtprep and bmm: the correspondence, function by function</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-tidyverse.html">rtprep in a tidyverse or data.table pipeline</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-mixed-models.html">Before a mixed model: lme4 and brms</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-easystats.html">rtprep next to easystats and trimr</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -185,9 +190,10 @@ count sits next to the exclusion rather than being reconstructed later.
 Pass <code>.by</code> to <code><a href="../reference/rt_keep.html">rt_keep()</a></code> rather than to
 <code><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter()</a></code>, as a list of the grouping columns, because inside
 <code><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter()</a></code> there is no tidy selection and
-<code>c(id, condition)</code> would concatenate them. The keep vector is
-the same either way, and the count then covers the whole data set in one
-line.</p>
+<code>c(id, condition)</code> would concatenate them (the error says so
+if you try). <code>dplyr::pick(id, condition)</code> inside a dplyr verb
+works too. The keep vector is the same either way, and the count then
+covers the whole data set in one line.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">clean</span> <span class="op">&lt;-</span> <span class="va">rt_example</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="fu"><a href="../reference/rt_keep.html">rt_keep</a></span><span class="op">(</span><span class="va">rt</span>, <span class="fu"><a href="../reference/rules.html">rule_sd</a></span><span class="op">(</span><span class="fl">2.5</span><span class="op">)</span>, .by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">id</span>, <span class="va">condition</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
@@ -262,7 +268,7 @@ and return one row, so they fit the same grammar:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">estimates</span> <span class="op">&lt;-</span> <span class="va">clean</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/reframe.html" class="external-link">reframe</a></span><span class="op">(</span><span class="fu"><a href="../reference/rt_summary.html">rt_summary</a></span><span class="op">(</span><span class="va">rt</span>, <span class="va">response</span><span class="op">)</span>, .by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">id</span>, <span class="va">condition</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="fu"><a href="../reference/ez_ddm.html">ez_ddm</a></span><span class="op">(</span><span class="va">mean_rt</span>, <span class="va">var_rt</span>, <span class="va">n_upper</span> <span class="op">/</span> <span class="va">n_trials</span>, <span class="va">n_trials</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="fu"><a href="../reference/ez_ddm.html">ez_ddm</a></span><span class="op">(</span><span class="va">mean_rt</span>, <span class="va">var_rt</span>, n_trials <span class="op">=</span> <span class="va">n_trials</span>, n_upper <span class="op">=</span> <span class="va">n_upper</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">estimates</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">id</span>, <span class="va">condition</span>, <span class="va">n_trials</span>, <span class="va">drift</span>, <span class="va">bound</span>, <span class="va">ndt</span><span class="op">)</span></span>
@@ -293,7 +299,7 @@ side shows what a screen leaves behind:</p>
 <span></span>
 <span><span class="va">no_screen</span> <span class="op">&lt;-</span> <span class="va">rt_example</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/reframe.html" class="external-link">reframe</a></span><span class="op">(</span><span class="fu"><a href="../reference/rt_summary.html">rt_summary</a></span><span class="op">(</span><span class="va">rt</span>, <span class="va">response</span><span class="op">)</span>, .by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">id</span>, <span class="va">condition</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="fu"><a href="../reference/ez_ddm.html">ez_ddm</a></span><span class="op">(</span><span class="va">mean_rt</span>, <span class="va">var_rt</span>, <span class="va">n_upper</span> <span class="op">/</span> <span class="va">n_trials</span>, <span class="va">n_trials</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="fu"><a href="../reference/ez_ddm.html">ez_ddm</a></span><span class="op">(</span><span class="va">mean_rt</span>, <span class="va">var_rt</span>, n_trials <span class="op">=</span> <span class="va">n_trials</span>, n_upper <span class="op">=</span> <span class="va">n_upper</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">id</span>, <span class="va">condition</span>, drift_none <span class="op">=</span> <span class="va">drift</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">estimates</span> <span class="op">|&gt;</span></span>
@@ -441,9 +447,31 @@ checking before describing it:</p>
 <span><span class="co">#&gt;               .rule  .reason   n</span></span>
 <span><span class="co">#&gt; 1 sd(2.5, mean, sd) too_slow  26</span></span>
 <span><span class="co">#&gt; 2 sd(2.5, mean, sd)     &lt;NA&gt; 774</span></span></code></pre></div>
+<p>After <code><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate()</a></code> the fits are gone but <code>.keep</code>
+and <code>.reason</code> are columns, so <code><a href="../reference/screen_counts.html">screen_counts()</a></code>
+gives the per-cell counts, one column per reason, without refitting:</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">rt_example</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="fu"><a href="../reference/rt_screen.html">rt_screen</a></span><span class="op">(</span><span class="va">rt</span>, <span class="va">rule</span><span class="op">)</span>, .by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">id</span>, <span class="va">condition</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/reframe.html" class="external-link">reframe</a></span><span class="op">(</span><span class="fu"><a href="../reference/screen_counts.html">screen_counts</a></span><span class="op">(</span><span class="va">.keep</span>, <span class="va">.reason</span><span class="op">)</span>, .by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">id</span>, <span class="va">condition</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   id condition n_trials n_dropped prop_dropped n_missing n_too_fast n_too_slow</span></span>
+<span><span class="co">#&gt; 1 p1      easy      100         4         0.04         0          0          4</span></span>
+<span><span class="co">#&gt; 2 p1      hard      100         2         0.02         0          0          2</span></span>
+<span><span class="co">#&gt; 3 p2      easy      100         2         0.02         0          0          2</span></span>
+<span><span class="co">#&gt; 4 p2      hard      100         4         0.04         0          0          4</span></span>
+<span><span class="co">#&gt; 5 p3      easy      100         4         0.04         0          0          4</span></span>
+<span><span class="co">#&gt; 6 p3      hard      100         2         0.02         0          0          2</span></span>
+<span><span class="co">#&gt;   n_contaminant</span></span>
+<span><span class="co">#&gt; 1             0</span></span>
+<span><span class="co">#&gt; 2             0</span></span>
+<span><span class="co">#&gt; 3             0</span></span>
+<span><span class="co">#&gt; 4             0</span></span>
+<span><span class="co">#&gt; 5             0</span></span>
+<span><span class="co">#&gt; 6             0</span></span></code></pre></div>
 <p>Which gives a Methods sentence that can be written from the output
 rather than around it. <code><a href="../reference/report_screening.html">report_screening()</a></code> writes it:</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">scr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/rt_screen.html">rt_screen</a></span><span class="op">(</span></span>
 <span>  <span class="va">rt_example</span><span class="op">$</span><span class="va">rt</span>, <span class="va">rule</span>,</span>
 <span>  .by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>participant <span class="op">=</span> <span class="va">rt_example</span><span class="op">$</span><span class="va">id</span>, condition <span class="op">=</span> <span class="va">rt_example</span><span class="op">$</span><span class="va">condition</span><span class="op">)</span></span>
@@ -465,7 +493,7 @@ the sentence by hand and it goes stale the first time the rule changes,
 with no warning and nothing to catch it.</p>
 <p>The numbers it quotes stay reachable, for a sentence that has to be
 written differently:</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">rep</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/report_screening.html">report_screening</a></span><span class="op">(</span><span class="va">scr</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>excluded <span class="op">=</span> <span class="va">rep</span><span class="op">$</span><span class="va">n_excluded</span>, screened <span class="op">=</span> <span class="va">rep</span><span class="op">$</span><span class="va">n_screened</span>, missing <span class="op">=</span> <span class="va">rep</span><span class="op">$</span><span class="va">n_missing</span><span class="op">)</span></span>
 <span><span class="co">#&gt; excluded screened  missing </span></span>
@@ -473,6 +501,9 @@ written differently:</p>
 <span><span class="va">rep</span><span class="op">$</span><span class="va">cells</span></span>
 <span><span class="co">#&gt;   n fitted  min  max</span></span>
 <span><span class="co">#&gt; 1 8      8 0.02 0.05</span></span></code></pre></div>
+<p><code>rep$cells</code> is one row, the range of the per-cell drop
+rate. The table of the cells themselves is <code>rep$counts</code> (and
+<code>rep$fits</code> for the rule’s fitted values).</p>
 <p>Note which denominator the percentage uses: the trials the criterion
 actually saw. <code>rt_example</code> has no missing response times, so
 here it is every trial. Where there are some, they never reached the

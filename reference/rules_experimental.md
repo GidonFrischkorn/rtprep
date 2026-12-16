@@ -99,4 +99,6 @@ cannot exceed the sample median, because the mean never sits more than
 one standard deviation above the median while the implied decision-time
 mean always exceeds it.
 
-This rule requires `response`, coded as correct/error.
+This rule requires `response`, read as accuracy: 1 for a correct
+response and 0 for an error. `"upper"` and `"lower"` are accepted as
+synonyms of `"correct"` and `"error"`, never as the boundary reached.

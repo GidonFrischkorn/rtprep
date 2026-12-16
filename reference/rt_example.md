@@ -66,13 +66,13 @@ drift of `1.5` (hard) and `1.9` (easy), with `bound = 1.2` and
 the error in a participant's estimate can be set against their own rate,
 as the get-started vignette does.
 
-The generating script is `data-raw/rt_example.R` in the source
-repository; the seed is fixed there, not in the package.
-
 ## See also
 
 [`r_contaminated()`](https://www.gfrischkorn.org/rtprep/reference/r_contaminated.md)
-to generate data shaped like your own task.
+to generate data shaped like your own task, and
+[`r_contaminated_simulation()`](https://www.gfrischkorn.org/rtprep/reference/r_contaminated_simulation.md)
+for a data set of this shape with any number of participants, conditions
+and trials.
 
 ## Examples
 

@@ -23,7 +23,8 @@ rt_screen(
 - rt:
 
   Numeric vector of response times **in seconds**. `NA` is allowed;
-  non-positive values are an error.
+  non-positive and infinite values are an error, and a median above 10
+  warns that the times may be in milliseconds; see "Units".
 
 - rule:
 
@@ -32,9 +33,15 @@ rt_screen(
 
 - response:
 
-  Optional response coding of the same length as `rt`, given as numeric
-  0/1, logical, or a character or factor using labels such as
-  `"correct"`/`"error"` or `"upper"`/`"lower"`. Required by
+  Optional accuracy of each trial, of the same length as `rt`: `1`,
+  `TRUE` or a label such as `"correct"` for a correct response, and `0`,
+  `FALSE` or `"error"` for an error. A numeric value other than 0 or 1
+  is an error. The labels `"upper"` and `"lower"` are accepted as
+  synonyms of `"correct"` and `"error"`: `response` is always read as
+  accuracy, never as the boundary reached, so a column that codes the
+  boundary is right only when the upper boundary is the correct
+  response. A missing value marks a trial without a response. Required
+  by
   [`rule_ewma()`](https://www.gfrischkorn.org/rtprep/reference/rules.md)
   and by
   [`rule_mixture()`](https://www.gfrischkorn.org/rtprep/reference/rules.md)
@@ -44,7 +51,10 @@ rt_screen(
 
   Optional grouping of the same length as `rt`: a vector, factor, list
   of vectors, or data frame. Rules are fitted separately within each
-  group. `NULL` treats all trials as one group.
+  group. `NULL` treats all trials as one group. Several columns go in as
+  a list or a data frame, which is what `dplyr::pick(id, condition)`
+  returns inside a dplyr verb; `c(id, condition)` joins them into one
+  vector twice as long and is an error.
 
 - policy:
 
@@ -80,9 +90,11 @@ A `data.frame` with one row per element of `rt`, in input order:
 - `.reason`:
 
   character; why the **rule** flagged the trial: `"too_fast"`,
-  `"too_slow"`, `"contaminant"`, or `"missing"`. `NA` whenever the rule
-  did not flag it, which includes trials the keep policy dropped anyway
-  (at `threshold = 1`, or on a probabilistic draw against a fractional
+  `"too_slow"`, `"contaminant"`, or `"missing"`
+  ([`rule_residual()`](https://www.gfrischkorn.org/rtprep/reference/rule_residual.md)
+  gives `"outliers"` and `"not_fitted"`). `NA` whenever the rule did not
+  flag it, which includes trials the keep policy dropped anyway (at
+  `threshold = 1`, or on a probabilistic draw against a fractional
   `.prob`). A kept trial never carries a reason.
 
 Per-group fit diagnostics are attached as `attr(x, "fits")`: one row per
@@ -105,9 +117,17 @@ Trials with a missing response time, or a missing value in any `.by`
 component, are excluded from every rule's computation and returned with
 `.keep = FALSE`, `.prob = NA`, and `.reason = "missing"`.
 
-Under `policy = "probabilistic"` the decision is stochastic by design.
-There is no [`set.seed()`](https://rdrr.io/r/base/Random.html) anywhere
-in `rtprep`; reproducibility is the caller's.
+A missing grouping key is treated differently on the two routes, because
+dplyr forms a group of the missing key before rtprep is called. Through
+`.by`, trials with a missing key come back as `.reason = "missing"`.
+Inside `dplyr::mutate(.by = )` they are a group of their own and are
+screened. To make the vector call do the second, wrap the key in
+`addNA(factor())`; to do the first in a grouped verb,
+`filter(!is.na(id))` beforehand.
+
+Under `policy = "probabilistic"` the decision is stochastic by design;
+see "Randomness" in
+[rtprep-package](https://www.gfrischkorn.org/rtprep/reference/rtprep-package.md).
 
 ## Inside a data-frame pipeline
 
@@ -122,6 +142,43 @@ its own argument, so assign the column by splicing rather than by name.
 When only the filter is needed,
 [`rt_keep()`](https://www.gfrischkorn.org/rtprep/reference/rt_keep.md)
 returns the logical vector directly.
+
+## Units
+
+Every time in rtprep is in seconds: `rt`, the bounds of
+[`rule_cutoff()`](https://www.gfrischkorn.org/rtprep/reference/rules.md),
+a numeric `bound` of
+[`rule_mixture()`](https://www.gfrischkorn.org/rtprep/reference/rules.md),
+an absolute `rt_threshold` of
+[`check_guessing()`](https://www.gfrischkorn.org/rtprep/reference/check_guessing.md),
+`mean_rt` and (in squared seconds) `var_rt` of
+[`ez_ddm()`](https://www.gfrischkorn.org/rtprep/reference/ez_ddm.md),
+and the `ndt` it returns. There is no `unit` argument.
+
+Two mistakes are caught, each as a warning, never an error, because some
+tasks do have response times above 10 s. The first is data that look
+like milliseconds: the median of the observed response times is above 10
+(in
+[`ez_ddm()`](https://www.gfrischkorn.org/rtprep/reference/ez_ddm.md),
+any `mean_rt` above 10). The second is a
+[`rule_cutoff()`](https://www.gfrischkorn.org/rtprep/reference/rules.md),
+alone or inside a combination, that removes every observed trial of the
+call while its bound is at least 100 times the median (or the median at
+least 100 times the bound): a cutoff of 200 on data in seconds. A call
+raises at most one warning, of class `rtprep_unit_warning`. A cutoff in
+milliseconds on data whose median is above `min / 100` seconds is not
+caught.
+
+Inside a grouped pipeline the function is called once per cell, so the
+warning is shown once for calls less than
+`getOption("rtprep.unit_warning_interval")` seconds apart (5 by
+default). A call that is quiet for that reason is not evidence that the
+units are right, and a warning you suppressed also restarts the period.
+`options(rtprep.unit_warning_interval = 0)` shows every one and `Inf`
+shows one per session. To silence it for one call,
+`suppressWarnings(rt_screen(...), classes = "rtprep_unit_warning")`;
+inside a dplyr verb the wrapper goes around the rtprep call, not the
+verb.
 
 ## See also
 
@@ -164,21 +221,30 @@ attr(scr, "fits")
 #> 1      a        4         0            0  0.290 0.1169045  0.05619096 0.523809
 #> 2      b        4         0            0  1.085 1.2111840 -1.33736799 3.507368
 
+# a missing key: left unscreened, or screened as a group of its own
+id <- c(1, 1, NA, 1, 2, 2, NA, 2)
+rt <- c(0.40, 0.45, 0.50, 0.42, 0.48, 0.46, 0.44, 0.52)
+rt_screen(rt, rule_sd(2), .by = id)$.reason
+#> [1] NA        NA        "missing" NA        NA        NA        "missing"
+#> [8] NA       
+rt_screen(rt, rule_sd(2), .by = addNA(factor(id)))$.reason
+#> [1] NA NA NA NA NA NA NA NA
+
 # a rule that reads accuracy takes it by name
 correct <- c(0, 1, 1, 1, 0, 1, 1, 1)
 rt_screen(rt, rule_ewma(lambda = 0.1), response = correct)
 #> <rtprep screen> 8 trials, ewma(0.1, 1.5), 1 group
-#>   kept 1 (12.5%), dropped 7 (87.5%)
-#>   reasons: too_fast 7
+#>   kept 4 (50.0%), dropped 4 (50.0%)
+#>   reasons: too_fast 4
 #>   policy: keep where .prob > 0.5
 #>   per-group diagnostics: screen_fits(), or attr(x, "fits") -- 1 row
 #> 
 #>   .keep .prob          .rule  .reason
 #> 1 FALSE     0 ewma(0.1, 1.5) too_fast
 #> 2 FALSE     0 ewma(0.1, 1.5) too_fast
-#> 3 FALSE     0 ewma(0.1, 1.5) too_fast
+#> 3  TRUE     1 ewma(0.1, 1.5)     <NA>
 #> 4 FALSE     0 ewma(0.1, 1.5) too_fast
-#> 5 FALSE     0 ewma(0.1, 1.5) too_fast
-#> 6 FALSE     0 ewma(0.1, 1.5) too_fast
+#> 5  TRUE     1 ewma(0.1, 1.5)     <NA>
+#> 6  TRUE     1 ewma(0.1, 1.5)     <NA>
 #> # 2 more trials; as.data.frame(x) for all of them
 ```

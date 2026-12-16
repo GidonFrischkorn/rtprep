@@ -15,7 +15,7 @@ rt_keep(), screen_fits(), screen_compare()."><meta property="og:image" content="
 
     <a class="navbar-brand me-2" href="../index.html">rtprep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,6 +39,11 @@ rt_keep(), screen_fits(), screen_compare()."><meta property="og:image" content="
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Ecosystem</h6></li>
     <li><a class="dropdown-item" href="../articles/rtprep-and-bmm.html">rtprep and bmm: the correspondence, function by function</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-tidyverse.html">rtprep in a tidyverse or data.table pipeline</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-mixed-models.html">Before a mixed model: lme4 and brms</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-easystats.html">rtprep next to easystats and trimr</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -75,7 +80,10 @@ rt_keep(), screen_fits(), screen_compare()."><meta property="og:image" content="
 
 
 <dl><dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Two or more rule objects.</p></dd>
+<dd><p>Two or more rule objects. A rule that works across every group at
+once, such as <code><a href="rule_hierarchical.html">rule_hierarchical()</a></code>, cannot be a component: building the
+combination stops with an error. Screen it separately and combine the
+<code>.keep</code> columns.</p></dd>
 
 
 <dt id="arg-threshold">threshold<a class="anchor" aria-label="anchor" href="#arg-threshold"></a></dt>
@@ -132,6 +140,17 @@ deterministic rule does not veto.</p>
 <p><code>rule_then()</code> reports the probability from the stage that flagged the trial,
 or from the last stage to see it if none did. <code>.reason</code> comes from the first
 component to flag, in the order given.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="a-stage-whose-criterion-was-fixed-beforehand">A stage whose criterion was fixed beforehand<a class="anchor" aria-label="anchor" href="#a-stage-whose-criterion-was-fixed-beforehand"></a></h2>
+
+
+<p><code><a href="rule_residual.html">rule_residual()</a></code> takes its criterion from a model fitted before the screen,
+so as a stage of <code>rule_then()</code> it is applied to the trials the earlier
+stages left and not estimated on them, and neither <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> nor
+<code><a href="report_screening.html">report_screening()</a></code> says that it was. The stage checks that the model was
+not fitted to a trial an earlier stage removed; see "Trials without a
+residual" in <code><a href="rule_residual.html">rule_residual()</a></code>.</p>
     </div>
     <div class="section level2">
     <h2 id="what-screen-fits-reports">What <code><a href="screen_fits.html">screen_fits()</a></code> reports<a class="anchor" aria-label="anchor" href="#what-screen-fits-reports"></a></h2>

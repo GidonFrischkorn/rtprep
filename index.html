@@ -33,7 +33,7 @@
 
     <a class="navbar-brand me-2" href="index.html">rtprep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -59,6 +59,11 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Ecosystem</h6></li>
     <li><a class="dropdown-item" href="articles/rtprep-and-bmm.html">rtprep and bmm: the correspondence, function by function</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
+    <li><a class="dropdown-item" href="articles/rtprep-and-tidyverse.html">rtprep in a tidyverse or data.table pipeline</a></li>
+    <li><a class="dropdown-item" href="articles/rtprep-and-mixed-models.html">Before a mixed model: lme4 and brms</a></li>
+    <li><a class="dropdown-item" href="articles/rtprep-and-easystats.html">rtprep next to easystats and trimr</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="news/index.html">Changelog</a></li>
@@ -83,7 +88,6 @@
 <!-- badges: start -->
 
 <p>Screening, trimming, and aggregating response time data before fitting an evidence accumulation model.</p>
-<p>The package was written for a tutorial manuscript on response time preprocessing. That manuscript and the simulation studies behind it are held back until the paper is published; this repository carries the package itself.</p>
 <div class="section level2">
 <h2 id="the-problem">The problem<a class="anchor" aria-label="anchor" href="#the-problem"></a>
 </h2>
@@ -109,12 +113,12 @@
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># the development version, from GitHub</span></span>
-<span><span class="co"># install.packages("remotes")</span></span>
-<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"GidonFrischkorn/rtprep"</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="co"># from CRAN</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"rtprep"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># from CRAN, once the first release is accepted</span></span>
-<span><span class="co"># install.packages("rtprep")</span></span></code></pre></div>
+<span><span class="co"># the development version, from GitHub</span></span>
+<span><span class="co"># install.packages("remotes")</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"GidonFrischkorn/rtprep"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="a-first-look">A first look<a class="anchor" aria-label="anchor" href="#a-first-look"></a>
@@ -161,6 +165,19 @@
 <span><span class="co">#&gt; flagged FALSE TRUE</span></span>
 <span><span class="co">#&gt;   FALSE   357   28</span></span>
 <span><span class="co">#&gt;   TRUE      2   13</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="where-it-fits-in-your-analysis">Where it fits in your analysis<a class="anchor" aria-label="anchor" href="#where-it-fits-in-your-analysis"></a>
+</h2>
+<p>Each article starts from the tool you already use:</p>
+<ul>
+<li>
+<a href="https://www.gfrischkorn.org/rtprep/articles/rtprep-and-tidyverse.html"><code>rtprep</code> in a tidyverse or data.table pipeline</a>: screening within participant and condition, counting what was removed, summarising and excluding participants;</li>
+<li>
+<a href="https://www.gfrischkorn.org/rtprep/articles/rtprep-and-mixed-models.html">Before a mixed model</a>: screening on the scale a model uses, and the same model under several rules;</li>
+<li>
+<a href="https://www.gfrischkorn.org/rtprep/articles/rtprep-and-easystats.html"><code>rtprep</code> next to easystats and <code>trimr</code></a>: which call equals which rule, and what <code>rtprep</code> adds.</li>
+</ul>
 </div>
 <div class="section level2">
 <h2 id="relationship-to-other-packages">Relationship to other packages<a class="anchor" aria-label="anchor" href="#relationship-to-other-packages"></a>

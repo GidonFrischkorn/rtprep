@@ -6,6 +6,11 @@ them apart and makes both comparable: the same trials summarised three
 ways can give three different parameter estimates, and that is a
 preprocessing choice as consequential as the exclusion rule.
 
+This function returns the inputs of the EZ-diffusion equations. For
+per-cell means, medians, standard deviations, accuracy and quantiles of
+the correct response times, as a classical analysis needs them, use
+[`rt_describe()`](https://www.gfrischkorn.org/rtprep/reference/rt_describe.md).
+
 ## Usage
 
 ``` r
@@ -19,6 +24,7 @@ rt_summary(
   trim = 0.1,
   weights = NULL,
   min_trials = 10,
+  .by = NULL,
   ...
 )
 ```
@@ -27,7 +33,9 @@ rt_summary(
 
 - rt:
 
-  Numeric vector of response times **in seconds**.
+  Numeric vector of response times **in seconds**. `NA` is allowed;
+  non-positive and infinite values are an error, and a median above 10
+  warns that the times may be in milliseconds; see "Units".
 
 - response:
 
@@ -41,7 +49,11 @@ rt_summary(
 
 - method:
 
-  How the moments are computed.
+  How the moments are computed. Whichever it is, `n_upper` and
+  `n_trials` count the trials passed in, trimmed, Winsorized or
+  contaminant trials included, and `mean_rt` is a mean over all of them
+  rather than over correct trials only. With `"robust"` it holds the
+  median.
 
   - `"simple"` gives the sample mean and variance. The baseline, and
     what almost everyone does.
@@ -64,8 +76,10 @@ rt_summary(
 
 - version:
 
-  `"3par"` pools the two response boundaries; `"4par"` summarises each
-  separately.
+  `"3par"` pools correct and error responses; `"4par"` summarises each
+  separately, the `_upper` columns for the correct responses and the
+  `_lower` columns for the errors. `response` is read as accuracy, as in
+  [`rt_screen()`](https://www.gfrischkorn.org/rtprep/reference/rt_screen.md).
 
 - distribution:
 
@@ -87,7 +101,10 @@ rt_summary(
 
   Optional per-trial weights, typically the `.prob` column of
   [`rt_screen()`](https://www.gfrischkorn.org/rtprep/reference/rt_screen.md).
-  Defined for `method = "simple"` only.
+  Defined for `method = "simple"` only. Weights enter the moments and
+  not the counts: a trial with weight 0 still counts in `n_upper` and
+  `n_trials`. To count only the trials a screen kept, subset them first
+  (see the examples).
 
 - min_trials:
 
@@ -97,20 +114,32 @@ rt_summary(
   weights among ninety-eight zeros count as two trials rather than a
   hundred.
 
+- .by:
+
+  Optional grouping, as in
+  [`rt_describe()`](https://www.gfrischkorn.org/rtprep/reference/rt_describe.md):
+  a vector, a factor, a list of vectors or a data frame, each as long as
+  `rt`. The result then has one row per cell, with the grouping columns
+  first, and each row is the call on that cell's trials: `min_trials`,
+  `trim`, the split of `version = "4par"` and the mixture's contaminant
+  bounds are all per cell. See
+  [`rt_describe()`](https://www.gfrischkorn.org/rtprep/reference/rt_describe.md)
+  for how the key columns are named and ordered. A cell whose weights
+  are all zero gives `NA` moments rather than an error, and the
+  mixture's fallback and bound warnings are given once for all cells.
+
 - ...:
 
   Passed to the mixture fit: `bound`, `init`, `max_prop`, `maxit`,
   `tol`, as documented in
   [`rule_mixture()`](https://www.gfrischkorn.org/rtprep/reference/rules.md)
-  and with the same defaults, including `maxit = 500` where
-  [`bmm::ezdm_summary_stats()`](https://venpopov.com/bmm/reference/ezdm_summary_stats.html)
-  uses 100.
+  and with the same defaults.
 
 ## Value
 
 A one-row `data.frame` holding the inputs
 [`ez_ddm()`](https://www.gfrischkorn.org/rtprep/reference/ez_ddm.md)
-needs.
+needs; with `.by`, one row per cell with the grouping columns first.
 
 `version = "3par"`: `mean_rt`, `var_rt`, `n_upper`, `n_trials`,
 `contaminant_prop`.
@@ -121,6 +150,13 @@ needs.
 
 `contaminant_prop` is `NA` for every method but `"mixture"`, which is
 the only one that estimates it.
+
+`n_trials` counts the trials passed in that have a response time and
+`n_upper` those of them with a correct response, whatever `method` and
+`weights`; neither is reduced by trimming, by weights of zero or by the
+mixture's contaminant trials. `mean_rt` is over all of these trials, not
+over correct trials only, and under `method = "robust"` it holds the
+median.
 
 ## Two ways of not letting contaminants count
 
@@ -172,6 +208,21 @@ defaults to `method = "mixture"`; this function defaults to `"simple"`.
 A package about preprocessing choices should not make one of the choices
 silently.
 
+With `method = "mixture"` the counts differ. From `bmm` 1.4 on,
+[`bmm::ezdm_summary_stats()`](https://venpopov.com/bmm/reference/ezdm_summary_stats.html)
+returns `n_upper` and `n_trials` with the estimated contaminants already
+taken out: the expected number of contaminants,
+`n_trials * contaminant_prop`, comes off `n_trials`, and with
+`version = "3par"` the share of them that would have been correct, at
+its `guess_rate`, comes off `n_upper`, both rounded. This function
+returns the counts of the trials passed in, whatever `method`, and
+leaves the correction to
+[`adjust_accuracy()`](https://www.gfrischkorn.org/rtprep/reference/adjust_accuracy.md).
+The mixture moments and `contaminant_prop` agree with `bmm`'s to the
+optimiser's tolerance, so the same data give a larger `n_trials` here
+than there; the counts of the other methods are identical. Apply the
+correction once: to this function's counts, not to `bmm`'s.
+
 For `version = "4par"` with `method = "mixture"`, the contaminant bounds
 are resolved once on the pooled response times before the split.
 Resolving them per boundary would make the uniform component's density
@@ -185,6 +236,12 @@ resolves the analogous failure the other way and keeps every trial (see
 [extending](https://www.gfrischkorn.org/rtprep/reference/extending.md)).
 The two layers differ because a screen can decline to act, and a summary
 still has to return a number.
+
+## Units
+
+Every time is in seconds. See "Units" in
+[`rt_screen()`](https://www.gfrischkorn.org/rtprep/reference/rt_screen.md)
+for what is checked and how often it warns.
 
 ## References
 
@@ -200,6 +257,8 @@ Research Methods*, *58*(7), 177.
 
 ## See also
 
+[`rt_describe()`](https://www.gfrischkorn.org/rtprep/reference/rt_describe.md)
+for descriptive statistics per cell,
 [`ez_ddm()`](https://www.gfrischkorn.org/rtprep/reference/ez_ddm.md) to
 invert these statistics into parameters,
 [`adjust_accuracy()`](https://www.gfrischkorn.org/rtprep/reference/adjust_accuracy.md)
@@ -225,4 +284,30 @@ scr <- rt_screen(rt, rule = rule_sd(2))
 rt_summary(rt, correct, weights = scr$.prob, min_trials = 5)
 #>   mean_rt     var_rt n_upper n_trials contaminant_prop
 #> 1   0.475 0.01518333       8       11               NA
+
+# weights leave the counts alone; subsetting to the kept trials changes them
+kept <- scr$.keep
+rt_summary(rt, correct, weights = as.numeric(kept), min_trials = 5)
+#>   mean_rt     var_rt n_upper n_trials contaminant_prop
+#> 1   0.475 0.01518333       8       11               NA
+rt_summary(rt[kept], correct[kept], min_trials = 5)
+#>   mean_rt     var_rt n_upper n_trials contaminant_prop
+#> 1   0.475 0.01518333       8       10               NA
+
+# one row per participant and condition, ready for ez_ddm()
+cells <- rt_summary(
+  rt_example$rt, rt_example$response,
+  .by = rt_example[c("id", "condition")], min_trials = 5
+)
+head(ez_ddm(
+  cells$mean_rt, cells$var_rt,
+  n_trials = cells$n_trials, n_upper = cells$n_upper
+))
+#>      drift    bound       ndt edge_corrected
+#> 1 1.025577 1.071214 0.3140386          FALSE
+#> 2 1.370477 1.265691 0.3074946          FALSE
+#> 3 1.380744 1.514213 0.2284357          FALSE
+#> 4 1.624116 1.117710 0.3212966          FALSE
+#> 5 1.167293 1.420576 0.2275205          FALSE
+#> 6 1.410579 1.640202 0.1475550          FALSE
 ```

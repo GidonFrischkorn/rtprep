@@ -21,7 +21,7 @@ bmm::validate_fast_guesses()."><meta property="og:image" content="https://www.gf
 
     <a class="navbar-brand me-2" href="../index.html">rtprep</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.1.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -45,6 +45,11 @@ bmm::validate_fast_guesses()."><meta property="og:image" content="https://www.gf
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Ecosystem</h6></li>
     <li><a class="dropdown-item" href="../articles/rtprep-and-bmm.html">rtprep and bmm: the correspondence, function by function</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Workflows</h6></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-tidyverse.html">rtprep in a tidyverse or data.table pipeline</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-mixed-models.html">Before a mixed model: lme4 and brms</a></li>
+    <li><a class="dropdown-item" href="../articles/rtprep-and-easystats.html">rtprep next to easystats and trimr</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -97,7 +102,9 @@ in.</p></dd>
 
 
 <dt id="arg-rt">rt<a class="anchor" aria-label="anchor" href="#arg-rt"></a></dt>
-<dd><p>Numeric vector of response times, in seconds.</p></dd>
+<dd><p>Numeric vector of response times <strong>in seconds</strong>. <code>NA</code> is allowed;
+non-positive and infinite values are an error, and a median above 10 warns
+that the times may be in milliseconds; see "Units".</p></dd>
 
 
 <dt id="arg-response">response<a class="anchor" aria-label="anchor" href="#arg-response"></a></dt>
@@ -168,14 +175,21 @@ not a guess, and there is no reason to expect chance accuracy from one.
 Among those trials, one with a missing <code>response</code> is left out, since it is
 neither a correct response nor an error.</p>
 <p>This is the diagnostic counterpart of <code>rule_mixture(use_accuracy = TRUE)</code>:
-one checks accuracy after flagging, the other uses it during. The package's
-own tests found that the latter collapses on overlapping contamination and
-actively hurts when contaminants keep their accuracy, which makes this
+one checks accuracy after flagging, the other uses it during. In the
+generated cases we tried, the latter collapses on overlapping contamination
+and actively hurts when contaminants keep their accuracy, which makes this
 currently the safer of the two instruments.</p>
 <p>When no trial with a response is both excluded and fast, the row comes back
 with <code>n_tested = 0</code> and <code>NA</code> statistics rather than an error. In a
 simulation that cell is common, and informative: it means the rule removed
 nothing fast.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="units">Units<a class="anchor" aria-label="anchor" href="#units"></a></h2>
+
+
+<p>Every time is in seconds. See "Units" in <code><a href="rt_screen.html">rt_screen()</a></code> for what is checked
+and how often it warns.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
