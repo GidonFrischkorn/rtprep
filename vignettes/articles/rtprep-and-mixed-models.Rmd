@@ -45,8 +45,8 @@ and 60 trials per participant and condition. `rate` is each participant's
 probability of a contaminant trial, drawn here between .02 and .12, and
 `process = "mixed"` mixes the three contaminant processes: leading-edge
 anticipations, delayed start-ups and informationless responses. The data frame has
-`id`, `condition`, `trial`, `rt` in seconds, `response` (1 for the upper
-boundary, 0 for the lower), the labels and the generating values; `drift`,
+`id`, `condition`, `trial`, `rt` in seconds, `response` (1 for a correct
+response, 0 for an error), the labels and the generating values; `drift`,
 `bound` and `ndt` are the diffusion model's drift rate, boundary separation
 and non-decision time (`?r_contaminated_simulation` has the rest).
 
@@ -262,7 +262,11 @@ vapply(prepared, function(sd) sd$N, numeric(1))
 
 `N` is the number of trials in the data list; the call fails when a formula,
 family and data frame do not fit together. `dec(response)` tells the Wiener
-model which boundary each response reached.
+model which boundary each response reached. `rtprep` reads `response` as
+accuracy, and here the generator's drift is positive, so a correct response is
+also the upper boundary and the same column serves both. In data where the
+upper boundary is not the correct response, `dec()` needs the boundary
+coding, which is a different column from the accuracy `rtprep` reads.
 
 ### Weights
 

@@ -117,7 +117,10 @@ apply_rule.rtprep_rule_iqr <- function(rule, rt, response = NULL) {
 # provided, use linear interpolation"; the values between those sizes are that
 # interpolation, and the whole vector is cross-checked against trimr's
 # `linearInterpolation` data set, which is the reference implementation the
-# equivalence tests compare against.
+# equivalence tests compare against. At one size the table follows trimr and
+# not the article: for the moving criterion at n = 10 trimr has 2.17 where
+# Table 4 prints 2.173. The two values can decide a trial near the bound
+# differently, and the equivalence tests cannot see it because trimr has 2.17.
 .vsj_table <- list(
   moving = c(
     1.4580, 1.6800, 1.8410, 1.9610, 2.0500, 2.1200, 2.1700, 2.2200,
@@ -213,7 +216,9 @@ apply_rule.rtprep_rule_recursive <- function(rule, rt, response = NULL) {
 # set aside while the criterion is computed -- that exclusion is the
 # modification, so it applies regardless of `include_max`. The most extreme
 # trial at each end is then removed if it falls outside, and the procedure
-# repeats until nothing is removed or fewer than five trials remain.
+# repeats until nothing is removed or fewer than five trials remain. That stop
+# follows trimr, which also stops below five; the article stops when the sample
+# falls below four.
 #
 # Removal is by position, so exactly one trial goes per bound per iteration.
 # trimr removes by value in its aggregating paths, which would drop every tied

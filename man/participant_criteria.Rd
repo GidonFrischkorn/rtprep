@@ -106,8 +106,8 @@ is kept, the mirror image of \code{participant_chance()}.
 }
 
 Accuracy is counted over the trials with a response, whether or not they
-have a response time: \code{n_correct} out of \code{n_responses}. \code{response} has to be
-coded correct/error, not upper/lower boundary.
+have a response time: \code{n_correct} out of \code{n_responses}. \code{response} is read as
+accuracy, as in \code{\link[=rt_screen]{rt_screen()}}: 1 for a correct response, 0 for an error.
 
 \strong{Trials lost.} \code{participant_lost()} excludes a participant for whom more
 than \code{max} of their trials were not kept by the trial-level screen; exactly

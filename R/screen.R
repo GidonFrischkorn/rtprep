@@ -10,10 +10,15 @@
 #'   non-positive and infinite values are an error, and a median above 10 warns
 #'   that the times may be in milliseconds; see "Units".
 #' @param rule A rule object; see [rules].
-#' @param response Optional response coding of the same length as `rt`, given as
-#'   numeric 0/1, logical, or a character or factor using labels such as
-#'   `"correct"`/`"error"` or `"upper"`/`"lower"`. Required by [rule_ewma()] and
-#'   by [rule_mixture()] with `use_accuracy = TRUE`.
+#' @param response Optional accuracy of each trial, of the same length as `rt`:
+#'   `1`, `TRUE` or a label such as `"correct"` for a correct response, and `0`,
+#'   `FALSE` or `"error"` for an error. A numeric value other than 0 or 1 is
+#'   an error. The labels `"upper"` and `"lower"` are accepted as synonyms of
+#'   `"correct"` and `"error"`: `response` is always read as accuracy, never
+#'   as the boundary reached, so a column that codes the boundary is right only
+#'   when the upper boundary is the correct response. A missing value marks a
+#'   trial without a response. Required by [rule_ewma()] and by
+#'   [rule_mixture()] with `use_accuracy = TRUE`.
 #' @param .by Optional grouping of the same length as `rt`: a vector, factor,
 #'   list of vectors, or data frame. Rules are fitted separately within each
 #'   group. `NULL` treats all trials as one group. Several columns go in as a
@@ -442,6 +447,19 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
   unname(as.list(fits[hit]))
 }
 
+# The two bound problems of the mixture, said once per call by rt_screen() and
+# by rt_summary() alike.
+.warn_bounds <- function(n_inverted, n_narrow) {
+  .warnif(n_inverted > 0L, paste0(
+    "Contaminant bounds resolved to lower >= upper for ", n_inverted,
+    " group(s); the buffered data range was used instead."
+  ))
+  .warnif(n_narrow > 0L, paste0(
+    "Contaminant bounds exclude observed trials in ", n_narrow,
+    " group(s); those trials cannot be classified as contaminants."
+  ))
+}
+
 # Failed fits are reported once for the whole call rather than once per group,
 # where a warning inside the group loop would emit one per subject. The
 # per-group detail stays in attr(x, "fits"). Bounds are resolved once per group,
@@ -453,22 +471,15 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
 .warn_fits <- function(fits) {
   total <- function(cols) sum(vapply(cols, sum, numeric(1), na.rm = TRUE))
 
-  n_bounds <- total(.fit_cols(fits, "bound_inverted"))
-  .warnif(n_bounds > 0L, paste0(
-    "Contaminant bounds resolved to lower >= upper for ", n_bounds,
-    " group(s); the buffered data range was used instead."
-  ))
+  n_narrow <- 0
   if (length(.fit_cols(fits, "bound_inverted")) > 0L) {
     fast <- .fit_cols(fits, "bound_excludes_fast")
     slow <- .fit_cols(fits, "bound_excludes_slow")
     n_narrow <- sum(vapply(seq_along(fast), function(i) {
       sum(fast[[i]] | slow[[i]], na.rm = TRUE)
     }, numeric(1)))
-    .warnif(n_narrow > 0L, paste0(
-      "Contaminant bounds exclude observed trials in ", n_narrow,
-      " group(s); those trials cannot be classified as contaminants."
-    ))
   }
+  .warn_bounds(total(.fit_cols(fits, "bound_inverted")), n_narrow)
 
   n_swapped <- total(.fit_cols(fits, "accuracy_inverted"))
   .warnif(n_swapped > 0L, paste0(

@@ -23,9 +23,10 @@
 #'   \item{`rt`}{the response times of one group, in seconds, with missing
 #'     values already removed and never empty. The function therefore does no
 #'     validation of its own.}
-#'   \item{`response`}{accuracy for the same trials, already coerced to 0/1, or
-#'     `NULL`. Declaring it makes it mandatory; see "Declaring what a rule
-#'     needs".}
+#'   \item{`response`}{accuracy for the same trials, coerced to 0/1 when the rule
+#'     needs it (`needs_response = TRUE`, which is the default for a function
+#'     that declares `response`) and as it was passed otherwise, or `NULL`.
+#'     Declaring it makes it mandatory; see "Declaring what a rule needs".}
 #'   \item{`rule`}{the rule object itself, for a function that would rather read
 #'     `rule$name` than take parameters one by one.}
 #'   \item{`idx_by_group`}{for a `grouped = TRUE` rule only: a list of integer
@@ -94,9 +95,10 @@
 #' method takes precedence, and a `fun` on the same rule is then ignored.
 #'
 #' `apply_rule()` is called once per group, with `rt` already stripped of
-#' missing values and guaranteed non-empty, and `response` already coerced to
-#' 0/1 (or `NULL`). Methods therefore do no validation of their own. A method
-#' returns a list of three elements:
+#' missing values and guaranteed non-empty, and `response` coerced to 0/1 when
+#' the rule was built with `needs_response = TRUE` and as it was passed
+#' otherwise (or `NULL`). Methods therefore do no validation of their own. A
+#' method returns a list of three elements:
 #'
 #' \describe{
 #'   \item{`prob`}{numeric, `length(rt)`, in \[0, 1\]: the probability that the
@@ -104,6 +106,8 @@
 #'     P(valid), not P(contaminant). A deterministic rule returns 0 and 1.
 #'     `NA` is an error, whichever route the rule takes.}
 #'   \item{`reason`}{character, `length(rt)`, `NA` wherever the trial is valid.
+#'     A vector that is `NA` throughout is accepted whatever its type, so a
+#'     group with no flagged trial can return `ifelse(cond, "x", NA)`.
 #'     `rtprep`'s own rules use `"too_fast"`, `"too_slow"` and `"contaminant"`;
 #'     a new rule may use any label.}
 #'   \item{`fit`}{a one-row `data.frame` of whatever the rule estimated for that
@@ -134,8 +138,8 @@
 #'
 #' `references` is a `bibentry`, or keys of the references `rtprep` holds:
 #' `ratcliff1993`, `ratcliff2002`, `ratcliffkang2021`, `cousineau2010`,
-#' `leys2013`, `liu2020`, `miller1991`, `miller2023`, `tukey1977`,
-#' `ulrich1994`, `vandekerckhove2007` and `vanselst1994`. A key that is not on
+#' `leys2013`, `miller1991`, `miller2023`, `tukey1977`, `ulrich1994`,
+#' `vandekerckhove2007` and `vanselst1994`. A key that is not on
 #' that list is an error when the rule is built. When several rules in one
 #' screen name the same key, it is cited once.
 #'
@@ -246,7 +250,8 @@
 #'   list(
 #'     prob = as.numeric(rt >= b[1] & rt <= b[2]),
 #'     reason = ifelse(
-#'       rt < b[1], "too_fast", ifelse(rt > b[2], "too_slow", NA)
+#'       rt < b[1], "too_fast",
+#'       ifelse(rt > b[2], "too_slow", NA_character_)
 #'     ),
 #'     fit = data.frame(lower = b[1], upper = b[2])
 #'   )
@@ -567,7 +572,9 @@ apply_rule_grouped.default <- function(rule, rt, response = NULL,
     )
   )
   .stopif(
-    !is.character(res$reason) || length(res$reason) != n,
+    !(is.character(res$reason) ||
+      (is.logical(res$reason) && all(is.na(res$reason)))) ||
+      length(res$reason) != n,
     paste0(
       where, "returned 'reason' of length ", length(res$reason),
       "; it must be a character vector of length ", n, "."

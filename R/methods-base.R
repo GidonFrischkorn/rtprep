@@ -55,6 +55,18 @@ as.data.frame.rtprep_report <- function(x, row.names = NULL, optional = FALSE,
   out$n_cells <- as.integer(x$cells$n)
   out$prop_dropped_min <- x$cells$min
   out$prop_dropped_max <- x$cells$max
+  # the participant numbers the paragraph quotes, when it quotes them; the final
+  # trial count is NA when the paragraph could not count trials
+  if (!is.null(x$participants)) {
+    out$n_participants <- as.integer(x$participants$n %||% NA)
+    if (!is.null(x$participants$n_excluded)) {
+      out$n_participants_excluded <- as.integer(x$participants$n_excluded)
+    }
+  }
+  if (!is.null(x$final)) {
+    out$n_participants_kept <- as.integer(x$final$n_participants %||% NA)
+    out$n_trials_final <- as.integer(x$final$n_trials %||% NA)
+  }
   out
 }
 
@@ -126,9 +138,11 @@ print.summary.rtprep_screen <- function(x, ...) {
     stale,
     paste0(
       "This screen lost its per-group diagnostics to row subsetting or to a ",
-      "column added with mutate(), or its rows changed after screening, so ",
-      "the counts would describe rows that are no longer here. Use ", method,
-      "() on the screen before filtering it or adding columns."
+      "column added with mutate(), or its rows changed after screening (as when ",
+      "screens are joined with bind_rows()), so the counts would describe rows ",
+      "that are no longer here. Use ", method, "() on the screen before ",
+      "filtering it or adding columns, and on each screen before combining ",
+      "them."
     )
   )
   invisible(x)

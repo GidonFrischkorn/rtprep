@@ -190,3 +190,45 @@ test_that("two keys with one name, or a key named like a count, are errors", {
     "'a'"
   )
 })
+
+# cells where the residual rule flags something in one and nothing in the other
+d_cells <- local({
+  withr::local_seed(5)
+  out <- data.frame(g = rep(c("a", "b"), each = 40), x = rnorm(80))
+  out$y <- 1 + out$x + rnorm(80, sd = 0.1)
+  out$y[7] <- out$y[7] + 5
+  out$rt <- exp(out$y)
+  out
+})
+fit_cells <- stats::lm(log(rt) ~ x, data = d_cells)
+
+test_that("a cell without a reason gets 0 in a column that another cell has", {
+  scr <- rt_screen(d_cells$rt, rule_residual(fit_cells), .by = d_cells$g)
+  by_route <- screen_counts(scr$.keep, scr$.reason, .by = d_cells$g)
+  per_cell <- do.call(rbind, lapply(
+    split(seq_len(nrow(d_cells)), d_cells$g),
+    function(i) {
+      screen_counts(
+        scr$.keep[i], scr$.reason[i], reasons = c("not_fitted", "outliers")
+      )
+    }
+  ))
+  expect_false(anyNA(per_cell$n_outliers))
+  expect_identical(per_cell$n_outliers, by_route$n_outliers)
+  expect_identical(per_cell$n_outliers, c(1L, 0L))
+  expect_identical(per_cell$n_not_fitted, c(0L, 0L))
+})
+
+test_that("'reasons' adds a column of zeros for a reason that is not there", {
+  out <- screen_counts(c(TRUE, FALSE), c(NA, "too_fast"), reasons = "outliers")
+  expect_identical(out$n_outliers, 0L)
+  expect_identical(
+    names(out),
+    c("n_trials", "n_dropped", "prop_dropped", "n_missing", "n_too_fast",
+      "n_too_slow", "n_contaminant", "n_outliers")
+  )
+  expect_error(screen_counts(TRUE, NA_character_, reasons = "trials"), "count")
+  expect_error(
+    screen_counts(TRUE, NA_character_, reasons = NA_character_), "reasons"
+  )
+})

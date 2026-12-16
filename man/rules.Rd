@@ -100,9 +100,8 @@ element may be a number, or \code{"min"}/\code{"max"} for a data-driven bound.}
 \item{max_prop}{Upper bound on the estimated contaminant proportion.}
 
 \item{maxit}{Maximum number of EM iterations. A fit that reaches \code{maxit} is
-reported as unconverged and keeps every trial in its group.
-\code{bmm::flag_contaminant_rts()} uses 100; pass \code{maxit} explicitly when
-comparing the two packages.}
+reported as unconverged and keeps every trial in its group. The default
+is the one \code{bmm::flag_contaminant_rts()} has (500, as of \code{bmm} 1.4.2).}
 
 \item{tol}{Convergence tolerance on the log-likelihood.}
 
@@ -238,7 +237,8 @@ ships their published criteria (their Table 4, tabulated at 4 to 15, 20,
 25, 30, 35, 50, and 100 trials), linearly interpolated between the tabulated
 sample sizes as the table's note instructs and as \code{trimr} does. Below 4 no
 criterion exists and nothing is flagged; above 100 the value for 100 is
-used.
+used. At one size the values follow \code{trimr} and not the article: for the
+moving criterion at 10 trials \code{trimr} has 2.17 where Table 4 prints 2.173.
 \itemize{
 \item \code{type = "moving"} is their non-recursive moving criterion: one pass, with
 the multiplier read off the table for the group's trial count.
@@ -246,7 +246,9 @@ the multiplier read off the table for the group's trial count.
 remaining response time is \emph{temporarily set aside} while the mean and
 standard deviation are computed, the most extreme trial at each end is
 removed if it falls outside the resulting bounds, and the procedure repeats
-until nothing is removed or fewer than five trials remain. The temporary
+until nothing is removed or fewer than five trials remain. That stop
+follows \code{trimr}, which also stops below five; the article stops when the
+sample falls below four. The temporary
 exclusion is what makes the rule bite, so it applies whatever \code{include_max}
 says; \code{include_max} governs \code{type = "moving"} only.
 \item \code{type = "hybrid"} averages the two. Per trial, \code{.prob} is the mean of the
@@ -291,8 +293,9 @@ over more trials and overshoots further. Ratcliff and Kang (2021) note that
 this rule has not found much use; \code{rtprep} ships it as the published
 accuracy-based comparator, not as a recommendation.
 
-This rule requires \code{response}, coded as correct/error rather than as an
-upper/lower boundary.
+This rule requires \code{response}, read as accuracy: 1 for a correct response and
+0 for an error. \code{"upper"} and \code{"lower"} are accepted as synonyms of
+\code{"correct"} and \code{"error"}, never as the boundary reached.
 }
 
 \section{Mixture flagging}{
@@ -349,6 +352,11 @@ and \eqn{p_c} the estimated accuracy of the decision process:
 \eqn{\gamma} is fixed, not estimated. The M-step for \eqn{p_c} is the
 responsibility-weighted mean of \code{y}, so the extension costs the EM almost
 nothing; the fitted value comes back as \code{p_correct} in \code{attr(x, "fits")}.
+
+The accuracy term is this package's own. Liu et al. (2020), listed under
+References, are related work: they classify test-takers as effortful or not
+with a latent class model of each person's accuracy and response times
+across items. The unit they classify is the person, not a single response.
 \subsection{What is known so far, and it is not all good}{
 
 The staging is deliberate, and the reasons are concrete. Three things hold
@@ -381,8 +389,10 @@ Two things the method cannot enforce for you:
 \itemize{
 \item It assumes contaminants respond at \code{chance}. Get \code{chance} wrong, by
 screening a four-alternative task at 0.5, and detection degrades sharply.
-\item \code{response} must be coded \strong{correct/error}, not upper/lower boundary. Both
-are 0/1, so \code{rtprep} cannot tell them apart.
+\item \code{response} is read as accuracy, 1 for correct and 0 for error.
+\code{"upper"} and \code{"lower"} are accepted as synonyms of \code{"correct"} and
+\code{"error"}, never as the boundary reached, so a column that codes the
+boundary is right only when the upper boundary is the correct response.
 }
 
 Nothing forces the valid component to be the accurate one either. When a fit

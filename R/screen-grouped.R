@@ -26,8 +26,11 @@
 #' `n0` is the number of trials at which a group is weighted equally between its
 #' own estimate and the pooled one: `n0 = 0` gives each group its own criterion,
 #' exactly as `rule_sd()` under the same grouping, and `n0 = Inf` gives every
-#' group one common criterion. A group whose own spread cannot be computed
-#' pools completely, which is the case the method exists for.
+#' group one common criterion. The exception is a group whose own spread cannot
+#' be computed, because it has a single trial or all its trials are equal: at
+#' every `n0` it is screened around the pooled centre with the pooled spread,
+#' which is the case the method exists for. `rule_sd()` keeps all the trials of
+#' such a group, so at `n0 = 0` the two rules differ there.
 #'
 #' @section Grouping:
 #' `.by` in [rt_screen()] names the units that are shrunk towards each other,

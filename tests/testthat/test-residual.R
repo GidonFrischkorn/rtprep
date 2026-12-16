@@ -795,6 +795,17 @@ test_that("a declaration of standard deviation units is checked", {
   expect_s3_class(as_given(unit * 3 / 2 * 0.999), "rtprep_rule_residual")
   expect_error(as_given(unit * 3), "Leave 'standardised' at FALSE")
   expect_error(as_given(unit / 3), "Leave 'standardised' at FALSE")
+
+  # the band is [2/3, 3/2] for the standard deviation or the median absolute
+  # deviation: a scale of 1.7, or of 0.6, is outside both statistics
+  normal <- stats::qnorm(stats::ppoints(401))
+  normal <- normal / stats::mad(normal)
+  for (scale in c(0.6, 1.7)) {
+    v <- normal * scale
+    expect_false(any(c(stats::sd(v), stats::mad(v)) >= 2 / 3 &
+      c(stats::sd(v), stats::mad(v)) <= 3 / 2))
+    expect_error(as_given(v), "Leave 'standardised' at FALSE")
+  }
 })
 
 # --- arguments ---------------------------------------------------------------
@@ -1112,5 +1123,33 @@ test_that("the help page cites the two articles by their DOIs", {
   # cited on this page only and no rule lists it
   expect_setequal(
     found, c(.ref_data$miller2023$doi, "10.21500/20112084.807")
+  )
+})
+
+test_that("an na.exclude model of the stage-1 survivors works in rule_then()", {
+  d2 <- d
+  d2$log_rt[!keep1] <- NA
+  fit_ex <- stats::lm(
+    log_rt ~ condition + id, data = d2, na.action = stats::na.exclude
+  )
+  expect_identical(unname(is.na(stats::residuals(fit_ex))), !keep1)
+
+  staged <- rt_screen(d$rt, rule_then(stage1, rule_residual(fit_ex, 2.5)))
+  with_keep <- rt_screen(
+    d$rt, rule_then(stage1, rule_residual(fit1, 2.5, keep = keep1))
+  )
+  expect_identical(staged$.keep, with_keep$.keep)
+  expect_identical(staged$.reason, with_keep$.reason)
+})
+
+test_that("residuals for trials an earlier stage removed are still refused", {
+  d2 <- d
+  d2$log_rt[1] <- NA
+  fit_one <- stats::lm(
+    log_rt ~ condition + id, data = d2, na.action = stats::na.exclude
+  )
+  expect_error(
+    rt_screen(d$rt, rule_then(stage1, rule_residual(fit_one, 2.5))),
+    "earlier stage removed"
   )
 })

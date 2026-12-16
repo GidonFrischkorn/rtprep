@@ -38,7 +38,10 @@ report of a trial screen the columns are \code{rule}, \code{n_trials}, \code{n_m
 \code{n_screened}, \code{n_excluded}, \code{prop_excluded}, one \verb{n_<reason>} column per
 reason present in alphabetical order (none when nothing was excluded),
 \code{n_cells}, and \code{prop_dropped_min} and \code{prop_dropped_max}, the range of the
-proportion dropped per cell. For a report of a participants table they are
+proportion dropped per cell. A report made with \code{participants} adds
+\code{n_participants}, \code{n_participants_excluded}, \code{n_participants_kept} and
+\code{n_trials_final}, the numbers of participants and trials in the final
+sample (\code{NA} when the paragraph could not count trials). For a report of a participants table they are
 the scalar elements under their own names (\code{n_participants},
 \code{n_participants_excluded}, \code{prop_participants_excluded},
 \code{n_participants_kept}, \code{n_overlap}, \code{n_trials}, \code{n_trials_excluded},

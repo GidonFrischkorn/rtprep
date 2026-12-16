@@ -20,7 +20,7 @@ plan_tail <- function(text) {
   sub("^.*?(Trials with a missing)", "\\1", text, perl = TRUE)
 }
 
-past_template <- "\\b(were|was|flagged|left|removed|did)\\b"
+past_template <- "\\b(were|was|flagged|left|removed|did|passed)\\b"
 
 test_that("a plan from a rule says only what the rule says, in the future", {
   for (nm in names(.engine_roster())) {
@@ -104,6 +104,16 @@ test_that("a plan states what will be reported and the missing data", {
     fixed = TRUE
   )
   expect_match(with_by$text, "missing response time or grouping key",
+    fixed = TRUE
+  )
+  expect_match(
+    report_screening(rule_ewma(), groups = plan_groups)$text,
+    "Trials with a missing response time, grouping key, or response will be",
+    fixed = TRUE
+  )
+  expect_match(
+    report_screening(rule_ewma())$text,
+    "Trials with a missing response time or response will be",
     fixed = TRUE
   )
   both <- report_screening(rule, groups = plan_groups, table_by = plan_groups)
@@ -297,6 +307,28 @@ test_that("a dropped citations clause takes its keys with it", {
     expect_identical(short$references, character())
     expect_length(utils::toBibtex(short), 0L)
   }
+})
+
+test_that("a plan says which trials a participant criterion will be computed over", {
+  plan <- report_screening(
+    rule_mad(2.5),
+    participants = list(
+      participant_accuracy(0.6, trials = "kept"),
+      participant_chance(0.5, alpha = 0.05, trials = "all")
+    )
+  )
+  expect_match(
+    plan$text,
+    paste0(
+      "for accuracy below 0.6, to be computed over the trials the ",
+      "trial-level screen will keep;"
+    ),
+    fixed = TRUE
+  )
+  expect_match(plan$text, "(one-sided exact binomial test, alpha = 0.05), to be computed over all trials",
+    fixed = TRUE
+  )
+  expect_no_match(plan$text, "computed over the trials the trial-level screen kept")
 })
 
 test_that("plan sentences for participants carry no count and no past tense", {
@@ -585,6 +617,7 @@ test_that("a call without the new arguments gives the text 0.1.1 gave", {
 test_that("a plan says whether the criterion will read accuracy", {
   reads <- report_screening(rule_cutoff(0.2, 3))
   expect_match(reads$text, "will not read accuracy", fixed = TRUE)
+  expect_match(reads$text, "error trials will pass through", fixed = TRUE)
   expect_no_match(reads$text, "did not read accuracy")
   needs <- rule_custom(
     "uses accuracy", function(rt, response) response == 1,

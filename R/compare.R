@@ -21,7 +21,8 @@
 #'       reason that shares a name with one of the other columns gets a suffix,
 #'       such as `n_trials_1`.}
 #'     \item{`agreement`}{one row per rule pair: `agree`, `jaccard`, and the
-#'       counts behind them.}
+#'       counts behind them, computed on the trials both rules could use (see
+#'       Details).}
 #'     \item{`fits`}{the per-group fit diagnostics, stacked, with a `.rule`
 #'       column.}
 #'   }
@@ -48,6 +49,19 @@
 #' on 96% of decisions, and have a Jaccard index of zero. Agreement alone would
 #' call them interchangeable. Jaccard is `NA`, not 1, when neither rule dropped
 #' anything: no overlap can be computed from two empty sets.
+#'
+#' Each pair is compared on the trials both rules could use: those for which
+#' neither rule gives the reason `"missing"` (a missing response time, a
+#' missing `.by` key, or a missing `response` for a rule that reads it). A trial
+#' that is missing for either rule of a pair is left out of that pair, so a
+#' trial missing for one rule only still counts in that rule's pairs with rules
+#' that could use it. In `agreement`, `agree` is the share of the compared
+#' trials that the two rules keep or drop alike; `n_only_x` and `n_only_y`
+#' count the compared trials that only the first or only the second rule drops,
+#' and `n_both` those that both drop; `jaccard` is `n_both` over the compared
+#' trials that at least one rule drops. When no trial can be compared, `agree`
+#' is `NA`. `keep`, `prob`, `reason` and `drops` cover every trial, missing
+#' ones included.
 #'
 #' @section Units:
 #' Every time is in seconds. See "Units" in [rt_screen()] for what is checked
@@ -156,7 +170,9 @@ screen_compare <- function(rt, rules, response = NULL, .by = NULL,
       prob = as_matrix(".prob"),
       reason = as_matrix(".reason"),
       drops = .drop_table(screens, labels, .by, n),
-      agreement = .agreement_table(as_matrix(".keep"), labels),
+      agreement = .agreement_table(
+        as_matrix(".keep"), as_matrix(".reason"), labels
+      ),
       fits = .stack_fits(screens, labels),
       n_trials = n,
       rules = stats::setNames(rules, labels),
@@ -221,7 +237,8 @@ screen_compare <- function(rt, rules, response = NULL, .by = NULL,
 }
 
 # Pairwise agreement and Jaccard overlap of the excluded sets.
-.agreement_table <- function(keep, labels) {
+.agreement_table <- function(keep, reason, labels) {
+  unusable <- !is.na(reason) & reason == "missing"
   n_rules <- ncol(keep)
   if (n_rules < 2L) {
     return(data.frame(
@@ -236,14 +253,21 @@ screen_compare <- function(rt, rules, response = NULL, .by = NULL,
   rows <- lapply(seq_len(ncol(pairs)), function(p) {
     i <- pairs[1, p]
     j <- pairs[2, p]
-    drop_x <- !keep[, i]
-    drop_y <- !keep[, j]
+    # a trial a rule could not use is neither kept nor dropped by it, so the
+    # pair is compared on the trials both rules saw
+    seen <- !(unusable[, i] | unusable[, j])
+    drop_x <- !keep[, i] & seen
+    drop_y <- !keep[, j] & seen
     both <- sum(drop_x & drop_y)
     union <- sum(drop_x | drop_y)
 
     data.frame(
       rule_x = labels[i], rule_y = labels[j],
-      agree = mean(keep[, i] == keep[, j]),
+      agree = if (any(seen)) {
+        mean(keep[seen, i] == keep[seen, j])
+      } else {
+        NA_real_
+      },
       # two rules that drop nothing have no overlap to report; calling that a
       # perfect match would make an empty comparison look like agreement
       jaccard = if (union == 0L) NA_real_ else both / union,

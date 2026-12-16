@@ -165,6 +165,31 @@
 * `report_screening()` no longer writes "the same 5.0% from every cell per
   cell" when every cell lost the same share of its trials.
 
+* `screen_compare()` no longer counts missing trials as dropped by both rules.
+  `agree`, `jaccard`, `n_only_x`, `n_only_y` and `n_both` compare each pair of
+  rules on the trials neither reports as missing. With missing data `jaccard`
+  and `n_both` fall and `agree` changes; without missing trials nothing
+  changes.
+
+* `rt_summary(method = "mixture")` now gives the warnings `rt_screen()` gives
+  about `bound`, once per call: when `bound` leaves trials outside it and when
+  it resolves to a lower value that is not below the upper one. The values it
+  returns are unchanged.
+
+* The Methods paragraph for `rule_mixture(use_accuracy = TRUE)` cited Liu et
+  al. (2020) as describing the criterion. That paper models effort at the
+  level of persons and does not describe this trial-level mixture, so the
+  paragraph now cites Ratcliff and Tuerlinckx (2002) alone. If you pasted the
+  earlier paragraph or reference into a manuscript, check your reference list.
+
+* The sentence in `report_screening()` about trials excluded before screening
+  now names what they lacked: the response time, the grouping key when the
+  screen was grouped, and the response when the rule reads accuracy. It always
+  said "response time or grouping key" before.
+
+* `report_screening()` writes ">99.9%" for a share of exclusions that rounds
+  to 100.0% although some trials were kept, instead of "100.0%".
+
 ## Fixes
 
 * `check_guessing()` no longer counts a trial with a missing response as an
@@ -192,6 +217,29 @@
   parameters and log-likelihood reported for a group can be the point where
   the numerical optimisation stopped, not the maximum-likelihood values, and
   can differ between platforms. No result changes.
+
+* `report_screening()` no longer blames a name clash when `$counts` is `NULL`
+  for another reason: the note now gives the error `screen_counts()` raised. A
+  screen whose stored cell index does not match its per-cell counts is now
+  detected whatever order the two are in, and an extra cell no longer passes.
+
+* `citation("rtprep")` now gives the version you have installed. The entry
+  named a fixed version, so a citation copied from it could carry the wrong
+  one.
+
+* `report_screening()` now stops on a screen made with `dplyr::bind_rows()`.
+  It wrote a paragraph with the first screen's number of cells and range of
+  exclusions, for rows that held more cells. Report each screen, or screen the
+  combined data in one call.
+
+* `screen_fits()` and `report_screening()` of a `rule_then()` whose last stage
+  returns no fit, a custom rule for example, now include that stage's counts of
+  trials seen and flagged and its sentence. They were missing.
+
+* A custom rule may return `ifelse(condition, "reason", NA)` as its reason. In
+  a group where no trial was flagged the result is logical, and the call used
+  to stop with "returned 'reason' of length ...; it must be a character
+  vector"; an `NA` reason of the right length is now accepted.
 
 # rtprep 0.1.0
 
