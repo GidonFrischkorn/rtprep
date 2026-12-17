@@ -26,3 +26,4 @@
 ^codecov\.yml$
 ^data-raw$
 ^tests/testthat/test-cran-policy\.R$
+^CITATION\.cff$
