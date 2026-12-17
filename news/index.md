@@ -2,6 +2,8 @@
 
 ## rtprep 0.2.0
 
+CRAN release: 2026-12-16
+
 ### New features
 
 - [`report_screening()`](https://www.gfrischkorn.org/rtprep/reference/report_screening.md)
