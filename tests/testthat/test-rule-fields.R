@@ -470,3 +470,18 @@ test_that("the DOIs on the rule help pages are those of the references", {
   in_data <- tolower(unlist(lapply(.ref_data, function(d) d$doi)))
   expect_setequal(found, in_data)
 })
+
+test_that("the help page sample is one the ex-Gaussian core misses", {
+  # the page says what its example shows: in this one sample the ex-Gaussian
+  # core flags none of a block of fast guesses and the lognormal core flags all
+  # of them. A decision, not a fitted value, so it holds across platforms where
+  # the optimiser's final parameters do not.
+  withr::local_seed(7)
+  rt <- c(rnorm(400, 0.45, 0.05) + rexp(400, 1 / 0.15), runif(40, 0.10, 0.20))
+  guess <- rep(c(FALSE, TRUE), c(400, 40))
+  share <- function(core) {
+    mean(!rt_screen(rt, rule_mixture(core))$.keep[guess])
+  }
+  expect_lt(share("exgaussian"), 0.1)
+  expect_gt(share("lognormal"), 0.9)
+})

@@ -330,9 +330,12 @@ block of fast guesses the ex-Gaussian can absorb the block by widening its
 Gaussian part and driving \code{tau} to zero, reporting no contamination at all,
 where the lognormal and inverse Gaussian cores find it. The same thing
 happens in \code{bmm}'s implementation, so it is a property of the model rather
-than of either package. It is still a reason to check
-\code{attr(x, "fits")$contaminant_prop} against what you expected rather than
-trusting the default.
+than of either package. The example at the end of this page draws one such
+sample, 400 valid trials and a block of 40 fast guesses: there the
+ex-Gaussian core flags none of the 40 and the lognormal core flags all of
+them. It shows what happens in that sample, not how often it happens. It is
+still a reason to check \code{attr(x, "fits")$contaminant_prop} against what you
+expected rather than trusting the default.
 
 The ex-Gaussian core also has no closed-form update: its parameters are
 found by numerical optimisation inside every EM step, where the lognormal
@@ -465,6 +468,16 @@ rule_recursive("modified")
 rule_ewma(lambda = 0.05)
 
 rule_mixture("lognormal")
+
+# one generated sample: 400 valid trials and a block of 40 fast guesses
+set.seed(7)
+rt <- c(rnorm(400, 0.45, 0.05) + rexp(400, 1 / 0.15), runif(40, 0.10, 0.20))
+guess <- rep(c(FALSE, TRUE), c(400, 40))
+
+# the share of the 40 guesses that each core distribution flags
+vapply(c("exgaussian", "lognormal"), function(core) {
+  mean(!rt_screen(rt, rule_mixture(core))$.keep[guess])
+}, numeric(1))
 
 rule_none()
 
