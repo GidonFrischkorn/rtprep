@@ -1,5 +1,24 @@
 # rtprep (development version)
 
+## Fixes
+
+* The paragraph `report_screening()` writes for `rule_recursive("hybrid")`,
+  alone or in a combination of rules, said the screen used "the hybrid of the
+  moving and modified recursive criteria of Van Selst and Jolicoeur". The paper
+  describes the two criteria; combining them trial by trial is rtprep's own.
+  The paragraph now says "a per-trial combination of the moving and modified
+  recursive criteria of Van Selst and Jolicoeur", also for a screen saved by an
+  earlier version. If you pasted the earlier paragraph into a manuscript, check
+  that sentence.
+
+* The paragraph for `rule_mixture()` with the default ex-Gaussian core, alone
+  or in a combination of rules, cited Ratcliff and Tuerlinckx (2002), who put a
+  uniform contaminant component inside a diffusion-model fit. It now cites
+  Wagenmakers et al. (2008), who describe the mixture of a uniform and an
+  ex-Gaussian distribution. The other cores and the accuracy-informed mixture
+  keep their citation. If you pasted the earlier paragraph or its reference
+  into a manuscript, check the sentence and your reference list.
+
 # rtprep 0.2.0
 
 ## New features
