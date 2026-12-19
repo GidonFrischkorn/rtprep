@@ -173,7 +173,7 @@
 #' `report::report()` has methods for a screen, a report and a participants
 #' table. They return the same paragraph as `report_screening()`, as the
 #' object the `report` package prints: `as.character()` gives the text, and
-#' the one-line summary (`91 of 800 trials excluded (11.4%)`) and the counts
+#' the one-line summary (`88 of 800 trials excluded (11.0%)`) and the counts
 #' table are attributes. `max_words` and `groups` pass through `...`; the
 #' arguments of `report()` that other methods take are ignored, the
 #' bibliography is not attached (`toBibtex()` of `report_screening()`'s value
