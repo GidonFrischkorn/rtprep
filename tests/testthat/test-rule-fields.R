@@ -340,6 +340,37 @@ old <- function() readRDS(test_path("fixtures", "rules-0.1.0.rds"))
 
 # The one declared change to a frozen paragraph: the phrase 0.1.0 gave the
 # hybrid, which credited the per-trial combination to the paper.
+# Two more declared changes to what 0.1.0 printed: the hybrid's one-line
+# description, and the entries for Miller (1991) and Ratcliff and Kang (2021)
+# in the BibTeX, which now carry the title prefix and the issue the publishers
+# give.
+hybrid_print_now <- function(lines) {
+  now <- sub(
+    "average of the moving and modified recursive criteria.",
+    "moving and modified recursive criteria, combined per trial.",
+    lines,
+    fixed = TRUE
+  )
+  stopifnot(!identical(now, lines))
+  now
+}
+
+bibtex_now <- function(bib) {
+  old_title <- paste0(
+    "  title = {Reaction time analysis with outlier exclusion: ",
+    "Bias varies with sample size},"
+  )
+  bib[bib == old_title] <- sub("{Reaction", "{Short Report: Reaction",
+    old_title,
+    fixed = TRUE
+  )
+  at <- which(bib == "  volume = {11},")
+  for (i in rev(at)) {
+    bib <- append(bib, c(number = "  number = {1},"), after = i)
+  }
+  bib
+}
+
 hybrid_phrase_now <- function(text) {
   now <- sub(
     "the hybrid of the moving and modified recursive criteria of Van Selst",
@@ -357,8 +388,12 @@ hybrid_phrase_now <- function(text) {
 test_that("rules built by 0.1.0 print as they did", {
   o <- old()
   for (nm in names(o$rules)) {
+    then <- o$prints[[nm]]
+    if (nm == "recursive_hybrid") {
+      then <- hybrid_print_now(then)
+    }
     expect_identical(
-      utils::capture.output(print(o$rules[[nm]])), o$prints[[nm]],
+      utils::capture.output(print(o$rules[[nm]])), then,
       info = nm
     )
   }
@@ -391,7 +426,7 @@ test_that("screens saved by 0.1.0 report as they did", {
     expect_match(rep$notes[length(rep$notes)], "cell index", info = nm)
     expect_null(rep$counts, info = nm)
     expect_identical(
-      unclass(utils::toBibtex(rep)), then$bibtex,
+      unclass(utils::toBibtex(rep)), bibtex_now(then$bibtex),
       info = nm
     )
   }
@@ -484,4 +519,8 @@ test_that("the help page sample is one the ex-Gaussian core misses", {
   }
   expect_lt(share("exgaussian"), 0.1)
   expect_gt(share("lognormal"), 0.9)
+  # the page says "none" and "all"; the exact shares are the example's output
+  skip_on_cran()
+  expect_identical(share("exgaussian"), 0)
+  expect_identical(share("lognormal"), 1)
 })

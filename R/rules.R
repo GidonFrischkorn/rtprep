@@ -438,7 +438,7 @@ rule_recursive <- function(type = c("moving", "modified", "hybrid"),
       switch(type,
         moving = "moving criterion, one pass",
         modified = "modified recursive criterion, iterated",
-        hybrid = "average of the moving and modified recursive criteria"
+        hybrid = "moving and modified recursive criteria, combined per trial"
       ),
       "."
     ),
@@ -694,14 +694,13 @@ rule_ez_support <- function(c_ndt = 1, refit = TRUE) {
 #' distribution, by expectation maximisation. Ratcliff and Tuerlinckx (2002)
 #' put a uniform contaminant component, with a mixing probability, inside the
 #' fit of the diffusion model. The mixture of a uniform and an ex-Gaussian
-#' distribution, the default core here, is the one Wagenmakers et al. (2008)
-#' describe, following Ratcliff and Tuerlinckx. The lognormal and inverse
-#' Gaussian cores replace the ex-Gaussian in the same mixture. A report cites
-#' Wagenmakers et al. for the ex-Gaussian core without accuracy, and Ratcliff
-#' and Tuerlinckx for every other setting. `.prob` is then the posterior
-#' probability that a trial came from the response time component. This is the
-#' one rule in the package that returns something other than 0 and 1, and the
-#' reason [rt_screen()] separates the probability from the keep decision at all.
+#' distribution, the default core here, is the one Wagenmakers et al. (2008,
+#' p. 1230) describe, following Ratcliff and Tuerlinckx. The lognormal and
+#' inverse Gaussian cores replace the ex-Gaussian in the same mixture. `.prob`
+#' is then the posterior probability that a trial came from the response time
+#' component. This is the one rule in the package that returns something other
+#' than 0 and 1, and the reason [rt_screen()] separates the probability from the
+#' keep decision at all.
 #'
 #' The bounds of the uniform component are buffered outward from the observed
 #' range by half its width. Without that buffer the uniform's edges sit exactly
@@ -876,7 +875,7 @@ rule_mixture <- function(
       },
       if (use_accuracy) ", with accuracy in the likelihood (experimental)"
     ),
-    references = if (distribution == "exgaussian" && !use_accuracy) {
+    references = if (distribution == "exgaussian") {
       "wagenmakers2008"
     } else {
       "ratcliff2002"

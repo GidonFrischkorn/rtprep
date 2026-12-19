@@ -36,7 +36,7 @@
   miller1991 = list(
     bibtype = "Article", author = "Miller, Jeff",
     title = paste(
-      "Reaction time analysis with outlier exclusion:",
+      "Short Report: Reaction time analysis with outlier exclusion:",
       "Bias varies with sample size"
     ),
     journal = "The Quarterly Journal of Experimental Psychology Section A",
@@ -87,7 +87,7 @@
       "diffusion/fast-guess mixture model"
     ),
     journal = "Scientific Reports",
-    year = "2021", volume = "11", pages = "15169",
+    year = "2021", volume = "11", number = "1", pages = "15169",
     doi = "10.1038/s41598-021-94451-7"
   ),
   ratcliff2002 = list(

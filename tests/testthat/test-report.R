@@ -525,7 +525,7 @@ test_that("format() wraps the paragraph, never narrower than 40 characters", {
   expect_identical(paste(narrow, collapse = " "), as.character(rpt))
 })
 
-test_that("the accuracy-informed mixture is reported with Ratcliff and Tuerlinckx alone", {
+test_that("the accuracy-informed ex-Gaussian mixture cites Wagenmakers et al. alone", {
   withr::local_seed(11)
   sim <- r_contaminated(300, rate = 0.1)
   rule <- rule_mixture(use_accuracy = TRUE)
@@ -536,9 +536,10 @@ test_that("the accuracy-informed mixture is reported with Ratcliff and Tuerlinck
     )
   )
   for (rep in reports) {
-    expect_match(rep$text, "Ratcliff and Tuerlinckx (2002)", fixed = TRUE)
+    expect_match(rep$text, "Wagenmakers et al. (2008)", fixed = TRUE)
+    expect_false(grepl("Tuerlinckx", rep$text, fixed = TRUE))
     expect_false(grepl("Liu", rep$text, fixed = TRUE))
-    expect_identical(rep$references, "ratcliff2002")
+    expect_identical(rep$references, "wagenmakers2008")
     bib <- paste(as.character(utils::toBibtex(rep)), collapse = "\n")
     expect_false(grepl("Liu", bib, fixed = TRUE))
   }
@@ -566,6 +567,13 @@ test_that("the hybrid is reported as a per-trial combination of two criteria", {
     expect_no_match(rep$text, "hybrid")
     expect_identical(rep$references, c("vanselst1994", "cousineau2010"))
   }
+  expect_identical(
+    utils::capture.output(print(hybrid))[2],
+    paste0(
+      " Van Selst & Jolicoeur (1994) moving and modified recursive criteria, ",
+      "combined per trial."
+    )
+  )
   # the other two types read as they did
   expect_match(
     report_screening(rule_recursive("moving"))$text,
@@ -616,4 +624,8 @@ test_that("the lognormal and inverse Gaussian mixtures keep their citation", {
     )
     expect_identical(rep$references, "ratcliff2002", info = core)
   }
+  expect_identical(
+    report_screening(rule_mixture("lognormal", use_accuracy = TRUE))$references,
+    "ratcliff2002"
+  )
 })

@@ -111,7 +111,7 @@ accuracy, as in \code{\link[=rt_screen]{rt_screen()}}: 1 for a correct response,
 
 Ratcliff and Tuerlinckx (2002, p. 442) describe excluding a participant who
 has a sizeable share of fast responses (they give over 5\% or 10\%) at chance
-accuracy. \code{participant_chance()} and \code{participant_guessing()} ask the same
+accuracy. \code{participant_chance()} and \code{participant_guessing()} ask a related
 question of the accuracy over the trials they read, not of the fast trials
 only. No evaluation of these criteria on response time data was found.
 
