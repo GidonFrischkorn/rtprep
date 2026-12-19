@@ -84,6 +84,12 @@
 #' have a response time: `n_correct` out of `n_responses`. `response` is read as
 #' accuracy, as in [rt_screen()]: 1 for a correct response, 0 for an error.
 #'
+#' Ratcliff and Tuerlinckx (2002, p. 442) describe excluding a participant who
+#' has a sizeable share of fast responses (they give over 5% or 10%) at chance
+#' accuracy. `participant_chance()` and `participant_guessing()` ask the same
+#' question of the accuracy over the trials they read, not of the fast trials
+#' only. No evaluation of these criteria on response time data was found.
+#'
 #' **Trials lost.** `participant_lost()` excludes a participant for whom more
 #' than `max` of their trials were not kept by the trial-level screen; exactly
 #' `max` is kept. The share is a ratio of counts, so the bound is exact. Every
@@ -158,6 +164,12 @@
 #'   validated settings, a `key` (the name the criterion gets in the result
 #'   unless the list is named), a `label` and a one-line `description`.
 #'   `print()` shows the label and the description.
+#'
+#' @references
+#' Ratcliff, R., & Tuerlinckx, F. (2002). Estimating parameters of the diffusion
+#' model: Approaches to dealing with contaminant reaction times and parameter
+#' variability. *Psychonomic Bulletin & Review*, *9*(3), 438–481.
+#' \doi{10.3758/bf03196302}
 #'
 #' @seealso [screen_participants()] for the engine and the table it returns,
 #'   [keep_participants()] for the filter, [check_guessing()] for the Bayes

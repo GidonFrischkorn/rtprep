@@ -109,6 +109,12 @@ Accuracy is counted over the trials with a response, whether or not they
 have a response time: \code{n_correct} out of \code{n_responses}. \code{response} is read as
 accuracy, as in \code{\link[=rt_screen]{rt_screen()}}: 1 for a correct response, 0 for an error.
 
+Ratcliff and Tuerlinckx (2002, p. 442) describe excluding a participant who
+has a sizeable share of fast responses (they give over 5\% or 10\%) at chance
+accuracy. \code{participant_chance()} and \code{participant_guessing()} ask the same
+question of the accuracy over the trials they read, not of the fast trials
+only. No evaluation of these criteria on response time data was found.
+
 \strong{Trials lost.} \code{participant_lost()} excludes a participant for whom more
 than \code{max} of their trials were not kept by the trial-level screen; exactly
 \code{max} is kept. The share is a ratio of counts, so the bound is exact. Every
@@ -168,6 +174,12 @@ screen_participants(
   response = rt_example$response
 )
 
+}
+\references{
+Ratcliff, R., & Tuerlinckx, F. (2002). Estimating parameters of the diffusion
+model: Approaches to dealing with contaminant reaction times and parameter
+variability. \emph{Psychonomic Bulletin & Review}, \emph{9}(3), 438–481.
+\doi{10.3758/bf03196302}
 }
 \seealso{
 \code{\link[=screen_participants]{screen_participants()}} for the engine and the table it returns,
