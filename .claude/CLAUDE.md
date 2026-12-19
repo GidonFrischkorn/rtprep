@@ -83,6 +83,12 @@ whichever rule produced them.
 - `tests/testthat/fixtures/screen-engine-reference.rds` freezes the engine's
   answers at the current defaults. Regenerating it is legitimate only together
   with a documented change of those defaults.
+- `tests/testthat/fixtures/generator-reference.rds` and `report-reference.rds`
+  freeze seeded generator output and whole report paragraphs as released: an
+  entry moves only with a declared change of what it must return or say,
+  rebuilt by the `make-*.R` script beside it and listed entry by entry in the
+  pull request, and a feature that needs frozen output of its own adds a
+  fixture, a script and a test beside them and no entry to these two.
 - A test of a substantive claim has to be able to fail. Comparing two code
   paths that share the helper under test, or asserting on a value the test
   itself computed the same way, proves nothing.
