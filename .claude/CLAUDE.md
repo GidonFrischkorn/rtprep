@@ -45,8 +45,12 @@ whichever rule produced them.
 - A helper function in `R/` has two callers or is a dispatch target (an S3
   method, a name looked up with `do.call()` or `get()`); one of four lines or
   fewer needs three callers. A numerical or parsing unit that tests call
-  directly may have one caller whatever its length. A single-use helper is a
-  finding: it is inlined.
+  directly, and a validation or preparation stage (a function that checks or
+  prepares the input of its caller and raises errors with messages of its own),
+  may have one caller whatever their length. A builder of messages or
+  sentences, a formatting helper, a check that only returns a value and a
+  computation with one caller are not such a stage. Any other single-use helper
+  is a finding: it is inlined.
 - Comments say why. A banner block, a comment that narrates the next line, and
   a comment carrying history or provenance (dates, milestones, decision
   numbers, who measured what, a pointer to a file outside the repository) are
