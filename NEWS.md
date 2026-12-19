@@ -1,5 +1,13 @@
 # rtprep (development version)
 
+## New features
+
+* New `accuracy_by_rt()` returns the number of correct and error responses and the
+  accuracy in each of several response time bins, for every cell in one call. The
+  bins are quantile bins cut within each cell, so every trial with a response time
+  falls into exactly one, the fastest and the slowest included. `rt_describe()` and
+  the other functions are unchanged.
+
 ## Fixes
 
 * The paragraph `report_screening()` writes for `rule_recursive("hybrid")`,

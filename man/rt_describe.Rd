@@ -183,5 +183,6 @@ rt_describe(rt[w == 1], correct[w == 1], stats = c("mean", "sd"))
 \seealso{
 \code{\link[=rt_summary]{rt_summary()}} for the EZ-diffusion inputs, \code{\link[=rt_screen]{rt_screen()}} and
 \code{\link[=rt_keep]{rt_keep()}} to decide which trials get here, \code{\link[=screen_compare]{screen_compare()}} for how
-rules differ in what they drop.
+rules differ in what they drop, \code{\link[=accuracy_by_rt]{accuracy_by_rt()}} for accuracy across
+the response time distribution.
 }
