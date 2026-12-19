@@ -179,12 +179,16 @@ is easy to write so that it cannot fail. Break the implementation, confirm the
 test goes red, then restore it.
 
 **Helpers and comments.** A helper in `R/` exists when it has two callers or
-is a dispatch target; one of four lines or fewer needs three callers, and a
-numerical or parsing unit that tests call directly may have one. Otherwise it
-is inlined. Comments say why the code does something; they do not narrate it,
-and they carry no dates, milestones, decision numbers or pointers to files
-outside the repository. A function that is neither exported nor a registered
-S3 method has no roxygen block, only up to three `#` lines.
+is a dispatch target; one of four lines or fewer needs three callers. A
+numerical or parsing unit that tests call directly, and a stage that checks or
+prepares its caller's input and raises errors with messages of its own, may have
+one caller whatever their length; a builder of messages or sentences, a
+formatting helper, a check that only returns a value and a computation are not
+such a stage. Otherwise a helper is inlined. Comments say why the code does
+something; they do not narrate it, and they carry no dates, milestones,
+decision numbers or pointers to files outside the repository. A function that
+is neither exported nor a registered S3 method has no roxygen block, only up to
+three `#` lines.
 
 **Tests.** Reach code through an exported function or an S3 generic and name
 the behaviour in the title; call an internal directly only as a numerical or
