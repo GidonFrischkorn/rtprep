@@ -512,7 +512,9 @@ not small. `rule_then()` at least makes it possible to say which.
 
 `rule_mixture()` fits a two-component mixture by expectation maximisation: a
 parametric core for the decision process and a uniform component for the
-contaminants, following Ratcliff and Tuerlinckx (2002). It is the one rule
+contaminants, in the form Wagenmakers et al. (2008) describe for an
+ex-Gaussian core, after the contaminant component of Ratcliff and Tuerlinckx
+(2002). It is the one rule
 whose `.prob` is a genuine posterior rather than 0 or 1, which is why the
 keep policy exists as a separate step. Which core to choose, what the bounds
 do, what an unconverged fit does, and the three ways the rule fails are the

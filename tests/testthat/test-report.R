@@ -578,3 +578,42 @@ test_that("the hybrid is reported as a per-trial combination of two criteria", {
     fixed = TRUE
   )
 })
+
+test_that("the ex-Gaussian mixture cites the paper that describes it", {
+  # Ratcliff and Tuerlinckx (2002) put a uniform contaminant into a fit of the
+  # diffusion model; the uniform and ex-Gaussian mixture is Wagenmakers et al.
+  rule <- rule_mixture("exgaussian")
+  reports <- list(
+    plan = report_screening(rule),
+    screen = report_screening(screened(rule))
+  )
+  for (rep in reports) {
+    expect_match(
+      rep$text, "The criterion is described by Wagenmakers et al. (2008).",
+      fixed = TRUE
+    )
+    expect_no_match(rep$text, "Tuerlinckx")
+    expect_identical(rep$references, "wagenmakers2008")
+    bib <- paste(as.character(utils::toBibtex(rep)), collapse = "\n")
+    expect_match(bib, "@Article{wagenmakers2008,", fixed = TRUE)
+    expect_match(bib, "EZ does it! Extensions of the EZ-diffusion model",
+      fixed = TRUE
+    )
+    expect_match(bib, "doi = {10.3758/pbr.15.6.1229}", fixed = TRUE)
+    expect_no_match(bib, "Tuerlinckx")
+  }
+  keyed <- report_screening(rule, citations = "pandoc")
+  expect_match(keyed$text, "described by @wagenmakers2008.", fixed = TRUE)
+})
+
+test_that("the lognormal and inverse Gaussian mixtures keep their citation", {
+  for (core in c("lognormal", "invgaussian")) {
+    rep <- report_screening(rule_mixture(core))
+    expect_match(
+      rep$text,
+      "The criterion is described by Ratcliff and Tuerlinckx (2002).",
+      fixed = TRUE, info = core
+    )
+    expect_identical(rep$references, "ratcliff2002", info = core)
+  }
+})

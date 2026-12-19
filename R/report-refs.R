@@ -99,6 +99,17 @@
     journal = "Psychonomic Bulletin & Review",
     year = "2002", volume = "9", number = "3", pages = "438--481",
     doi = "10.3758/bf03196302"
+  ),
+  wagenmakers2008 = list(
+    bibtype = "Article",
+    author = paste(
+      "Wagenmakers, Eric-Jan; van der Maas, Han L. J.; Dolan, Conor V.;",
+      "Grasman, Raoul P. P. P."
+    ),
+    title = "EZ does it! Extensions of the EZ-diffusion model",
+    journal = "Psychonomic Bulletin & Review",
+    year = "2008", volume = "15", number = "6", pages = "1229--1235",
+    doi = "10.3758/pbr.15.6.1229"
   )
 )
 

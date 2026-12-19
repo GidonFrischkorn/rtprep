@@ -301,11 +301,17 @@ This rule requires \code{response}, read as accuracy: 1 for a correct response a
 \section{Mixture flagging}{
 \code{rule_mixture()} fits, per group, a two-component mixture of a uniform
 contaminant distribution over \code{bound} and a parametric response time
-distribution, by expectation maximisation (Ratcliff & Tuerlinckx, 2002).
-\code{.prob} is then the posterior probability that a trial came from the response
-time component. This is the one rule in the package that returns something
-other than 0 and 1, and the reason \code{\link[=rt_screen]{rt_screen()}} separates the probability
-from the keep decision at all.
+distribution, by expectation maximisation. Ratcliff and Tuerlinckx (2002)
+put a uniform contaminant component, with a mixing probability, inside the
+fit of the diffusion model. The mixture of a uniform and an ex-Gaussian
+distribution, the default core here, is the one Wagenmakers et al. (2008)
+describe, following Ratcliff and Tuerlinckx. The lognormal and inverse
+Gaussian cores replace the ex-Gaussian in the same mixture. A report cites
+Wagenmakers et al. for the ex-Gaussian core without accuracy, and Ratcliff
+and Tuerlinckx for every other setting. \code{.prob} is then the posterior
+probability that a trial came from the response time component. This is the
+one rule in the package that returns something other than 0 and 1, and the
+reason \code{\link[=rt_screen]{rt_screen()}} separates the probability from the keep decision at all.
 
 The bounds of the uniform component are buffered outward from the observed
 range by half its width. Without that buffer the uniform's edges sit exactly
@@ -519,6 +525,10 @@ Ratcliff, R., & Tuerlinckx, F. (2002). Estimating parameters of the diffusion
 model: Approaches to dealing with contaminant reaction times and parameter
 variability. \emph{Psychonomic Bulletin & Review}, \emph{9}(3), 438–481.
 \doi{10.3758/bf03196302}
+
+Wagenmakers, E.-J., van der Maas, H. L. J., Dolan, C. V., & Grasman, R. P. P.
+P. (2008). EZ does it! Extensions of the EZ-diffusion model. \emph{Psychonomic
+Bulletin & Review}, \emph{15}(6), 1229–1235. \doi{10.3758/pbr.15.6.1229}
 }
 \seealso{
 \code{\link[=rt_screen]{rt_screen()}} to apply a rule; \code{\link[=screen_compare]{screen_compare()}} to apply several;

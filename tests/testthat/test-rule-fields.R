@@ -282,7 +282,7 @@ test_that("every exported rule constructor describes and cites itself", {
     rule_sd = "miller1991", rule_mad = c("leys2013", "miller1991"),
     rule_iqr = "tukey1977", rule_recursive = c("vanselst1994", "cousineau2010"),
     rule_ewma = c("vandekerckhove2007", "ratcliffkang2021"),
-    rule_mixture = "ratcliff2002"
+    rule_mixture = "wagenmakers2008"
   )
   for (nm in names(rules)) {
     rule <- rules[[nm]]
@@ -460,7 +460,7 @@ test_that("the DOIs on the rule help pages are those of the references", {
     rule_cutoff(0.2, 2), rule_mad(2.5), rule_sd(2.5), rule_iqr(),
     rule_sd(2.5, transform = "log"),
     rule_recursive("moving"), rule_ewma(),
-    rule_mixture("lognormal", use_accuracy = TRUE)
+    rule_mixture("lognormal", use_accuracy = TRUE), rule_mixture("exgaussian")
   )
   bib <- report_screening(scr(every_rule, rt_example$response))$bibliography
   stored <- tolower(unlist(lapply(seq_along(bib), function(i) bib[[i]]$doi)))

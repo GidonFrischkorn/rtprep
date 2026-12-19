@@ -72,8 +72,9 @@ The unnamed `mutate()` splices the four columns in, and `.by` fits the rule
 within each participant and condition. The rule could have been anything
 else in the roster with no change to the lines around it. Absolute cutoffs,
 the median absolute deviation criterion, the recursive criteria of Van Selst
-and Jolicoeur (1994), and the contaminant mixture of Ratcliff and Tuerlinckx
-(2002) all come back in this shape:
+and Jolicoeur (1994), and a mixture with a uniform contaminant component,
+whose ex-Gaussian form Wagenmakers et al. (2008) describe, all come back in
+this shape:
 
 ```{r rules}
 rule_cutoff(0.18, 3)
