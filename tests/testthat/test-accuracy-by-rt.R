@@ -213,6 +213,12 @@ test_that("accuracy_by_rt() in reframe() binds cells of unequal bins", {
     c("g", "bin", "lower", "upper", "n_trials", "n_correct", "n_error",
       "accuracy", "median_rt")
   )
+
+  # reframe() keeps the order of first appearance, .by sorts the keys
+  direct <- accuracy_by_rt(d$rt, d$response, bins = 6, .by = d["g"])
+  out <- out[order(out$g, out$bin), ]
+  expect_equal(out, direct, ignore_attr = TRUE)
+  expect_identical(vapply(out, typeof, ""), vapply(direct, typeof, ""))
 })
 
 test_that("column names and types come from the arguments, not the data", {
