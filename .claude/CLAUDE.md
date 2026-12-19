@@ -31,9 +31,7 @@ whichever rule produced them.
   change in its source is a finding. `DESCRIPTION` pins
   `Config/roxygen2/version`; a diff that rewrites unrelated `.Rd` files, or
   replaces that field with `RoxygenNote`, means `document()` ran under another
-  roxygen2 version. The pin moves from 8.1.0 to 8.1.2 with the first change
-  that runs `document()` (the 0.1.1 hotfix); that one-line change to the field,
-  with no other `.Rd` or `NAMESPACE` difference, is expected.
+  roxygen2 version.
 - Exported functions have roxygen documentation with a runnable `@examples`
   block. A new screening rule cites the published algorithm it implements,
   with the DOI in its roxygen block.
