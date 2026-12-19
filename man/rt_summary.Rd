@@ -224,7 +224,7 @@ Wagenmakers, E.-J., van der Maas, H. L. J., Dolan, C. V., & Grasman, R. P. P.
 P. (2008). EZ does it! Extensions of the EZ-diffusion model. \emph{Psychonomic
 Bulletin & Review}, \emph{15}(6), 1229–1235. \doi{10.3758/pbr.15.6.1229}
 
-Chávez De La Peña, A. F., Shin, E., & Vandekerckhove, J. (2026). Robust
+Chávez De la Peña, A. F., Shin, E., & Vandekerckhove, J. (2026). Robust
 Bayesian hypothesis testing with the hierarchical EZ-DDM. \emph{Behavior Research
 Methods}, \emph{58}(7), 177. \doi{10.3758/s13428-026-03066-1}
 }

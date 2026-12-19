@@ -75,7 +75,8 @@ it. Screen one condition at a time.
 \examples{
 rule_hierarchical()
 
-# what shrinkage changes, against the same criterion estimated per group
+# the shrunk criterion beside the same criterion estimated per group; on
+# these data the two make the same decisions
 screen_compare(
   rt_example$rt,
   list(

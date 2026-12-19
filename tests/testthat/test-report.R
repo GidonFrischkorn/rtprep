@@ -525,7 +525,7 @@ test_that("format() wraps the paragraph, never narrower than 40 characters", {
   expect_identical(paste(narrow, collapse = " "), as.character(rpt))
 })
 
-test_that("the accuracy-informed mixture is reported with Ratcliff and Tuerlinckx alone", {
+test_that("the accuracy-informed ex-Gaussian mixture cites Wagenmakers et al. alone", {
   withr::local_seed(11)
   sim <- r_contaminated(300, rate = 0.1)
   rule <- rule_mixture(use_accuracy = TRUE)
@@ -536,12 +536,96 @@ test_that("the accuracy-informed mixture is reported with Ratcliff and Tuerlinck
     )
   )
   for (rep in reports) {
-    expect_match(rep$text, "Ratcliff and Tuerlinckx (2002)", fixed = TRUE)
+    expect_match(rep$text, "Wagenmakers et al. (2008)", fixed = TRUE)
+    expect_false(grepl("Tuerlinckx", rep$text, fixed = TRUE))
     expect_false(grepl("Liu", rep$text, fixed = TRUE))
-    expect_identical(rep$references, "ratcliff2002")
+    expect_identical(rep$references, "wagenmakers2008")
     bib <- paste(as.character(utils::toBibtex(rep)), collapse = "\n")
     expect_false(grepl("Liu", bib, fixed = TRUE))
   }
   keyed <- report_screening(rule, citations = "pandoc")
   expect_false(grepl("liu2020", keyed$text, fixed = TRUE))
+})
+
+test_that("the hybrid is reported as a per-trial combination of two criteria", {
+  # the paper describes the two criteria; the combination per trial is the
+  # package's, so the phrase must not credit it to the paper
+  hybrid <- rule_recursive("hybrid")
+  reports <- list(
+    plan = report_screening(hybrid),
+    screen = report_screening(screened(hybrid))
+  )
+  for (rep in reports) {
+    expect_match(
+      rep$text,
+      paste0(
+        "screened with a per-trial combination of the moving and modified ",
+        "recursive criteria of Van Selst and Jolicoeur"
+      ),
+      fixed = TRUE
+    )
+    expect_no_match(rep$text, "hybrid")
+    expect_identical(rep$references, c("vanselst1994", "cousineau2010"))
+  }
+  expect_identical(
+    utils::capture.output(print(hybrid))[2],
+    paste0(
+      " Van Selst & Jolicoeur (1994) moving and modified recursive criteria, ",
+      "combined per trial."
+    )
+  )
+  # the other two types read as they did
+  expect_match(
+    report_screening(rule_recursive("moving"))$text,
+    "screened with the moving criterion of Van Selst and Jolicoeur",
+    fixed = TRUE
+  )
+  expect_match(
+    report_screening(rule_recursive("modified"))$text,
+    "screened with the modified recursive criterion of Van Selst and Jolicoeur",
+    fixed = TRUE
+  )
+})
+
+test_that("the ex-Gaussian mixture cites the paper that describes it", {
+  # Ratcliff and Tuerlinckx (2002) put a uniform contaminant into a fit of the
+  # diffusion model; the uniform and ex-Gaussian mixture is Wagenmakers et al.
+  rule <- rule_mixture("exgaussian")
+  reports <- list(
+    plan = report_screening(rule),
+    screen = report_screening(screened(rule))
+  )
+  for (rep in reports) {
+    expect_match(
+      rep$text, "The criterion is described by Wagenmakers et al. (2008).",
+      fixed = TRUE
+    )
+    expect_no_match(rep$text, "Tuerlinckx")
+    expect_identical(rep$references, "wagenmakers2008")
+    bib <- paste(as.character(utils::toBibtex(rep)), collapse = "\n")
+    expect_match(bib, "@Article{wagenmakers2008,", fixed = TRUE)
+    expect_match(bib, "EZ does it! Extensions of the EZ-diffusion model",
+      fixed = TRUE
+    )
+    expect_match(bib, "doi = {10.3758/pbr.15.6.1229}", fixed = TRUE)
+    expect_no_match(bib, "Tuerlinckx")
+  }
+  keyed <- report_screening(rule, citations = "pandoc")
+  expect_match(keyed$text, "described by @wagenmakers2008.", fixed = TRUE)
+})
+
+test_that("the lognormal and inverse Gaussian mixtures keep their citation", {
+  for (core in c("lognormal", "invgaussian")) {
+    rep <- report_screening(rule_mixture(core))
+    expect_match(
+      rep$text,
+      "The criterion is described by Ratcliff and Tuerlinckx (2002).",
+      fixed = TRUE, info = core
+    )
+    expect_identical(rep$references, "ratcliff2002", info = core)
+  }
+  expect_identical(
+    report_screening(rule_mixture("lognormal", use_accuracy = TRUE))$references,
+    "ratcliff2002"
+  )
 })

@@ -19,8 +19,9 @@
 #' anticipations at the leading edge of a right-skewed distribution they remove
 #' nothing, because those trials sit well inside a criterion built around the
 #' mean. `rule_ewma()` reads accuracy and finds the leading edge, and is blind
-#' to the slow tail. Combining one of each with `rule_all()` covers both,
-#' which no single conventional rule does.
+#' to the slow tail. Combining one of each with `rule_all()` removes a trial
+#' when either flags it: the one reads response time, the other accuracy among
+#' the fastest trials.
 #'
 #' `rule_then()` is the other idiom, and it is what a two-stage description like
 #' "trials below 200 ms were discarded, then trials more than 2.5 SD from each
@@ -71,7 +72,8 @@
 #'   the components in `rules`.
 #'
 #' @examples
-#' # the slow tail and the leading edge, which no single rule covers
+#' # a response time criterion and the accuracy chart: a trial goes when either
+#' # flags it
 #' rule_all(rule_mad(2.5), rule_ewma())
 #'
 #' # a floor, then a criterion estimated on what the floor left

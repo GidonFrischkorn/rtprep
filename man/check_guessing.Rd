@@ -76,11 +76,23 @@ not a guess, and there is no reason to expect chance accuracy from one.
 Among those trials, one with a missing \code{response} is left out, since it is
 neither a correct response nor an error.
 
+What counts as fast is set by \code{rt_threshold} and \code{threshold_type} together.
+With \code{threshold_type = "quantile"}, the default, the cut is that quantile of
+the response times passed in, so the default of 0.25 tests the excluded
+trials among the fastest quarter of them, and the cut moves with the data;
+the \code{rt_threshold} column of the result holds the cut in seconds. With
+\code{"absolute"} the cut is a number of seconds. Ratcliff and Tuerlinckx (2002,
+p. 442) give examples of what fast has meant: responses below a cutoff such
+as the fastest 10\%, 5\% or 1\% (\code{threshold_type = "quantile"}, with
+\code{rt_threshold} 0.1, 0.05 or 0.01), and responses below an upper cutoff of 300
+ms, which they then raise to 350 ms to see whether accuracy begins to rise
+above chance (\code{threshold_type = "absolute"}, with \code{rt_threshold} 0.3 or
+0.35).
+
 This is the diagnostic counterpart of \code{rule_mixture(use_accuracy = TRUE)}:
 one checks accuracy after flagging, the other uses it during. In the
 generated cases we tried, the latter collapses on overlapping contamination
-and actively hurts when contaminants keep their accuracy, which makes this
-currently the safer of the two instruments.
+and actively hurts when contaminants keep their accuracy.
 
 When no trial with a response is both excluded and fast, the row comes back
 with \code{n_tested = 0} and \code{NA} statistics rather than an error. In a
@@ -105,6 +117,11 @@ check_guessing(scr$.keep, rt, response)
 \references{
 Jeffreys, H. (1961). \emph{Theory of Probability} (3rd ed.). Oxford University
 Press.
+
+Ratcliff, R., & Tuerlinckx, F. (2002). Estimating parameters of the diffusion
+model: Approaches to dealing with contaminant reaction times and parameter
+variability. \emph{Psychonomic Bulletin & Review}, \emph{9}(3), 438–481.
+\doi{10.3758/bf03196302}
 }
 \seealso{
 \code{\link[=rt_screen]{rt_screen()}} for the \code{keep} vector, \code{\link[=rule_ewma]{rule_ewma()}} for a rule that

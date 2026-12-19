@@ -282,7 +282,7 @@ test_that("every exported rule constructor describes and cites itself", {
     rule_sd = "miller1991", rule_mad = c("leys2013", "miller1991"),
     rule_iqr = "tukey1977", rule_recursive = c("vanselst1994", "cousineau2010"),
     rule_ewma = c("vandekerckhove2007", "ratcliffkang2021"),
-    rule_mixture = "ratcliff2002"
+    rule_mixture = "wagenmakers2008"
   )
   for (nm in names(rules)) {
     rule <- rules[[nm]]
@@ -338,11 +338,62 @@ test_that("the settings that change a rule's answer are in its wording", {
 
 old <- function() readRDS(test_path("fixtures", "rules-0.1.0.rds"))
 
+# The one declared change to a frozen paragraph: the phrase 0.1.0 gave the
+# hybrid, which credited the per-trial combination to the paper.
+# Two more declared changes to what 0.1.0 printed: the hybrid's one-line
+# description, and the entries for Miller (1991) and Ratcliff and Kang (2021)
+# in the BibTeX, which now carry the title prefix and the issue the publishers
+# give.
+hybrid_print_now <- function(lines) {
+  now <- sub(
+    "average of the moving and modified recursive criteria.",
+    "moving and modified recursive criteria, combined per trial.",
+    lines,
+    fixed = TRUE
+  )
+  stopifnot(!identical(now, lines))
+  now
+}
+
+bibtex_now <- function(bib) {
+  old_title <- paste0(
+    "  title = {Reaction time analysis with outlier exclusion: ",
+    "Bias varies with sample size},"
+  )
+  bib[bib == old_title] <- sub("{Reaction", "{Short Report: Reaction",
+    old_title,
+    fixed = TRUE
+  )
+  at <- which(bib == "  volume = {11},")
+  for (i in rev(at)) {
+    bib <- append(bib, c(number = "  number = {1},"), after = i)
+  }
+  bib
+}
+
+hybrid_phrase_now <- function(text) {
+  now <- sub(
+    "the hybrid of the moving and modified recursive criteria of Van Selst",
+    paste0(
+      "a per-trial combination of the moving and modified recursive criteria ",
+      "of Van Selst"
+    ),
+    text,
+    fixed = TRUE
+  )
+  stopifnot(!identical(now, text))
+  now
+}
+
 test_that("rules built by 0.1.0 print as they did", {
   o <- old()
   for (nm in names(o$rules)) {
+    then <- o$prints[[nm]]
+    if (nm == "recursive_hybrid") {
+      then <- hybrid_print_now(then)
+    }
     expect_identical(
-      utils::capture.output(print(o$rules[[nm]])), o$prints[[nm]],
+      utils::capture.output(print(o$rules[[nm]])), then,
       info = nm
     )
   }
@@ -360,6 +411,11 @@ test_that("screens saved by 0.1.0 report as they did", {
       then$references <- "ratcliff2002"
       then$bibtex <- then$bibtex[1:10]
     }
+    # and a screen saved by 0.1.0 now reports the hybrid with the corrected
+    # phrase, since a saved rule carries no wording of its own
+    if (nm == "recursive_hybrid") {
+      then$text <- hybrid_phrase_now(then$text)
+    }
     expect_identical(rep$text, then$text, info = nm)
     expect_identical(rep$references, then$references, info = nm)
     # the one addition: a saved screen has no cell index
@@ -370,7 +426,7 @@ test_that("screens saved by 0.1.0 report as they did", {
     expect_match(rep$notes[length(rep$notes)], "cell index", info = nm)
     expect_null(rep$counts, info = nm)
     expect_identical(
-      unclass(utils::toBibtex(rep)), then$bibtex,
+      unclass(utils::toBibtex(rep)), bibtex_now(then$bibtex),
       info = nm
     )
   }
@@ -392,6 +448,9 @@ test_that("a rule built by 0.1.0 screens the way it did", {
     then <- o$reports[[nm]]$text
     if (nm == "mix_accuracy") {
       then <- sub(" and Liu et al. (2020)", "", then, fixed = TRUE)
+    }
+    if (nm == "recursive_hybrid") {
+      then <- hybrid_phrase_now(then)
     }
     expect_identical(report_screening(got)$text, then, info = nm)
   }
@@ -436,7 +495,7 @@ test_that("the DOIs on the rule help pages are those of the references", {
     rule_cutoff(0.2, 2), rule_mad(2.5), rule_sd(2.5), rule_iqr(),
     rule_sd(2.5, transform = "log"),
     rule_recursive("moving"), rule_ewma(),
-    rule_mixture("lognormal", use_accuracy = TRUE)
+    rule_mixture("lognormal", use_accuracy = TRUE), rule_mixture("exgaussian")
   )
   bib <- report_screening(scr(every_rule, rt_example$response))$bibliography
   stored <- tolower(unlist(lapply(seq_along(bib), function(i) bib[[i]]$doi)))
@@ -445,4 +504,23 @@ test_that("the DOIs on the rule help pages are those of the references", {
   # and no stored entry is left out of what the rules cite
   in_data <- tolower(unlist(lapply(.ref_data, function(d) d$doi)))
   expect_setequal(found, in_data)
+})
+
+test_that("the help page sample is one the ex-Gaussian core misses", {
+  # the page says what its example shows: in this one sample the ex-Gaussian
+  # core flags none of a block of fast guesses and the lognormal core flags all
+  # of them. A decision, not a fitted value, so it holds across platforms where
+  # the optimiser's final parameters do not.
+  withr::local_seed(7)
+  rt <- c(rnorm(400, 0.45, 0.05) + rexp(400, 1 / 0.15), runif(40, 0.10, 0.20))
+  guess <- rep(c(FALSE, TRUE), c(400, 40))
+  share <- function(core) {
+    mean(!rt_screen(rt, rule_mixture(core))$.keep[guess])
+  }
+  expect_lt(share("exgaussian"), 0.1)
+  expect_gt(share("lognormal"), 0.9)
+  # the page says "none" and "all"; the exact shares are the example's output
+  skip_on_cran()
+  expect_identical(share("exgaussian"), 0)
+  expect_identical(share("lognormal"), 1)
 })

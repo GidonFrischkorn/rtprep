@@ -72,8 +72,9 @@ The unnamed `mutate()` splices the four columns in, and `.by` fits the rule
 within each participant and condition. The rule could have been anything
 else in the roster with no change to the lines around it. Absolute cutoffs,
 the median absolute deviation criterion, the recursive criteria of Van Selst
-and Jolicoeur (1994), and the contaminant mixture of Ratcliff and Tuerlinckx
-(2002) all come back in this shape:
+and Jolicoeur (1994), and a mixture with a uniform contaminant component,
+whose ex-Gaussian form Wagenmakers et al. (2008) describe, all come back in
+this shape:
 
 ```{r rules}
 rule_cutoff(0.18, 3)
@@ -352,9 +353,9 @@ asked.
 
 `?rules` documents every rule with the reference it implements and the
 columns it adds to the fits table, and `?rules_compose` covers `rule_all()`,
-`rule_any()` and `rule_then()`, which combine them. No single conventional
-rule reaches both ends of the distribution, so combining a spread criterion
-with an accuracy control chart is often better than tuning either.
+`rule_any()` and `rule_then()`, which combine them. A spread criterion reads
+response time and an accuracy control chart reads accuracy among the fastest
+trials, and `rule_all()` removes a trial when either flags it.
 `?rt_summary` covers the robust, trimmed and mixture aggregation routes,
 `?adjust_accuracy` the accuracy correction that goes with the mixture route,
 and `?r_contaminated` the three contaminant processes and how to match the

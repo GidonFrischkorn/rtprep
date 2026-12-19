@@ -296,16 +296,29 @@ accuracy-based comparator, not as a recommendation.
 This rule requires \code{response}, read as accuracy: 1 for a correct response and
 0 for an error. \code{"upper"} and \code{"lower"} are accepted as synonyms of
 \code{"correct"} and \code{"error"}, never as the boundary reached.
+
+The chart's premise is that a guess is correct with probability \code{chance}.
+It fails when guesses are correct more or less often than that, for instance
+when guesses favour one response and the stimulus classes are unequal, or
+when each stimulus class is screened on its own. Vandekerckhove and
+Tuerlinckx (2007, p. 1021) switched the chart off for an analysis whose
+responses were not classified as correct or incorrect, because guesses were
+then not equally split between the two responses.
 }
 
 \section{Mixture flagging}{
 \code{rule_mixture()} fits, per group, a two-component mixture of a uniform
 contaminant distribution over \code{bound} and a parametric response time
-distribution, by expectation maximisation (Ratcliff & Tuerlinckx, 2002).
-\code{.prob} is then the posterior probability that a trial came from the response
-time component. This is the one rule in the package that returns something
-other than 0 and 1, and the reason \code{\link[=rt_screen]{rt_screen()}} separates the probability
-from the keep decision at all.
+distribution, by expectation maximisation. Ratcliff and Tuerlinckx (2002)
+put a uniform contaminant component, with a mixing probability, inside the
+fit of the diffusion model. The mixture of a uniform and an ex-Gaussian
+distribution, the default core here, is the one Wagenmakers et al. (2008,
+p. 1230) describe, following Ratcliff and Tuerlinckx. The lognormal and
+inverse Gaussian cores replace the ex-Gaussian in the same mixture. \code{.prob}
+is then the posterior probability that a trial came from the response time
+component. This is the one rule in the package that returns something other
+than 0 and 1, and the reason \code{\link[=rt_screen]{rt_screen()}} separates the probability from the
+keep decision at all.
 
 The bounds of the uniform component are buffered outward from the observed
 range by half its width. Without that buffer the uniform's edges sit exactly
@@ -316,9 +329,12 @@ block of fast guesses the ex-Gaussian can absorb the block by widening its
 Gaussian part and driving \code{tau} to zero, reporting no contamination at all,
 where the lognormal and inverse Gaussian cores find it. The same thing
 happens in \code{bmm}'s implementation, so it is a property of the model rather
-than of either package. It is still a reason to check
-\code{attr(x, "fits")$contaminant_prop} against what you expected rather than
-trusting the default.
+than of either package. The example at the end of this page draws one such
+sample, 400 valid trials and a block of 40 fast guesses: there the
+ex-Gaussian core flags none of the 40 and the lognormal core flags all of
+them. It shows what happens in that sample, not how often it happens. It is
+still a reason to check \code{attr(x, "fits")$contaminant_prop} against what you
+expected rather than trusting the default.
 
 The ex-Gaussian core also has no closed-form update: its parameters are
 found by numerical optimisation inside every EM step, where the lognormal
@@ -452,6 +468,16 @@ rule_ewma(lambda = 0.05)
 
 rule_mixture("lognormal")
 
+# one generated sample: 400 valid trials and a block of 40 fast guesses
+set.seed(7)
+rt <- c(rnorm(400, 0.45, 0.05) + rexp(400, 1 / 0.15), runif(40, 0.10, 0.20))
+guess <- rep(c(FALSE, TRUE), c(400, 40))
+
+# the share of the 40 guesses that each core distribution flags
+vapply(c("exgaussian", "lognormal"), function(core) {
+  mean(!rt_screen(rt, rule_mixture(core))$.keep[guess])
+}, numeric(1))
+
 rule_none()
 
 truth <- rt_example$contaminant
@@ -519,6 +545,10 @@ Ratcliff, R., & Tuerlinckx, F. (2002). Estimating parameters of the diffusion
 model: Approaches to dealing with contaminant reaction times and parameter
 variability. \emph{Psychonomic Bulletin & Review}, \emph{9}(3), 438–481.
 \doi{10.3758/bf03196302}
+
+Wagenmakers, E.-J., van der Maas, H. L. J., Dolan, C. V., & Grasman, R. P. P.
+P. (2008). EZ does it! Extensions of the EZ-diffusion model. \emph{Psychonomic
+Bulletin & Review}, \emph{15}(6), 1229–1235. \doi{10.3758/pbr.15.6.1229}
 }
 \seealso{
 \code{\link[=rt_screen]{rt_screen()}} to apply a rule; \code{\link[=screen_compare]{screen_compare()}} to apply several;

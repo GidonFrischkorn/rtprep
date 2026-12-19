@@ -159,7 +159,7 @@
 #' P. (2008). EZ does it! Extensions of the EZ-diffusion model. *Psychonomic
 #' Bulletin & Review*, *15*(6), 1229–1235. \doi{10.3758/pbr.15.6.1229}
 #'
-#' Chávez De La Peña, A. F., Shin, E., & Vandekerckhove, J. (2026). Robust
+#' Chávez De la Peña, A. F., Shin, E., & Vandekerckhove, J. (2026). Robust
 #' Bayesian hypothesis testing with the hierarchical EZ-DDM. *Behavior Research
 #' Methods*, *58*(7), 177. \doi{10.3758/s13428-026-03066-1}
 #'

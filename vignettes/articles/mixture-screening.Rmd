@@ -26,7 +26,10 @@ okabe_ito <- c(
 Every other rule in `rtprep` draws a line and flags what falls outside it.
 `rule_mixture()` fits a model instead: a two-component mixture in which one
 component is the decision process and the other is a uniform distribution of
-contaminants, following Ratcliff and Tuerlinckx (2002). Its output is a
+contaminants. Ratcliff and Tuerlinckx (2002) put a uniform contaminant
+component inside a fit of the diffusion model, and Wagenmakers et al. (2008)
+describe the mixture of a uniform and an ex-Gaussian distribution that is the
+default core here. Its output is a
 posterior probability per trial rather than a verdict, which is why
 `rt_screen()` separates the probability from the keep decision at all. This
 article shows what the fit reports, what its arguments do, and then spends
