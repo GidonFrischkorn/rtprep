@@ -31,8 +31,8 @@ reference:
       - rtprep_screen
   - title: Combining rules
     desc: >
-      No single conventional rule reaches both the slow tail and the leading
-      edge; these put two together.
+      These put two or more rules together, so that one screen reads what each
+      of them reads.
     contents:
       - rules_compose
       - rule_hierarchical

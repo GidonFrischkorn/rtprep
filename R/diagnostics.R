@@ -65,8 +65,7 @@
 #' This is the diagnostic counterpart of `rule_mixture(use_accuracy = TRUE)`:
 #' one checks accuracy after flagging, the other uses it during. In the
 #' generated cases we tried, the latter collapses on overlapping contamination
-#' and actively hurts when contaminants keep their accuracy, which makes this
-#' currently the safer of the two instruments.
+#' and actively hurts when contaminants keep their accuracy.
 #'
 #' When no trial with a response is both excluded and fast, the row comes back
 #' with `n_tested = 0` and `NA` statistics rather than an error. In a
