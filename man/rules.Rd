@@ -296,6 +296,14 @@ accuracy-based comparator, not as a recommendation.
 This rule requires \code{response}, read as accuracy: 1 for a correct response and
 0 for an error. \code{"upper"} and \code{"lower"} are accepted as synonyms of
 \code{"correct"} and \code{"error"}, never as the boundary reached.
+
+The chart's premise is that a guess is correct with probability \code{chance}.
+It fails when guesses are correct more or less often than that, for instance
+when guesses favour one response and the stimulus classes are unequal, or
+when each stimulus class is screened on its own. Vandekerckhove and
+Tuerlinckx (2007, p. 1021) switched the chart off for an analysis whose
+responses were not classified as correct or incorrect, because guesses were
+then not equally split between the two responses.
 }
 
 \section{Mixture flagging}{

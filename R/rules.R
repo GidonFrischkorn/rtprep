@@ -488,6 +488,14 @@ rule_recursive <- function(type = c("moving", "modified", "hybrid"),
 #' 0 for an error. `"upper"` and `"lower"` are accepted as synonyms of
 #' `"correct"` and `"error"`, never as the boundary reached.
 #'
+#' The chart's premise is that a guess is correct with probability `chance`.
+#' It fails when guesses are correct more or less often than that, for instance
+#' when guesses favour one response and the stimulus classes are unequal, or
+#' when each stimulus class is screened on its own. Vandekerckhove and
+#' Tuerlinckx (2007, p. 1021) switched the chart off for an analysis whose
+#' responses were not classified as correct or incorrect, because guesses were
+#' then not equally split between the two responses.
+#'
 #' @references
 #' Vandekerckhove, J., & Tuerlinckx, F. (2007). Fitting the Ratcliff diffusion
 #' model to experimental data. *Psychonomic Bulletin & Review*, *14*(6),
