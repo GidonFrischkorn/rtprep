@@ -247,9 +247,9 @@
 
 .report_shown <- function() {
   c(
-    "past/flat/mad_two_groups", "past/composite/nested_three_deep",
-    "past/missing/several_with_response", "past/people/overlap",
-    "participants/rt_median", "plan/flat/mad_no_groups"
+    "past/flat/mad_two_groups", "past/flat/sd_no_groups",
+    "past/composite/nested_three_deep", "past/missing/several_with_response",
+    "past/people/overlap", "participants/rt_median", "plan/flat/mad_no_groups"
   )
 }
 
@@ -274,6 +274,8 @@
   resp_gaps[c(9L, 500L, 777L)] <- NA_integer_
   rt_empty_cell <- d$rt
   rt_empty_cell[d$id == "p4" & d$condition == "easy"] <- NA_real_
+  rt_empty_cells <- rt_empty_cell
+  rt_empty_cells[d$id == "p1" & d$condition == "hard"] <- NA_real_
   first <- d$rt[1:101]
   first_gap <- replace(first, 1L, NA_real_)
 
@@ -291,12 +293,14 @@
   model <- stats::lm(log(rt) ~ condition + id, data = d[keep1, ])
   values <- as.numeric(stats::residuals(model))
   by_model <- function(...) rule_residual(model, 2.5, keep = keep1, ...)
-  by_values <- function(...) {
+  by_values <- function(..., values_in = values) {
     rule_residual(
-      values, 2.5, keep = keep1, source = "residuals of a log-linear model",
+      values_in, 2.5, keep = keep1, source = "residuals of a log-linear model",
       ...
     )
   }
+  values_less_one <- replace(values, 3L, NA_real_)
+  values_less_two <- replace(values, 3:4, NA_real_)
 
   # rules from outside the package's roster
   fast <- function(rt, cut) rt >= cut
@@ -310,6 +314,15 @@
     phrase = "a lower limit of 300 ms on the response time",
     references = c("ratcliff1993", "ulrich1994"), estimates = FALSE,
     reason = "anticipation"
+  )
+  custom_unkeyed <- rule_custom(
+    "fast(0.3)", fast, cut = 0.3,
+    references = utils::bibentry(
+      "Article",
+      author = utils::person("Ann", "Example"), year = "2020",
+      title = "A lower limit on response times",
+      journal = "Journal of Examples", volume = "1", pages = "1--10"
+    )
   )
 
   # participants: a trial screen and tables made from its trials
@@ -369,6 +382,9 @@
     "past/flat/hierarchical" = function() {
       report(rule_hierarchical(2.5, n0 = 20), by1)
     },
+    "past/flat/hierarchical_two_groups" = function() {
+      report(rule_hierarchical(2.5, n0 = 20))
+    },
     "past/flat/none" = function() report(rule_none(), by1),
     "past/flat/same_rate_in_every_cell" = function() {
       halves <- list(half = rep(c("a", "b"), each = 100L))
@@ -397,6 +413,9 @@
         d$rt[1], rule_then(rule_cutoff(0.2, 3), rule_cutoff(0.3, 2))
       ))
     },
+    "past/one/one_trial_without_value" = function() {
+      report(rule_then(stage1, by_values(values_in = values_less_one)), by1)
+    },
 
     # trials that were never screened
     "past/missing/several" = function() {
@@ -416,6 +435,9 @@
     },
     "past/missing/one_empty_cell" = function() {
       report_screening(rt_screen(rt_empty_cell, mad, .by = by2))
+    },
+    "past/missing/two_empty_cells" = function() {
+      report_screening(rt_screen(rt_empty_cells, mad, .by = by2))
     },
     "past/missing/all" = function() {
       report_screening(rt_screen(rep(NA_real_, 800L), mad, .by = by2))
@@ -447,6 +469,12 @@
     },
     "past/composite/any_inside_all" = function() {
       report(rule_all(rule_any(mad, rule_iqr(1.5)), rule_cutoff(0.3)), by1)
+    },
+    "past/composite/any_of_three_inside_all" = function() {
+      report(
+        rule_all(rule_any(mad, rule_iqr(1.5), rule_sd(2.5)), rule_cutoff(0.3)),
+        by1
+      )
     },
     "past/composite/nested_three_deep" = function() {
       report(
@@ -486,8 +514,17 @@
     "past/residual/model_and_values" = function() {
       report(rule_all(mad, by_model(), by_values(unfitted = "keep")), by1)
     },
+    "past/residual/model_beside_two" = function() {
+      report(rule_all(mad, rule_sd(2.5), by_model()), by1)
+    },
     "past/residual/max_words_40" = function() {
       report(rule_then(stage1, by_model()), by1, max_words = 40)
+    },
+    "past/residual/max_words_60_two_without_value" = function() {
+      report(
+        rule_then(stage1, by_values(values_in = values_less_two)), by1,
+        max_words = 60
+      )
     },
 
     # rules from outside the roster
@@ -497,6 +534,9 @@
     "past/custom/references_only" = function() report(custom_cited, by1),
     "past/custom/phrase_and_references" = function() {
       report(custom_worded, by1)
+    },
+    "past/custom/reference_without_key" = function() {
+      report(custom_unkeyed, by1)
     },
 
     # the four columns in a data frame
