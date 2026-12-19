@@ -444,14 +444,13 @@ rule_recursive <- function(type = c("moving", "modified", "hybrid"),
     ),
     # no year here: the citation clause carries it, and naming the year twice
     # in one paragraph reads as a mistake
-    phrase = paste0(
-      "the ",
-      switch(type,
-        moving = "moving criterion",
-        modified = "modified recursive criterion",
-        hybrid = "hybrid of the moving and modified recursive criteria"
-      ),
-      " of Van Selst and Jolicoeur"
+    phrase = switch(type,
+      moving = "the moving criterion of Van Selst and Jolicoeur",
+      modified = "the modified recursive criterion of Van Selst and Jolicoeur",
+      hybrid = paste(
+        "a per-trial combination of the moving and modified recursive",
+        "criteria of Van Selst and Jolicoeur"
+      )
     ),
     references = c("vanselst1994", "cousineau2010")
   )

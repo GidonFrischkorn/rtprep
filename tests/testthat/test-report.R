@@ -545,3 +545,36 @@ test_that("the accuracy-informed mixture is reported with Ratcliff and Tuerlinck
   keyed <- report_screening(rule, citations = "pandoc")
   expect_false(grepl("liu2020", keyed$text, fixed = TRUE))
 })
+
+test_that("the hybrid is reported as a per-trial combination of two criteria", {
+  # the paper describes the two criteria; the combination per trial is the
+  # package's, so the phrase must not credit it to the paper
+  hybrid <- rule_recursive("hybrid")
+  reports <- list(
+    plan = report_screening(hybrid),
+    screen = report_screening(screened(hybrid))
+  )
+  for (rep in reports) {
+    expect_match(
+      rep$text,
+      paste0(
+        "screened with a per-trial combination of the moving and modified ",
+        "recursive criteria of Van Selst and Jolicoeur"
+      ),
+      fixed = TRUE
+    )
+    expect_no_match(rep$text, "hybrid")
+    expect_identical(rep$references, c("vanselst1994", "cousineau2010"))
+  }
+  # the other two types read as they did
+  expect_match(
+    report_screening(rule_recursive("moving"))$text,
+    "screened with the moving criterion of Van Selst and Jolicoeur",
+    fixed = TRUE
+  )
+  expect_match(
+    report_screening(rule_recursive("modified"))$text,
+    "screened with the modified recursive criterion of Van Selst and Jolicoeur",
+    fixed = TRUE
+  )
+})

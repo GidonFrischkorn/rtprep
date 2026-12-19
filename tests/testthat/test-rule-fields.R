@@ -338,6 +338,22 @@ test_that("the settings that change a rule's answer are in its wording", {
 
 old <- function() readRDS(test_path("fixtures", "rules-0.1.0.rds"))
 
+# The one declared change to a frozen paragraph: the phrase 0.1.0 gave the
+# hybrid, which credited the per-trial combination to the paper.
+hybrid_phrase_now <- function(text) {
+  now <- sub(
+    "the hybrid of the moving and modified recursive criteria of Van Selst",
+    paste0(
+      "a per-trial combination of the moving and modified recursive criteria ",
+      "of Van Selst"
+    ),
+    text,
+    fixed = TRUE
+  )
+  stopifnot(!identical(now, text))
+  now
+}
+
 test_that("rules built by 0.1.0 print as they did", {
   o <- old()
   for (nm in names(o$rules)) {
@@ -359,6 +375,11 @@ test_that("screens saved by 0.1.0 report as they did", {
       then$text <- sub(" and Liu et al. (2020)", "", then$text, fixed = TRUE)
       then$references <- "ratcliff2002"
       then$bibtex <- then$bibtex[1:10]
+    }
+    # and a screen saved by 0.1.0 now reports the hybrid with the corrected
+    # phrase, since a saved rule carries no wording of its own
+    if (nm == "recursive_hybrid") {
+      then$text <- hybrid_phrase_now(then$text)
     }
     expect_identical(rep$text, then$text, info = nm)
     expect_identical(rep$references, then$references, info = nm)
@@ -392,6 +413,9 @@ test_that("a rule built by 0.1.0 screens the way it did", {
     then <- o$reports[[nm]]$text
     if (nm == "mix_accuracy") {
       then <- sub(" and Liu et al. (2020)", "", then, fixed = TRUE)
+    }
+    if (nm == "recursive_hybrid") {
+      then <- hybrid_phrase_now(then)
     }
     expect_identical(report_screening(got)$text, then, info = nm)
   }
