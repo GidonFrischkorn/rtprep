@@ -10,26 +10,17 @@
 # flags, process labels, ids, conditions, trial numbers), the column names,
 # the types and the number of rows are compared exactly on every platform.
 # Columns of type double (response times, the true parameters, the rates) are
-# computed in floating point, where platforms can differ in the last bit:
-# they are compared to an absolute 1e-8 everywhere and bit for bit off CRAN. A
-# changed order of draws moves response times by milliseconds or more, so the
-# tolerant comparison fails on it as the exact one does. How far platforms
-# differ in these columns has not been measured, so the tolerance rests on no
-# measured spread. Attributes of a returned data frame and its row names are
-# not compared, so neither is frozen.
+# computed in floating point, where platforms differ in the last bits, so they
+# are compared to an absolute 1e-8 on every platform. The fixture and
+# rt_example were built on macOS (aarch64); R CMD check on Linux (R devel,
+# release and oldrel-1) and on Windows (R release) returned response times up
+# to 8.9e-16 and rates up to 7e-18 away from them, the same values on all four.
+# A changed order of draws moves response times by milliseconds or more, so the
+# tolerant comparison fails on it as an exact one would. Attributes of a
+# returned data frame and its row names are not compared, so neither is frozen.
 
 reference <- readRDS(test_path("fixtures", "generator-reference.rds"))
 calls <- .generator_calls()
-
-expect_frozen_trials <- function(tolerance) {
-  for (name in names(calls)) {
-    got <- .reference_value(name, calls[[name]])
-    expect_identical(
-      .frame_differences(got, reference[[name]], tolerance), character(),
-      label = paste0("what differs from the fixture in '", name, "'")
-    )
-  }
-}
 
 # The build script of the example data is not part of the built package, so
 # a check cannot read it and this repeats its construction. The two are
@@ -87,12 +78,14 @@ test_that("the fixture holds one entry for each specified call", {
 })
 
 test_that("seeded generator calls return the frozen trials", {
-  expect_frozen_trials(tolerance = 1e-8)
-})
-
-test_that("seeded generator calls return the frozen trials bit for bit", {
-  skip_on_cran()
-  expect_frozen_trials(tolerance = 0)
+  for (name in names(calls)) {
+    got <- .reference_value(name, calls[[name]])
+    expect_identical(
+      .frame_differences(got, reference[[name]], tolerance = 1e-8),
+      character(),
+      label = paste0("what differs from the fixture in '", name, "'")
+    )
+  }
 })
 
 test_that("the same seed gives the same trials", {
@@ -103,14 +96,6 @@ test_that("the same seed gives the same trials", {
 test_that("rt_example is what its seed and its call generate", {
   expect_identical(
     .frame_differences(rebuilt_rt_example(), rt_example, tolerance = 1e-8),
-    character()
-  )
-})
-
-test_that("rt_example is what its seed and its call generate, bit for bit", {
-  skip_on_cran()
-  expect_identical(
-    .frame_differences(rebuilt_rt_example(), rt_example, tolerance = 0),
     character()
   )
 })
