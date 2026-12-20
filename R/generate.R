@@ -10,18 +10,24 @@
 # identical EZ parameters by construction, and any downstream difference is
 # attributable to preprocessing interacting with distributional shape.
 
+# The processes a mixed draw chooses between, in the order an unnamed `mix`
+# weights them. The default draw samples exactly this set, in this order.
+.contaminant_processes <- c("leading_edge", "delay", "informationless")
+
 # First-principles diffusion sampler: Euler-Maruyama with a small step.
 # Distributional equivalence against rtdists is pinned in the test suite.
 # `ndt` is the MEAN non-decision time; `st0 > 0` draws per-trial values from
 # U(ndt - st0/2, ndt + st0/2), the centred (Ratcliff) parameterization, so the
 # mean RT is invariant in st0 and only the leading edge smears.
-.r_ddm <- function(n, drift, bound, ndt, zr = 0.5, st0 = 0, s = 1,
+.r_ddm <- function(n, drift, bound, ndt, zr = 0.5, st0 = 0,
                    dt = 0.001, max_steps = ceiling(20 / dt)) {
   x <- rep(zr * bound, n)
   dec <- numeric(n)
   upper <- logical(n)
   alive <- seq_len(n)
-  sd_step <- s * sqrt(dt)
+  # the diffusion scale is 1, the convention of the EZ equations the
+  # generators are matched with
+  sd_step <- sqrt(dt)
   step <- 0L
   while (length(alive) > 0L && step < max_steps) {
     step <- step + 1L
@@ -84,12 +90,12 @@
 
 # The closed-form EZ observables of an unbiased diffusion (Wagenmakers et al.,
 # 2007, with s = 1): the exact inverse of ez_ddm(), which the test suite pins.
-.ez_forward <- function(drift, bound, ndt, s = 1) {
-  y <- exp(-drift * bound / s^2)
+.ez_forward <- function(drift, bound, ndt) {
+  y <- exp(-drift * bound)
   pc <- 1 / (1 + y)
   mdt <- (bound / (2 * drift)) * (1 - y) / (1 + y)
-  vdt <- (bound * s^2 / (2 * drift^3)) *
-    (1 - 2 * (bound * drift / s^2) * y - y^2) / (1 + y)^2
+  vdt <- (bound / (2 * drift^3)) *
+    (1 - 2 * (bound * drift) * y - y^2) / (1 + y)^2
   c(mean_rt = ndt + mdt, var_rt = vdt, accuracy = pc)
 }
 
@@ -356,8 +362,11 @@
 #' @param lapse_prop Evidence-quality proportion for
 #'   `process = "informationless"`; see above.
 #' @param mix Relative weights of `leading_edge`, `delay`, and
-#'   `informationless` for `process = "mixed"`, in that order. Normalized
-#'   internally.
+#'   `informationless` for `process = "mixed"`. Normalized internally. A
+#'   vector without names is read in that order. A vector with names gives
+#'   each weight to the process it names, whatever the order, and must name
+#'   all three processes, each once; a name that is not a process, a name
+#'   used twice, or a vector with only some of its entries named is an error.
 #' @param dt Euler–Maruyama step size for the `"ddm"` generator, in seconds.
 #'   Smaller steps are slower and more faithful: a discretised first-passage
 #'   sampler misses boundary crossings that happen inside a step, which
@@ -453,12 +462,27 @@ r_contaminated <- function(n, generator = c("ddm", "rdm"),
   .check_scalar(lapse_prop, "lapse_prop", lower = 0, upper = 1)
   .check_scalar(dt, "dt", lower = 0, incl_lower = FALSE)
   .stopif(
-    !is.numeric(mix) || length(mix) != 3L || any(mix < 0) || sum(mix) <= 0,
+    !is.numeric(mix) || length(mix) != length(.contaminant_processes) ||
+      any(mix < 0) || sum(mix) <= 0,
     paste0(
       "'mix' must be three non-negative weights for leading_edge, delay, ",
       "and informationless, in that order."
     )
   )
+  mix_names <- names(mix)
+  if (!is.null(mix_names) && any(nzchar(mix_names))) {
+    .stopif(
+      !setequal(mix_names, .contaminant_processes) ||
+        anyDuplicated(mix_names) > 0L,
+      paste0(
+        "'mix' must have names that are ",
+        paste(utils::head(.contaminant_processes, -1L), collapse = ", "),
+        " and ", utils::tail(.contaminant_processes, 1L),
+        ", each once, or no names at all."
+      )
+    )
+    mix <- mix[.contaminant_processes]
+  }
   par <- .check_generator_par(par, generator)
   .check_st0(st0, par$ndt)
 
@@ -471,7 +495,7 @@ r_contaminated <- function(n, generator = c("ddm", "rdm"),
   if (any(contaminant)) {
     proc[contaminant] <- if (process == "mixed") {
       sample(
-        c("leading_edge", "delay", "informationless"),
+        .contaminant_processes,
         sum(contaminant),
         replace = TRUE, prob = mix / sum(mix)
       )
