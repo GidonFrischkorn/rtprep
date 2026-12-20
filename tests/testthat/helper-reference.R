@@ -20,7 +20,8 @@
 # and none when they agree. Columns of type double are compared to `tolerance`,
 # an absolute difference, where 0 asks for the same bits; every other column,
 # the names and the types are compared exactly. The largest difference is
-# printed, so that a platform that disagrees says by how much.
+# printed, so that a platform that disagrees says by how much. Attributes of
+# the data frame and its row names are not compared.
 .frame_differences <- function(got, want, tolerance = 0) {
   if (!is.data.frame(got) || !identical(names(got), names(want))) {
     return(paste0("columns: ", paste(names(got), collapse = ", ")))
@@ -225,20 +226,22 @@
 # `.report_shown()` also what print() writes and the row of numbers. The
 # report itself is not kept, because it carries the rule and, with a residual
 # rule, whatever the rule was built from. print() wraps at the console width,
-# so the width is fixed here.
+# so the width is fixed here. Fields are read by their whole names, because
+# `$` also returns a field whose longer name only begins the same.
 .report_parts <- function(name, fun) {
   withr::local_options(width = 80)
   rep <- .reference_value(name, fun)
   parts <- list(
-    text = rep$text, notes = rep$notes, references = rep$references
+    text = rep[["text"]], notes = rep[["notes"]],
+    references = rep[["references"]]
   )
   if ("table" %in% names(rep)) {
-    parts["table"] <- list(rep$table)
+    parts["table"] <- list(rep[["table"]])
   }
   if (name %in% .report_shown()) {
     parts$print <- utils::capture.output(print(rep))
     # a plan has no numbers to tabulate
-    if (!identical(rep$tense, "future")) {
+    if (!identical(rep[["tense"]], "future")) {
       parts$frame <- as.data.frame(rep)
     }
   }
@@ -337,6 +340,9 @@
     )
   }
   resp_p2_unknown <- replace(d$response, d$id == "p2", NA_integer_)
+  resp_two_unknown <- replace(
+    d$response, d$id %in% c("p2", "p3"), NA_integer_
+  )
   two_criteria <- list(
     participant_accuracy(0.88, trials = "kept"), participant_lost(0.1)
   )
@@ -659,6 +665,12 @@
       tab <- suppressMessages(suppressWarnings(people(
         list(participant_accuracy(0.85), participant_trials(199)),
         response = resp_p2_unknown, id = id_gaps
+      )))
+      report_screening(tab)
+    },
+    "participants/two_not_evaluated" = function() {
+      tab <- suppressMessages(suppressWarnings(people(
+        list(participant_accuracy(0.85)), response = resp_two_unknown
       )))
       report_screening(tab)
     },

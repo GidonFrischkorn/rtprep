@@ -13,7 +13,10 @@
 # computed in floating point, where platforms can differ in the last bit:
 # they are compared to an absolute 1e-8 everywhere and bit for bit off CRAN. A
 # changed order of draws moves response times by milliseconds or more, so the
-# tolerant comparison fails on it as the exact one does.
+# tolerant comparison fails on it as the exact one does. How far platforms
+# differ in these columns has not been measured, so the tolerance rests on no
+# measured spread. Attributes of a returned data frame and its row names are
+# not compared, so neither is frozen.
 
 reference <- readRDS(test_path("fixtures", "generator-reference.rds"))
 calls <- .generator_calls()

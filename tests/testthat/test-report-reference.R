@@ -1,11 +1,11 @@
 # Whole paragraphs of report_screening(), frozen in
-# fixtures/report-reference.rds as the released code wrote them: a matrix of
-# calls on rt_example that reaches every sentence of the report of a screen,
-# of a participants table and of a plan. The other report tests match
-# fragments, so a changed word outside a fragment, a reordered clause or a
-# changed joining word passes them; here it fails the entries that hold the
-# sentence. An entry changes only with a declared change of what it must say,
-# and the fixture is then rebuilt by fixtures/make-report-reference.R.
+# fixtures/report-reference.rds: a matrix of calls on rt_example that reaches
+# every sentence of the report of a screen, of a participants table and of a
+# plan. The other report tests match fragments, so a changed word outside a
+# fragment, a reordered clause or a changed joining word passes them; here it
+# fails the entries that hold the sentence. An entry changes only with a
+# declared change of what it must say, and the fixture is then rebuilt
+# by fixtures/make-report-reference.R.
 #
 # Every part of an entry is compared exactly on every platform. The texts and
 # the reference keys are strings, the counts are integers, and the shares in a
