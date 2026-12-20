@@ -903,17 +903,25 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     )
     label <- c(
       .builtin_reasons,
-      not_fitted = if (!any(from_values)) {
-        "trials the model was not fitted to"
+      list(not_fitted = if (!any(from_values)) {
+        c(
+          "trials the model was not fitted to",
+          "a trial the model was not fitted to"
+        )
       } else if (all(from_values)) {
-        "trials without a value"
+        c("trials without a value", "a trial without a value")
       } else {
-        "trials without a residual or a value"
-      }
+        c(
+          "trials without a residual or a value",
+          "a trial without a residual or a value"
+        )
+      })
     )
-    # indexing by an unknown name gives NA, not NULL, so a reason without a
-    # wording of its own has to be looked up first
-    named <- function(nm) unname(ifelse(nm %in% names(label), label[nm], nm))
+    # a reason without a wording of its own, such as a custom one, is printed
+    # as written
+    named <- function(nm, n = 2L) {
+      if (nm %in% names(label)) label[[nm]][if (n == 1L) 2L else 1L] else nm
+    }
     # One reason accounting for every exclusion is the common case, and the
     # partitive form reads as though something else was going on.
     all_one <- length(reasons) == 1L && identical(sum(reasons), num$n_excluded)
@@ -924,7 +932,10 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
       # carries no reason, so the reasons need not account for every exclusion
       parts <- vapply(
         names(reasons),
-        function(nm) paste0(unname(reasons[[nm]]), " were ", named(nm)),
+        function(nm) {
+          n <- unname(reasons[[nm]])
+          paste0(n, " ", .plural(n, "was", "were"), " ", named(nm, n))
+        },
         character(1)
       )
       paste0("Of the exclusions, ", .join_prose(parts), ".")
@@ -1069,7 +1080,8 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   paste0(
     "A further ", num$n_missing, " of ", num$n_total, " trials (",
     .fmt_pct(num$n_missing / num$n_total),
-    ") had a missing ", .missing_kinds(rule, grouped), " and were excluded ",
+    ") had a missing ", .missing_kinds(rule, grouped), " and ",
+    .plural(num$n_missing, "was", "were"), " excluded ",
     "before screening rather than by the criterion."
   )
 }
@@ -1084,7 +1096,8 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   cells <- num$cells
   if (num$n_excluded == 0L) {
     return(paste0(
-      "It removed none of the ", num$n_screened, " trials it screened."
+      "It removed none of the ", num$n_screened, " ",
+      .plural(num$n_screened, "trial"), " it screened."
     ))
   }
   head <- paste0(

@@ -87,15 +87,57 @@ test_that("the missing-data clause names what the screen could not use", {
     rt_screen(rt, rule_cutoff(0.2, 5), .by = rep(1:3, 100))
   )
   expect_match(report_screening(unnamed)$text,
-    "had a missing response time or grouping key and were",
+    "had a missing response time or grouping key and was",
     fixed = TRUE
   )
 
   only_rt <- suppressWarnings(rt_screen(rt, rule_cutoff(0.2, 5)))
   expect_match(report_screening(only_rt)$text,
-    "had a missing response time and were excluded",
+    "had a missing response time and was excluded",
     fixed = TRUE
   )
+})
+
+test_that("the missing-data sentence agrees with one missing trial", {
+  one <- report_screening(
+    rt_screen(c(rep(c(0.4, 0.5, 0.6, 0.7), 25), NA), rule_cutoff(0.2, 3))
+  )$text
+  expect_match(
+    one,
+    "A further 1 of 101 trials (1.0%) had a missing response time and was ",
+    fixed = TRUE
+  )
+  expect_false(grepl("and were excluded", one, fixed = TRUE))
+
+  two <- report_screening(
+    rt_screen(c(rep(c(0.4, 0.5, 0.6, 0.7), 25), NA, NA), rule_cutoff(0.2, 3))
+  )$text
+  expect_match(
+    two,
+    "A further 2 of 102 trials (2.0%) had a missing response time and were ",
+    fixed = TRUE
+  )
+})
+
+test_that("the sentence on a screen that removed nothing agrees with one trial", {
+  one <- report_screening(rt_screen(0.5, rule_cutoff(0.2, 3)))$text
+  expect_match(one, "It removed none of the 1 trial it screened.", fixed = TRUE)
+  expect_false(grepl("1 trials", one, fixed = TRUE))
+
+  two <- report_screening(rt_screen(c(0.5, 0.6), rule_cutoff(0.2, 3)))$text
+  expect_match(two, "It removed none of the 2 trials it screened.", fixed = TRUE)
+})
+
+test_that("the sentence on the reasons agrees with a count of one", {
+  rt <- c(0.05, rep(0.5, 60), 4, 5)
+  one <- report_screening(rt_screen(rt, rule_cutoff(0.2, 3)))$text
+  expect_match(one, "2 were slow trials and 1 was a fast trial.", fixed = TRUE)
+  expect_false(grepl("1 were fast trials", one, fixed = TRUE))
+
+  many <- report_screening(
+    rt_screen(c(0.05, 0.06, rt[-1]), rule_cutoff(0.2, 3))
+  )$text
+  expect_match(many, "2 were fast trials and 2 were slow trials.", fixed = TRUE)
 })
 
 test_that("an unknown key is an error rather than a silent gap", {

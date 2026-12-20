@@ -1,8 +1,12 @@
 # The reasons rtprep's own rules give, in the order the count tables put them
-# first, with the noun phrase the report uses for each.
-.builtin_reasons <- c(
-  too_fast = "fast trials", too_slow = "slow trials",
-  contaminant = "trials flagged as contaminants"
+# first, with the noun phrase the report uses for each, in the plural and for
+# a count of one.
+.builtin_reasons <- list(
+  too_fast = c("fast trials", "a fast trial"),
+  too_slow = c("slow trials", "a slow trial"),
+  contaminant = c(
+    "trials flagged as contaminants", "a trial flagged as a contaminant"
+  )
 )
 
 #' Exclusion counts per cell, from the columns of a screen
