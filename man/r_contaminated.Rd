@@ -77,10 +77,11 @@ proportion of the anchor: response times are uniform on
 
 \item{mix}{Relative weights of \code{leading_edge}, \code{delay}, and
 \code{informationless} for \code{process = "mixed"}. Normalized internally. A
-vector without names is read in that order. A vector with names gives
-each weight to the process it names, whatever the order, and must name
-all three processes, each once; a name that is not a process, a name
-used twice, or a vector with only some of its entries named is an error.}
+vector without names, or with only empty names, is read in that order.
+A vector with names gives each weight to the process it names, whatever
+the order, and must name all three processes, each once; a name that is
+not a process, a name used twice, or a vector with only some of its
+entries named is an error, for every \code{process} and also when \code{rate} is 0.}
 
 \item{dt}{Euler–Maruyama step size for the \code{"ddm"} generator, in seconds.
 Smaller steps are slower and more faithful: a discretised first-passage
