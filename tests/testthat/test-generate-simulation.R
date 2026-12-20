@@ -200,6 +200,20 @@ test_that("integer racing drifts give double truth columns", {
   expect_type(sim$true_drift_correct, "double")
   expect_type(sim$true_drift_error, "double")
   expect_equal(unique(sim$true_drift_correct[sim$condition == "b"]), 4)
+
+  sim <- R(2, 2,
+    generator = "rdm", rate = 0,
+    par = list(drift = rbind(c(3L, 1L), c(2L, 1L)))
+  )
+  expect_type(sim$true_drift_correct, "double")
+  expect_type(sim$true_drift_error, "double")
+
+  sim <- R(2, 2,
+    generator = "rdm", rate = 0,
+    par = list(drift = function(n) cbind(rep(3L, n), rep(1L, n)))
+  )
+  expect_type(sim$true_drift_correct, "double")
+  expect_type(sim$true_drift_error, "double")
 })
 
 test_that("the study generator hands a named mix on by name", {

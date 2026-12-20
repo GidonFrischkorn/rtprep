@@ -66,10 +66,10 @@
 # Seeded calls of the two generators, one entry per call. Each argument of
 # r_contaminated() is away from its default at least once for each generator
 # it applies to, and r_contaminated_simulation() takes each form of a value
-# per participant. Three inputs are left out because what they return is not
-# what the documentation says: a `mix` whose names are not in the documented
-# order or not process names, and an integer pair of racing drifts in
-# r_contaminated_simulation().
+# per participant. Three inputs are left out because the tests of the
+# generators cover them: a `mix` whose names are not in the documented order,
+# a `mix` whose names are not process names (an error), and an integer pair of
+# racing drifts in r_contaminated_simulation() (double truth columns).
 .generator_calls <- function() {
   entry <- function(fun, family, generator, case, ...) {
     args <- list(generator = generator, ...)

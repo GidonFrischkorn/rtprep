@@ -38,9 +38,10 @@
   generate them again.
 
 * A `mix` whose names are not the three process names, that names one process
-  twice, or that names only some of its weights is now an error. A `mix`
-  without names is read in the order leading_edge, delay, informationless, as
-  before.
+  twice, or that names only some of its weights is now an error, whichever
+  `process` you choose, so a call that passed such a `mix` with another
+  process and returned data now stops. A `mix` without names is read in the
+  order leading_edge, delay, informationless, as before.
 
 * The columns `true_drift_correct` and `true_drift_error` of
   `r_contaminated_simulation(generator = "rdm")` were integer when the drifts

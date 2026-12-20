@@ -363,10 +363,11 @@
 #'   `process = "informationless"`; see above.
 #' @param mix Relative weights of `leading_edge`, `delay`, and
 #'   `informationless` for `process = "mixed"`. Normalized internally. A
-#'   vector without names is read in that order. A vector with names gives
-#'   each weight to the process it names, whatever the order, and must name
-#'   all three processes, each once; a name that is not a process, a name
-#'   used twice, or a vector with only some of its entries named is an error.
+#'   vector without names, or with only empty names, is read in that order.
+#'   A vector with names gives each weight to the process it names, whatever
+#'   the order, and must name all three processes, each once; a name that is
+#'   not a process, a name used twice, or a vector with only some of its
+#'   entries named is an error, for every `process` and also when `rate` is 0.
 #' @param dt Euler–Maruyama step size for the `"ddm"` generator, in seconds.
 #'   Smaller steps are slower and more faithful: a discretised first-passage
 #'   sampler misses boundary crossings that happen inside a step, which
@@ -472,8 +473,7 @@ r_contaminated <- function(n, generator = c("ddm", "rdm"),
   mix_names <- names(mix)
   if (!is.null(mix_names) && any(nzchar(mix_names))) {
     .stopif(
-      !setequal(mix_names, .contaminant_processes) ||
-        anyDuplicated(mix_names) > 0L,
+      !setequal(mix_names, .contaminant_processes),
       paste0(
         "'mix' must have names that are ",
         paste(utils::head(.contaminant_processes, -1L), collapse = ", "),

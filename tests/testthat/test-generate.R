@@ -462,8 +462,21 @@ test_that("a mix whose names are not the three processes is refused", {
     r_contaminated(10, mix = c(leading_edge = 1, delay = 1, lapse = 1)),
     "^'mix' must have names that are"
   )
+  # a name twice leaves another name missing, which is the same refusal
   expect_error(
     r_contaminated(10, mix = c(leading_edge = 1, delay = 1, delay = 1)),
+    "^'mix' must have names that are"
+  )
+  expect_error(
+    r_contaminated(10, mix = c(a = 1, b = 1, c = 1)),
+    "each once, or no names at all"
+  )
+  # the refusal does not depend on the process or the rate
+  expect_error(
+    r_contaminated(
+      10,
+      process = "delay", rate = 0, mix = c(a = 1, b = 1, c = 1)
+    ),
     "^'mix' must have names that are"
   )
   expect_error(
