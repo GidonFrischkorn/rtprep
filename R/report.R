@@ -606,9 +606,9 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     entries <- list()
   }
 
-  rep <- structure(
-    list(
-      text = text,
+  rep <- .report_object(
+    text, rule, groups, policy, threshold, entries, notes, "past",
+    numbers = list(
       n_trials = num$n_total,
       n_missing = num$n_missing,
       n_screened = num$n_screened,
@@ -616,25 +616,8 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
       prop_excluded = num$prop_excluded,
       reasons = num$reasons,
       cells = num$cells,
-      fits = fits,
-      rule = rule,
-      rule_label = rule$label,
-      group_names = groups,
-      needs_response = isTRUE(attr(rule, "needs_response")),
-      grouped = isTRUE(attr(rule, "grouped")),
-      policy = policy,
-      threshold = threshold,
-      references = as.character(names(entries)),
-      bibliography = if (length(entries) > 0L) {
-        do.call(c, unname(entries))
-      } else {
-        utils::bibentry()
-      },
-      words = .word_count(text),
-      notes = notes,
-      tense = "past"
-    ),
-    class = "rtprep_report"
+      fits = fits
+    )
   )
   if (!is.null(people$numbers)) {
     rep["participants"] <- list(people$numbers$participants)
@@ -644,6 +627,36 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     rep["table"] <- list(table)
   }
   rep
+}
+
+# The fields a report and a plan share. A report of a screen puts its counts
+# (`numbers`) between the paragraph and the rule; a plan has none.
+.report_object <- function(text, rule, groups, policy, threshold, entries,
+                           notes, tense, numbers = NULL) {
+  structure(
+    c(
+      list(text = text), numbers,
+      list(
+        rule = rule,
+        rule_label = rule$label,
+        group_names = groups,
+        needs_response = isTRUE(attr(rule, "needs_response")),
+        grouped = isTRUE(attr(rule, "grouped")),
+        policy = policy,
+        threshold = threshold,
+        references = as.character(names(entries)),
+        bibliography = if (length(entries) > 0L) {
+          do.call(c, unname(entries))
+        } else {
+          utils::bibentry()
+        },
+        words = .word_count(text),
+        notes = notes,
+        tense = tense
+      )
+    ),
+    class = "rtprep_report"
+  )
 }
 
 # What a rule says of itself that is not a sentence: notes for the reader of
@@ -883,10 +896,20 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 
   if (length(num$reasons) > 0L) {
     reasons <- num$reasons
+    # a rule built from a vector of values had no model, so its trials are
+    # named by what they lacked
+    from_values <- vapply(
+      .residual_leaves(rule), function(r) !is.null(r$source), NA
+    )
     label <- c(
-      too_fast = "fast trials", too_slow = "slow trials",
-      contaminant = "trials flagged as contaminants",
-      not_fitted = .not_fitted_words(rule)
+      .builtin_reasons,
+      not_fitted = if (!any(from_values)) {
+        "trials the model was not fitted to"
+      } else if (all(from_values)) {
+        "trials without a value"
+      } else {
+        "trials without a residual or a value"
+      }
     )
     # indexing by an unknown name gives NA, not NULL, so a reason without a
     # wording of its own has to be looked up first
@@ -918,24 +941,34 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   # A deterministic rule at the default threshold has nothing to say about the
   # policy: the probabilities are 0 and 1 and any cut between them gives the
   # same answer.
-  fractional <- any(prob > 0 & prob < 1, na.rm = TRUE)
-  if (identical(policy, "probabilistic")) {
-    out$policy <- paste0(
-      "Each trial was kept or dropped by a single draw against its ",
-      "probability of being a valid decision trial."
-    )
-  } else if (fractional || !isTRUE(all.equal(threshold, 0.5))) {
-    out$policy <- paste0(
-      "Trials were kept where the probability of being a valid decision trial ",
-      "exceeded ", .fmt(threshold), "."
-    )
-  }
+  out$policy <- .policy_clause(
+    policy, threshold, "past", any(prob > 0 & prob < 1, na.rm = TRUE)
+  )
 
   if (length(entries) > 0L) {
     out$citations <- .citation_clause(rule, entries, citations)
   }
 
   out
+}
+
+# Nothing to say about a deterministic rule at the default threshold. Fractional
+# probabilities exist only in a screen, so a plan cannot know of them.
+.policy_clause <- function(policy, threshold, tense, fractional) {
+  future <- identical(tense, "future")
+  if (identical(policy, "probabilistic")) {
+    paste0(
+      "Each trial ", if (future) "will be" else "was",
+      " kept or dropped by a single draw against its ",
+      "probability of being a valid decision trial."
+    )
+  } else if (fractional || !isTRUE(all.equal(threshold, 0.5))) {
+    paste0(
+      "Trials ", if (future) "will be" else "were",
+      " kept where the probability of being a valid decision trial ",
+      if (future) "exceeds " else "exceeded ", .fmt(threshold), "."
+    )
+  }
 }
 
 # Whether the criteria read accuracy. Beside a criterion fixed outside the
@@ -1025,7 +1058,14 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   ), last = "or")
 }
 
+# Without counts, the plan's form.
 .missing_clause <- function(num, rule, grouped) {
+  if (is.null(num)) {
+    return(paste0(
+      "Trials with a missing ", .missing_kinds(rule, grouped),
+      " will be excluded before screening rather than by the criterion."
+    ))
+  }
   paste0(
     "A further ", num$n_missing, " of ", num$n_total, " trials (",
     .fmt_pct(num$n_missing / num$n_total),
@@ -1180,21 +1220,6 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     paste0(" the first stage ", verb[1L])
   } else {
     paste0(" the earlier stages ", verb[length(verb)])
-  }
-}
-
-# How the reason "not_fitted" reads. A rule built from a vector of values had
-# no model, so its trials are named by what they lacked.
-.not_fitted_words <- function(rule) {
-  from_values <- vapply(
-    .residual_leaves(rule), function(r) !is.null(r$source), NA
-  )
-  if (!any(from_values)) {
-    "trials the model was not fitted to"
-  } else if (all(from_values)) {
-    "trials without a value"
-  } else {
-    "trials without a residual or a value"
   }
 }
 
