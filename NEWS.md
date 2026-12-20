@@ -10,6 +10,12 @@
 
 ## Fixes
 
+* `report_screening()` now agrees in number when a count is 1. One trial with a
+  missing response time reads "was excluded", a screen that removed nothing from
+  one trial says "the 1 trial it screened", and one trial under a reason reads
+  "1 was a fast trial". Paragraphs with other counts read as before; if you
+  pasted a paragraph with a count of 1 into a manuscript, check those sentences.
+
 * The paragraph `report_screening()` writes for `rule_recursive("hybrid")`,
   alone or in a combination of rules, said the screen used "the hybrid of the
   moving and modified recursive criteria of Van Selst and Jolicoeur". The paper
