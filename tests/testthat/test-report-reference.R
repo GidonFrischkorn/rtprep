@@ -1,11 +1,23 @@
 # Whole paragraphs of report_screening(), frozen in
-# fixtures/report-reference.rds: a matrix of calls on rt_example that reaches
-# every sentence of the report of a screen, of a participants table and of a
-# plan. The other report tests match fragments, so a changed word outside a
-# fragment, a reordered clause or a changed joining word passes them; here it
-# fails the entries that hold the sentence. An entry changes only with a
-# declared change of what it must say, and the fixture is then rebuilt
+# fixtures/report-reference.rds. The matrix of calls on rt_example covers the
+# report of a screen (a single rule, counts of one, trials that were never
+# screened, the keep policy, combined rules, a residual stage, rules from
+# outside the roster, the four columns in a data frame, participants beside
+# a trial screen), of a participants table, and of a plan. The other report
+# tests match fragments, so a changed word outside a fragment, a reordered
+# clause or a changed joining word passes them; here it fails the entries
+# that hold the sentence. An entry changes only with a declared change of
+# what it must say, and the fixture is then rebuilt
 # by fixtures/make-report-reference.R.
+#
+# No entry holds: an error message; a note that says why 'counts' or 'table'
+# is NULL or why 'id' is not used; the wording for more than twelve stages (no
+# entry has more than three); a reference without an author, without a family
+# name or without a year, or two generated keys that collide; a share printed
+# as "<0.1%", ">99.9%" or "not defined"; a bound of a participants rule that
+# rounds to 0.00 s, or such a rule with neither bound; or what as.character(),
+# toBibtex() and the method for the report package return. A change there
+# passes this file.
 #
 # Every part of an entry is compared exactly on every platform. The texts and
 # the reference keys are strings, the counts are integers, and the shares in a

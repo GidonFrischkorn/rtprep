@@ -119,13 +119,15 @@ test_that("the missing-data sentence agrees with one missing trial", {
   )
 })
 
-test_that("the sentence on a screen that removed nothing agrees with one trial", {
+test_that("the sentence on nothing removed agrees with one trial", {
   one <- report_screening(rt_screen(0.5, rule_cutoff(0.2, 3)))$text
   expect_match(one, "It removed none of the 1 trial it screened.", fixed = TRUE)
   expect_false(grepl("1 trials", one, fixed = TRUE))
 
   two <- report_screening(rt_screen(c(0.5, 0.6), rule_cutoff(0.2, 3)))$text
-  expect_match(two, "It removed none of the 2 trials it screened.", fixed = TRUE)
+  expect_match(two, "It removed none of the 2 trials it screened.",
+    fixed = TRUE
+  )
 })
 
 test_that("the sentence on the reasons agrees with a count of one", {
