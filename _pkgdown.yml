@@ -68,6 +68,7 @@ reference:
     contents:
       - screen_compare
       - check_guessing
+      - accuracy_by_rt
   - title: Ground truth
     desc: >
       Generate data whose contaminants are labelled, and remove exactly those,
