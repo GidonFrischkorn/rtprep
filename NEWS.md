@@ -8,6 +8,14 @@
   falls into exactly one, the fastest and the slowest included. `rt_describe()` and
   the other functions are unchanged.
 
+* New `screen_score()` scores a screen against known truth. For each cell it
+  returns how many contaminants and clean trials the screen dropped and kept,
+  the sensitivity, the specificity, their combination J, and the drop rate. It
+  takes the `.keep` and `.reason` columns, so it works after `dplyr::mutate()`
+  and inside `dplyr::reframe()`, and with a process label it scores each
+  contaminant process on its own. It needs generated data, because real data
+  carries no labels.
+
 ## Fixes
 
 * `report_screening()` now agrees in number when a count is 1: "was excluded"

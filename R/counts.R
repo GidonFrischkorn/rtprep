@@ -69,7 +69,7 @@
 #'
 #' @seealso [rt_screen()] for the columns it takes, [screen_fits()] for the
 #'   rule's fitted values per cell, [report_screening()] for the table in
-#'   prose.
+#'   prose, [screen_score()] for the same counts scored against known truth.
 #'
 #' @examples
 #' scr <- rt_screen(
@@ -171,5 +171,226 @@ screen_counts <- function(keep, reason, .by = NULL, reasons = NULL) {
   structure(
     c(index$keys, counts),
     class = "data.frame", row.names = seq_len(nrow(rows))
+  )
+}
+
+#' Score a screen against known truth
+#'
+#' @description
+#' How many contaminants and how many clean trials a screen dropped and kept,
+#' and the sensitivity, the specificity and their combination `j`, from the
+#' two columns of [rt_screen()] that survive `dplyr::mutate()` and the label
+#' that generated data carry. It needs generated data, such as
+#' [r_contaminated()] returns, because real data carries no label: the
+#' function counts, it does not classify, and it recommends no rule.
+#'
+#' @details
+#' The drop rate stands in the same row as `j` and is the one
+#' [screen_counts()] reports. Trials without a response time are left out of
+#' the counts and reported in `n_missing`. A trial dropped without a
+#' classification, such as `"not_fitted"` from [rule_residual()], counts as
+#' dropped. Under `policy = "probabilistic"`, `keep` is one random draw, and
+#' the scores are that draw's.
+#'
+#' @param keep Logical vector without missing values: the `.keep` column of a
+#'   screen.
+#' @param reason Character vector (or factor) of the same length, `NA` where a
+#'   trial carries no reason: the `.reason` column of the same screen. It is
+#'   needed to tell a trial without a response time, reason `"missing"`, from
+#'   a trial the rule dropped.
+#' @param truth Logical vector of the same length without missing values,
+#'   `TRUE` for a contaminant: the `contaminant` column that
+#'   [r_contaminated()] and [r_contaminated_simulation()] return. A numeric
+#'   vector of 0 and 1 is accepted, as in [rule_oracle()].
+#' @param process Optional character vector (or factor) of the same length
+#'   without missing values: the `process` column of the generators, `"clean"`
+#'   exactly where `truth` is `FALSE`. With it the result gets a `process`
+#'   column and one more row per contaminant process of each cell.
+#' @param .by Optional cells to score within, in any form [rt_screen()]
+#'   accepts for `.by` and the length of `keep`. Without it all trials form one
+#'   cell and the result has no key column, which is the form
+#'   `dplyr::reframe(.by = )` needs.
+#'
+#' @return A plain `data.frame`, one row per cell, or with `process` one row
+#'   per cell and one per contaminant process the cell has.
+#'
+#'   **Key columns** come first, only with `.by`, named and ordered as in
+#'   [screen_counts()]: trials with a missing value in any key form a last row
+#'   with `NA` in every key column. With `process`, the column `process`
+#'   follows. In each cell its first row has `NA` there and scores all
+#'   contaminants; the rows after it, in alphabetical order, score one
+#'   process each. A process row scores the screen on the cell's clean trials
+#'   and the trials of that process: its sensitivity is the process's own, its
+#'   specificity is the cell's, because a clean trial belongs to no process. So
+#'   `n_trials`, `n_dropped` and `prop_dropped` of a process row describe that
+#'   subset, not the cell.
+#'
+#'   **Columns**, always in this order:
+#'
+#'   * `n_trials`: trials with a response time, those whose reason is not
+#'     `"missing"` (integer);
+#'   * `n_dropped`: of those, the trials not kept (integer);
+#'   * `prop_dropped`: `n_dropped / n_trials`, `NA` when `n_trials` is 0;
+#'   * `n_missing`: trials with the reason `"missing"` (integer);
+#'   * `n_contaminants_dropped`, `n_contaminants_kept`: contaminants not kept
+#'     and kept (integer);
+#'   * `n_clean_dropped`, `n_clean_kept`: clean trials not kept and kept
+#'     (integer);
+#'   * `sensitivity`: `n_contaminants_dropped / (n_contaminants_dropped +
+#'     n_contaminants_kept)`, `NA` without contaminants;
+#'   * `specificity`: `n_clean_kept / (n_clean_kept + n_clean_dropped)`, `NA`
+#'     without clean trials;
+#'   * `j`: `sensitivity + specificity - 1`, `NA` if either is `NA`.
+#'
+#'   `n_trials`, `n_dropped`, `prop_dropped` and `n_missing` have the meaning
+#'   and the values of the same columns of [screen_counts()] on the same
+#'   screen. The four counts add up to `n_trials`.
+#'
+#' @seealso [rt_screen()] for the columns it takes, [screen_counts()] for the
+#'   exclusion counts without truth, [rule_oracle()] for perfect exclusion,
+#'   [r_contaminated()] and [r_contaminated_simulation()] for data that carry
+#'   the truth.
+#'
+#' @examples
+#' truth <- rt_example$contaminant
+#' by_cell <- rt_example[c("id", "condition")]
+#'
+#' # perfect exclusion drops every contaminant and nothing else
+#' perfect <- rt_screen(rt_example$rt, rule_oracle(truth))
+#' screen_score(perfect$.keep, perfect$.reason, truth)
+#'
+#' # no exclusion keeps everything; by process, each row is one process
+#' untouched <- rt_screen(rt_example$rt, rule_none())
+#' screen_score(
+#'   untouched$.keep, untouched$.reason, truth,
+#'   process = rt_example$process
+#' )
+#'
+#' # per participant and condition
+#' head(screen_score(perfect$.keep, perfect$.reason, truth, .by = by_cell))
+#' @export
+screen_score <- function(keep, reason, truth, process = NULL, .by = NULL) {
+  .stopif(
+    missing(keep),
+    "'keep' is required: pass the '.keep' column of rt_screen()."
+  )
+  .stopif(
+    missing(reason),
+    paste0(
+      "'reason' is required: pass the '.reason' column of rt_screen(), so ",
+      "that a trial without a response time can be told from a flagged one."
+    )
+  )
+  .stopif(
+    missing(truth),
+    paste0(
+      "'truth' is required: pass the contaminant column of generated data, ",
+      "TRUE for a contaminant."
+    )
+  )
+  .stopif(!is.logical(keep), "'keep' must be a logical vector.")
+  .stopif(
+    anyNA(keep),
+    paste0(
+      "'keep' must not contain missing values; it should be the '.keep' ",
+      "column of rt_screen()."
+    )
+  )
+  reason_ok <- is.character(reason) || is.factor(reason) ||
+    (is.logical(reason) && all(is.na(reason)))
+  .stopif(
+    !reason_ok,
+    "'reason' must be a character vector, the '.reason' column of rt_screen()."
+  )
+  .stopif(
+    length(reason) != length(keep),
+    "'reason' must have the same length as 'keep'."
+  )
+  reason <- as.character(reason)
+  .stopif(
+    any(keep & !is.na(reason)),
+    paste0(
+      "Some kept trials carry a reason, so 'keep' and 'reason' do not come ",
+      "from the same screen."
+    )
+  )
+  .stopif(
+    !is.logical(truth) && !(is.numeric(truth) && all(truth %in% c(0, 1, NA))),
+    "'truth' must be a logical vector, or 0 and 1."
+  )
+  .stopif(
+    length(truth) != length(keep),
+    "'truth' must have the same length as 'keep'."
+  )
+  .stopif(anyNA(truth), "'truth' must not contain missing values.")
+  truth <- as.logical(truth)
+  if (!is.null(process)) {
+    process <- as.character(process)
+    .stopif(
+      length(process) != length(keep) || anyNA(process),
+      "'process' must have the same length as 'keep', without missing values."
+    )
+    .stopif(
+      any(truth & process == "clean") || any(!truth & process != "clean"),
+      paste0(
+        "'process' and 'truth' disagree: a trial is \"clean\" exactly when ",
+        "'truth' is FALSE."
+      )
+    )
+  }
+
+  columns <- c(
+    "n_trials", "n_dropped", "prop_dropped", "n_missing",
+    "n_contaminants_dropped", "n_contaminants_kept",
+    "n_clean_dropped", "n_clean_kept", "sensitivity", "specificity", "j"
+  )
+  index <- .cell_index(
+    .by, length(keep), c(columns, if (!is.null(process)) "process"),
+    ref = "keep"
+  )
+  ratio <- function(num, den) if (den > 0L) num / den else NA_real_
+  tally <- function(k, r, t) {
+    seen <- is.na(r) | r != "missing"
+    k <- k[seen]
+    t <- t[seen]
+    hit <- sum(t & !k)
+    sens <- ratio(hit, sum(t))
+    spec <- ratio(sum(!t & k), sum(!t))
+    c(
+      length(k), sum(!k), ratio(sum(!k), length(k)), sum(!seen),
+      hit, sum(t & k), sum(!t & !k), sum(!t & k), sens, spec, sens + spec - 1
+    )
+  }
+  rows <- list()
+  cell_of_row <- integer(0)
+  label <- character(0)
+  for (i in seq_along(index$cells)) {
+    idx <- index$cells[[i]]
+    k <- keep[idx]
+    r <- reason[idx]
+    t <- truth[idx]
+    rows <- c(rows, list(tally(k, r, t)))
+    label <- c(label, NA_character_)
+    if (!is.null(process)) {
+      p <- process[idx]
+      for (name in sort(unique(p[t]))) {
+        subset <- !t | p == name
+        rows <- c(rows, list(tally(k[subset], r[subset], t[subset])))
+        label <- c(label, name)
+      }
+    }
+    cell_of_row <- c(cell_of_row, rep(i, length(rows) - length(cell_of_row)))
+  }
+  values <- matrix(
+    unlist(rows), ncol = length(columns), byrow = TRUE
+  )
+  counts <- lapply(seq_along(columns), function(j) {
+    if (j %in% c(3L, 9L, 10L, 11L)) values[, j] else as.integer(values[, j])
+  })
+  names(counts) <- columns
+  keys <- lapply(index$keys, function(key) key[cell_of_row])
+  structure(
+    c(keys, if (!is.null(process)) list(process = label), counts),
+    class = "data.frame", row.names = seq_along(rows)
   )
 }
