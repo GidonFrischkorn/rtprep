@@ -35,7 +35,11 @@ list of vectors, or data frame. Rules are fitted separately within each
 group. \code{NULL} treats all trials as one group. Several columns go in as a
 list or a data frame, which is what \code{dplyr::pick(id, condition)} returns
 inside a dplyr verb; \code{c(id, condition)} joins them into one vector twice
-as long and is an error.}
+as long and is an error. The \code{.group} label of a group in the fits table
+joins its values with a dot. Two groups whose values join into the same
+label, \code{"a.b"} with \code{"c"} and \code{"a"} with \code{"b.c"}, are told apart: the
+first keeps the label and the later ones get a number, \code{"a.b.c #1"}. To
+join on a group, use the key columns, not the label.}
 
 \item{policy}{Exclusion policy. \code{"threshold"} keeps a trial when its
 probability of validity exceeds \code{threshold}. \code{"probabilistic"} keeps it

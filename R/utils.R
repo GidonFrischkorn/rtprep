@@ -282,7 +282,9 @@
   nm[!nzchar(nm)] <- NA_character_
   list(
     id = as.integer(f),
-    labels = gsub(sep, ".", levels(f), fixed = TRUE),
+    # two groups can join into one label ("a.b" with "c", "a" with "b.c"); the
+    # first keeps its label and the later ones are numbered
+    labels = make.unique(gsub(sep, ".", levels(f), fixed = TRUE), sep = " #"),
     names = nm
   )
 }

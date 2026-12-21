@@ -97,6 +97,11 @@
   than the rule's. Results are unchanged; pass the same `threshold` to
   `rt_screen()` to exclude them.
 
+* Groups whose values joined into the same label, as `a.b` with `c` and `a` with
+  `b.c`, now get distinct labels (`a.b.c` and `a.b.c #1`) in the fits table,
+  `screen_compare()` and the report. Labels of calls without such a collision are
+  unchanged.
+
 # rtprep 0.2.0
 
 ## New features

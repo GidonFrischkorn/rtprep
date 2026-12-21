@@ -24,7 +24,11 @@
 #'   group. `NULL` treats all trials as one group. Several columns go in as a
 #'   list or a data frame, which is what `dplyr::pick(id, condition)` returns
 #'   inside a dplyr verb; `c(id, condition)` joins them into one vector twice
-#'   as long and is an error.
+#'   as long and is an error. The `.group` label of a group in the fits table
+#'   joins its values with a dot. Two groups whose values join into the same
+#'   label, `"a.b"` with `"c"` and `"a"` with `"b.c"`, are told apart: the
+#'   first keeps the label and the later ones get a number, `"a.b.c #1"`. To
+#'   join on a group, use the key columns, not the label.
 #' @param policy Exclusion policy. `"threshold"` keeps a trial when its
 #'   probability of validity exceeds `threshold`. `"probabilistic"` keeps it
 #'   with that probability, drawing once per trial.
