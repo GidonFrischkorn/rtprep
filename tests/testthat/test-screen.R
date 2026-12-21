@@ -795,7 +795,7 @@ test_that("the non-convergence warning counts groups, not fits", {
   expect_match(one, paste0("for ", failed, " of 4 fitted"), fixed = TRUE)
 })
 
-test_that("the non-convergence warning counts a group once when components fail in different groups", {
+test_that("a group counts once when components fail in different groups", {
   withr::local_seed(11)
   rt <- c(runif(60, 0.4, 0.9), runif(60, 1.5, 2.5), runif(60, 0.5, 2.0))
   by <- rep(1:3, each = 60)

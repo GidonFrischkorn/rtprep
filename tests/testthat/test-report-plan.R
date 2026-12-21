@@ -441,7 +441,7 @@ test_that("report() of a plan returns its text", {
   expect_identical(as.character(report::report(rep)), rep$text)
 })
 
-test_that("a call without the new arguments gives the 0.1.1 text, staged clause aside", {
+test_that("a call without the new arguments gives the 0.1.1 text, clause aside", {
   # typed from the output of 0.1.1 on rt_example; the harness of the 0.1.0
   # calls covers the same ground against the frozen fixtures
   d <- rt_example

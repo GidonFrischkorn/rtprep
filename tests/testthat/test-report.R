@@ -969,7 +969,7 @@ test_that("report_screening() says what it takes when given something else", {
   expect_s3_class(report_screening(scr), "rtprep_report")
 })
 
-test_that("the staged sentence has its clause when only some later stages estimate", {
+test_that("the staged sentence has its clause when some later stages estimate", {
   d <- rt_example
   text <- function(rule) {
     report_screening(rt_screen(d$rt, rule, .by = d$id))$text

@@ -233,7 +233,7 @@ test_that("'reasons' adds a column of zeros for a reason that is not there", {
   )
 })
 
-test_that("a missing reason is named, not reported as an argument with no default", {
+test_that("a missing reason is named", {
   expect_error(
     screen_counts(c(TRUE, FALSE), .by = 1:2),
     paste0(

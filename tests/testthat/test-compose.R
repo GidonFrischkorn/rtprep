@@ -315,7 +315,8 @@ test_that("the warning about withheld trials reaches the wrappers", {
     rt_keep(d$rt, staged, .by = d$id), "rule_then\\(\\) returned a probability"
   )
   expect_warning(
-    screen_fits(d$rt, staged, .by = d$id), "rule_then\\(\\) returned a probability"
+    screen_fits(d$rt, staged, .by = d$id),
+    "rule_then\\(\\) returned a probability"
   )
   expect_warning(
     screen_compare(d$rt, list(staged = staged), .by = d$id),
