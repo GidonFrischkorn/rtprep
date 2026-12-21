@@ -111,6 +111,10 @@
   are estimated, and `print()` of the rule follows. Numbers in a report are
   unchanged.
 
+* `rule_custom()` now says what went wrong when a per-trial argument called `f`
+  or `fu` is mistaken for the function: R matches the abbreviation to `fun`.
+  Name `fun` or choose another argument name. Calls that work are unchanged.
+
 # rtprep 0.2.0
 
 ## New features

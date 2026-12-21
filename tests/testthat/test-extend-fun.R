@@ -431,3 +431,35 @@ test_that("a fit column named like a bookkeeping column is rejected", {
     ".group", "n_trials", "n_dropped", "prop_dropped", "criterion"
   ))
 })
+
+# --- an argument named like the beginning of `fun` --------------------------
+
+test_that("rule_custom() names the cause when a per-trial argument is taken for fun", {
+  flag <- rep(c(TRUE, FALSE), length.out = 20)
+  cause <- paste0(
+    "'fun' must be a function. The argument named 'f' was taken for 'fun' ",
+    "because R matches abbreviated names; name the function 'fun = ' ",
+    "explicitly, or give the argument another name."
+  )
+  expect_error(
+    rule_custom("focus", function(rt, f) !f, f = flag, per_trial = "f"),
+    cause, fixed = TRUE
+  )
+  expect_error(
+    rule_custom("focus", function(rt, fu) !fu, fu = flag, per_trial = "fu"),
+    "The argument named 'fu' was taken for 'fun'", fixed = TRUE
+  )
+  # without such an argument the message is the one it always was
+  expect_error(rule_custom("focus", 3), "^'fun' must be a function\\.$")
+})
+
+test_that("a per-trial argument that does not collide with fun, or a fun named in the call, keeps working", {
+  flag <- rep(c(TRUE, FALSE), length.out = 20)
+  rt <- seq(0.3, 1.2, length.out = 20)
+  for (rule in list(
+    rule_custom("focus", function(rt, lost) !lost, lost = flag, per_trial = "lost"),
+    rule_custom("focus", fun = function(rt, f) !f, f = flag, per_trial = "f")
+  )) {
+    expect_identical(rt_screen(rt, rule)$.keep, !flag)
+  }
+})

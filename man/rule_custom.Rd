@@ -28,7 +28,11 @@ be named apart. Conventionally \code{"family(setting, setting)"}.}
 screening function receives" in \link{extending}; what it may return, under
 "What the screening function must return".}
 
-\item{...}{Named parameters stored on the rule and passed to \code{fun} by name.}
+\item{...}{Named parameters stored on the rule and passed to \code{fun} by name.
+R matches an argument named \code{f} or \code{fu} to \code{fun}, and one named \code{l}, \code{la}
+or \code{lab} to \code{label}, because both come before the dots; give a parameter
+another name, or name \verb{fun = } in the call. A call that would take a
+parameter for the function stops and says so.}
 
 \item{description}{A sentence saying what the rule does, shown by \code{print()}.}
 
@@ -98,6 +102,15 @@ screen_compare(
   list(fast = fast, mad = rule_mad(2.5)),
   .by = rt_example$id
 )
+
+# a flag recorded beside the response times is one value per trial, named
+# in `per_trial`; call it `lost`, not `f`, which R would take for `fun`
+off_task <- rep(c(FALSE, TRUE), length.out = nrow(rt_example))
+focus <- rule_custom(
+  "focus", function(rt, lost) !lost,
+  lost = off_task, per_trial = "lost"
+)
+table(rt_screen(rt_example$rt, focus)$.keep)
 
 }
 \seealso{
