@@ -728,6 +728,14 @@ rule_ez_support <- function(c_ndt = 1, refit = TRUE) {
 #' but a group whose fit ends elsewhere can keep other trials. Read a single
 #' group's ex-Gaussian parameters with that in mind.
 #'
+#' With the ex-Gaussian core, `attr(x, "fits")` also has `sigma_collapsed`. It is
+#' `TRUE` when the fitted `sigma` is at or below 0.01 seconds, the floor of the
+#' starting values, `FALSE` above it, and `NA` for a group whose fit did not
+#' converge. It reports a property of the fit; it does not say the fit is wrong,
+#' and it does not change any decision, probability or default. Inside a
+#' composite rule the column carries the component's prefix, as in
+#' `r2_sigma_collapsed`.
+#'
 #' When the EM does not converge, or a group has fewer than five trials inside
 #' the bounds, **nothing is flagged** and `attr(x, "fits")$converged` is
 #' `FALSE`. `rt_screen()` warns once for the whole call, naming how many groups
@@ -826,6 +834,11 @@ rule_ez_support <- function(c_ndt = 1, refit = TRUE) {
 #' vapply(c("exgaussian", "lognormal"), function(core) {
 #'   mean(!rt_screen(rt, rule_mixture(core))$.keep[guess])
 #' }, numeric(1))
+#'
+#' # a sample of identical response times has no spread to fit: its fitted sigma
+#' # stays at the floor of the starting values, a sample with spread does not
+#' screen_fits(rep(0.5, 30), rule_mixture("exgaussian"))$sigma_collapsed
+#' screen_fits(rt_example$rt, rule_mixture("exgaussian"))$sigma_collapsed
 #'
 #' @export
 rule_mixture <- function(

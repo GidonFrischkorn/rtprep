@@ -86,6 +86,12 @@
   `r_contaminated_simulation(generator = "rdm")` were integer when the drifts
   were given as integers. They are now double, like the other truth columns.
 
+* `screen_fits()` and `rt_screen()` report `sigma_collapsed` for the ex-Gaussian
+  mixture: `TRUE` when the fitted `sigma` is at or below 0.01 seconds, the floor
+  of the starting values, which a cell of identical response times returns. The
+  column reports; no decision, probability or default changes, and the
+  lognormal and inverse Gaussian tables are as before.
+
 # rtprep 0.2.0
 
 ## New features
