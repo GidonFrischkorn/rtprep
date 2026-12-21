@@ -147,6 +147,10 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
                       policy = c("threshold", "probabilistic"),
                       threshold = 0.5) {
   policy <- match.arg(policy)
+  .stopif(
+    missing(rule),
+    "'rule' is required: pass a rule object, e.g. from rule_sd()."
+  )
   .check_rt(rt, rule)
   .stopif(
     !inherits(rule, "rtprep_rule"),
@@ -521,11 +525,16 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
   ))
 
   # groups that were never fitted have NA here and belong in neither count
+  # a group counts once, however many components of a composite fitted it
   converged <- .fit_cols(fits, "converged")
-  fitted <- sum(vapply(converged, function(c) sum(!is.na(c)), integer(1)))
-  n_failed <- sum(vapply(
-    converged, function(c) sum(!c, na.rm = TRUE), integer(1)
-  ))
+  by_group <- function(test) {
+    if (length(converged) == 0L) {
+      return(0L)
+    }
+    sum(Reduce(`|`, lapply(converged, test)))
+  }
+  fitted <- by_group(function(c) !is.na(c))
+  n_failed <- by_group(function(c) c %in% FALSE)
   .warnif(n_failed > 0L, paste0(
     "The model fit did not converge for ", n_failed, " of ", fitted,
     " fitted group(s); those trials were all kept. ",

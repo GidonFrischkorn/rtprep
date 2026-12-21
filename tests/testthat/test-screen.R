@@ -744,3 +744,48 @@ test_that("a valid response is accepted silently, and a rule that reads it still
     "'response' must have the same length as 'rt'."
   )
 })
+
+test_that("a missing rule is named, not reported as an argument with no default", {
+  want <- "'rule' is required: pass a rule object, e.g. from rule_sd()."
+  expect_error(rt_screen(rt_example$rt), want, fixed = TRUE)
+  expect_error(rt_keep(rt_example$rt), want, fixed = TRUE)
+  expect_error(screen_fits(rt_example$rt), want, fixed = TRUE)
+  # naming the rule is not enough to trip it
+  expect_s3_class(rt_screen(rt_example$rt, rule = rule_sd(2.5)), "rtprep_screen")
+})
+
+test_that("the non-convergence warning counts groups, not the fits of a composite", {
+  d <- rt_example
+  count_text <- function(rule) {
+    msgs <- character(0)
+    withCallingHandlers(
+      rt_screen(d$rt, rule, .by = d$id),
+      warning = function(w) {
+        msgs <<- c(msgs, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      }
+    )
+    grep("did not converge", msgs, value = TRUE)
+  }
+  both <- count_text(rule_all(
+    rule_mixture("exgaussian", maxit = 2), rule_mixture("lognormal", maxit = 2)
+  ))
+  expect_equal(
+    both,
+    paste0(
+      "The model fit did not converge for 4 of 4 fitted group(s); those ",
+      "trials were all kept. See attr(x, \"fits\") for which."
+    )
+  )
+  # one component failing in some groups of four counts those groups once
+  one <- count_text(rule_all(
+    rule_mixture("lognormal", maxit = 2), rule_sd(2.5)
+  ))
+  expect_match(one, "for [0-4] of 4 fitted group\\(s\\)")
+  fits <- suppressWarnings(screen_fits(
+    d$rt, rule_all(rule_mixture("lognormal", maxit = 2), rule_sd(2.5)),
+    .by = d$id
+  ))
+  failed <- sum(!fits$r1_converged, na.rm = TRUE)
+  expect_match(one, paste0("for ", failed, " of 4 fitted"), fixed = TRUE)
+})
