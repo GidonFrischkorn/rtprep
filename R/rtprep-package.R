@@ -74,9 +74,10 @@
 #'     delayed by something outside the task, one made without using the
 #'     evidence. The word is used for the *trial*, not for the statistical
 #'     criterion that might catch it; "outlier" is kept for the criterion and
-#'     for literature that uses it that way. `rtprep` names three processes,
+#'     for literature that uses it that way. `rtprep` names four processes,
 #'     and [r_contaminated()] generates each: **leading-edge anticipations**,
-#'     **delayed start-ups**, and **informationless responses**.}
+#'     **delayed start-ups**, **informationless responses** and **fast
+#'     guesses**.}
 #'   \item{Leading edge}{The fast rising flank of a response time
 #'     distribution, the short climb from the fastest response to the mode. It
 #'     matters because a right-skewed distribution has almost no mass there, so

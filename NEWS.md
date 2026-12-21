@@ -2,6 +2,15 @@
 
 ## New features
 
+* `r_contaminated()` has a new process, `process = "fast_guess"`: responses made
+  without processing the stimulus, at a time drawn from a normal distribution
+  whose mean and SD you give (`guess_mean`, `guess_sd`), with a settable
+  accuracy (`guess_accuracy`, chance by default). It can be named in `mix` and
+  passed through `r_contaminated_simulation()`. A `mix` that names `fast_guess`
+  has to name all four processes. The messages for an invalid `process`, for
+  `mix` and for an unknown argument of `r_contaminated_simulation()` now list
+  the new names. No existing call changes.
+
 * New `accuracy_by_rt()` returns the number of correct and error responses and the
   accuracy in each of several response time bins, for every cell in one call. The
   bins are quantile bins cut within each cell, so every trial with a response time

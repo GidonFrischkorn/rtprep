@@ -226,6 +226,72 @@ test_that("the study generator hands a named mix on by name", {
   expect_true(all(sim$process[sim$contaminant] == "delay"))
 })
 
+test_that("the study generator hands the fast-guess arguments on", {
+  withr::local_seed(14)
+  sim <- R(4, 400,
+    process = "fast_guess", rate = 0.4,
+    guess_mean = 0.262, guess_sd = 0.051, guess_accuracy = 0.9
+  )
+  expect_setequal(unique(sim$process), c("clean", "fast_guess"))
+  g <- sim[sim$process == "fast_guess", ]
+  k <- nrow(g)
+  # five standard errors of a mean, an SD and a share from k guesses
+  expect_lt(abs(mean(g$rt) - 0.262), 5 * 0.051 / sqrt(k))
+  expect_lt(abs(stats::sd(g$rt) - 0.051), 5 * 0.051 / sqrt(2 * k))
+  expect_lt(abs(mean(g$response) - 0.9), 5 * sqrt(0.9 * 0.1 / k))
+
+  # a named mix of four reaches it too
+  withr::local_seed(15)
+  sim <- R(3, 100,
+    process = "mixed", rate = 0.5,
+    mix = c(fast_guess = 1, delay = 0, leading_edge = 0, informationless = 0),
+    guess_mean = 0.262, guess_sd = 0.051
+  )
+  expect_true(all(sim$process[sim$contaminant] == "fast_guess"))
+})
+
+test_that("a cell that cannot draw fast guesses is named", {
+  err <- tryCatch(
+    R(2, 5, process = "fast_guess"),
+    error = function(e) conditionMessage(e)
+  )
+  expect_match(err, "participant p1", fixed = TRUE)
+  expect_match(err, "'guess_mean' and 'guess_sd' must be given", fixed = TRUE)
+  err <- tryCatch(
+    R(2, 5,
+      process = "fast_guess", guess_mean = 0.26, guess_sd = 0.05,
+      conditions = list(a = list(), b = list()), guess_accuracy = 2
+    ),
+    error = function(e) conditionMessage(e)
+  )
+  expect_match(err, "participant p1 in condition a", fixed = TRUE)
+  expect_match(err, "'guess_accuracy' must be a single number", fixed = TRUE)
+})
+
+test_that("the study generator's messages list the arguments it passes on", {
+  passed <- paste0(
+    "process, st0, anticipation_anchor, anticipation_depth, delay_min, ",
+    "delay_max, lapse_prop, mix, dt, guess_mean, guess_sd, guess_accuracy"
+  )
+  expect_error(
+    R(3, 5, foo = 1),
+    paste0("Arguments passed on to r_contaminated() are ", passed, "."),
+    fixed = TRUE
+  )
+  expect_error(
+    R(3, 5, NULL, 0.05, list(), "ddm", "delay"),
+    paste0("only ", passed, " are passed on to r_contaminated()."),
+    fixed = TRUE
+  )
+  expect_error(
+    R(2, 5, process = "x"),
+    paste0(
+      "participant p1: .*leading_edge\\W+delay\\W+informationless\\W+",
+      "fast_guess\\W+mixed"
+    )
+  )
+})
+
 test_that("a condition shift moves the data the stated way", {
   withr::local_seed(10)
   sim <- R(10, 100,
