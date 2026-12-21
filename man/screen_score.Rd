@@ -62,21 +62,21 @@ without clean trials;
 \item \code{j}: \code{sensitivity + specificity - 1}, \code{NA} if either is \code{NA}.
 }
 
-\code{n_trials}, \code{n_dropped}, \code{prop_dropped} and \code{n_missing} have the meaning
-and the values of the same columns of \code{\link[=screen_counts]{screen_counts()}} on the same
-screen. The four counts add up to \code{n_trials}.
+\code{n_trials}, \code{n_dropped}, \code{prop_dropped} and \code{n_missing} have, in the
+cell's row, the meaning and the values of the same columns of
+\code{\link[=screen_counts]{screen_counts()}} on the same screen. The four counts add up to \code{n_trials}.
 }
 \description{
 How many contaminants and how many clean trials a screen dropped and kept,
 and the sensitivity, the specificity and their combination \code{j}, from the
 two columns of \code{\link[=rt_screen]{rt_screen()}} that survive \code{dplyr::mutate()} and the label
-that generated data carry. It needs generated data, such as
+that generated data carries. It needs generated data, such as
 \code{\link[=r_contaminated]{r_contaminated()}} returns, because real data carries no label: the
 function counts, it does not classify, and it recommends no rule.
 }
 \details{
-The drop rate stands in the same row as \code{j} and is the one
-\code{\link[=screen_counts]{screen_counts()}} reports. Trials without a response time are left out of
+The drop rate stands in the same row as \code{j} and, in the cell's row, is the
+one \code{\link[=screen_counts]{screen_counts()}} reports. Trials without a response time are left out of
 the counts and reported in \code{n_missing}. A trial dropped without a
 classification, such as \code{"not_fitted"} from \code{\link[=rule_residual]{rule_residual()}}, counts as
 dropped. Under \code{policy = "probabilistic"}, \code{keep} is one random draw, and
@@ -90,7 +90,8 @@ by_cell <- rt_example[c("id", "condition")]
 perfect <- rt_screen(rt_example$rt, rule_oracle(truth))
 screen_score(perfect$.keep, perfect$.reason, truth)
 
-# no exclusion keeps everything; by process, each row is one process
+# no exclusion keeps everything; the first row, NA, scores all contaminants;
+# each other row scores one process
 untouched <- rt_screen(rt_example$rt, rule_none())
 screen_score(
   untouched$.keep, untouched$.reason, truth,

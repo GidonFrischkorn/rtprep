@@ -15,7 +15,7 @@ reason11 <- c(
   "too_fast", NA, NA, NA, NA
 )
 
-# the same ten trials with two trials without a response time added
+# ten trials with two trials without a response time added
 keep12 <- c(
   FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, TRUE, TRUE, TRUE, TRUE, FALSE, FALSE
 )
@@ -111,16 +111,64 @@ test_that("screen_score() by process gives each process its own sensitivity", {
 })
 
 test_that("a factor of processes scores like a character vector", {
+  # levels in an order that is not alphabetical, so the row order cannot
+  # follow them
+  levels <- c("lapse", "delay", "fast_guess", "clean")
+  out <- screen_score(
+    keep11, reason11, truth11, process = factor(process11, levels = levels)
+  )
+
+  expect_identical(out$process, c(NA, "delay", "fast_guess", "lapse"))
   expect_identical(
-    screen_score(keep11, reason11, truth11, process = factor(process11)),
-    screen_score(keep11, reason11, truth11, process = process11)
+    out, screen_score(keep11, reason11, truth11, process = process11)
   )
 })
 
-test_that("a process name the package does not have gets its own row", {
-  out <- screen_score(keep11, reason11, truth11, process = process11)
+test_that("a factor reason and an all-NA logical reason are accepted", {
+  expect_identical(
+    screen_score(keep12, factor(reason12), truth12),
+    screen_score(keep12, reason12, truth12)
+  )
+  out <- screen_score(c(TRUE, TRUE), c(NA, NA), c(TRUE, FALSE))
 
-  expect_true("fast_guess" %in% out$process)
+  expect_identical(out$n_trials, 2L)
+  expect_identical(out$n_contaminants_kept, 1L)
+})
+
+test_that("a cell of clean trials gets one row when a process is given", {
+  out <- screen_score(
+    c(TRUE, FALSE, TRUE), c(NA, "too_fast", NA), c(FALSE, FALSE, FALSE),
+    process = c("clean", "clean", "clean"),
+    .by = c("a", "a", "a")
+  )
+
+  expect_identical(nrow(out), 1L)
+  expect_identical(out$process, NA_character_)
+  expect_identical(out$n_clean_kept, 2L)
+  expect_identical(out$sensitivity, NA_real_)
+})
+
+test_that("input of length 0 gives what screen_counts() gives", {
+  none <- screen_score(logical(0), character(0), logical(0))
+  by_none <- screen_score(
+    logical(0), character(0), logical(0), .by = character(0)
+  )
+  shared <- c("n_trials", "n_dropped", "prop_dropped", "n_missing")
+
+  expect_identical(nrow(none), 1L)
+  expect_identical(none$n_trials, 0L)
+  expect_identical(none$specificity, NA_real_)
+  expect_identical(nrow(by_none), 0L)
+  expect_identical(
+    by_none[c(".group", shared)],
+    screen_counts(
+      logical(0), character(0), .by = character(0)
+    )[c(".group", shared)]
+  )
+  expect_identical(
+    names(by_none),
+    names(screen_score(keep11, reason11, truth11, .by = rep("a", 11)))
+  )
 })
 
 test_that("truth may be 0 and 1, as rule_oracle() accepts", {

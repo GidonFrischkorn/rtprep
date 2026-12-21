@@ -69,7 +69,7 @@
 #'
 #' @seealso [rt_screen()] for the columns it takes, [screen_fits()] for the
 #'   rule's fitted values per cell, [report_screening()] for the table in
-#'   prose, [screen_score()] for the same counts scored against known truth.
+#'   prose, [screen_score()] to score a screen against known truth.
 #'
 #' @examples
 #' scr <- rt_screen(
@@ -180,13 +180,13 @@ screen_counts <- function(keep, reason, .by = NULL, reasons = NULL) {
 #' How many contaminants and how many clean trials a screen dropped and kept,
 #' and the sensitivity, the specificity and their combination `j`, from the
 #' two columns of [rt_screen()] that survive `dplyr::mutate()` and the label
-#' that generated data carry. It needs generated data, such as
+#' that generated data carries. It needs generated data, such as
 #' [r_contaminated()] returns, because real data carries no label: the
 #' function counts, it does not classify, and it recommends no rule.
 #'
 #' @details
-#' The drop rate stands in the same row as `j` and is the one
-#' [screen_counts()] reports. Trials without a response time are left out of
+#' The drop rate stands in the same row as `j` and, in the cell's row, is the
+#' one [screen_counts()] reports. Trials without a response time are left out of
 #' the counts and reported in `n_missing`. A trial dropped without a
 #' classification, such as `"not_fitted"` from [rule_residual()], counts as
 #' dropped. Under `policy = "probabilistic"`, `keep` is one random draw, and
@@ -242,9 +242,9 @@ screen_counts <- function(keep, reason, .by = NULL, reasons = NULL) {
 #'     without clean trials;
 #'   * `j`: `sensitivity + specificity - 1`, `NA` if either is `NA`.
 #'
-#'   `n_trials`, `n_dropped`, `prop_dropped` and `n_missing` have the meaning
-#'   and the values of the same columns of [screen_counts()] on the same
-#'   screen. The four counts add up to `n_trials`.
+#'   `n_trials`, `n_dropped`, `prop_dropped` and `n_missing` have, in the
+#'   cell's row, the meaning and the values of the same columns of
+#'   [screen_counts()] on the same screen. The four counts add up to `n_trials`.
 #'
 #' @seealso [rt_screen()] for the columns it takes, [screen_counts()] for the
 #'   exclusion counts without truth, [rule_oracle()] for perfect exclusion,
@@ -259,7 +259,8 @@ screen_counts <- function(keep, reason, .by = NULL, reasons = NULL) {
 #' perfect <- rt_screen(rt_example$rt, rule_oracle(truth))
 #' screen_score(perfect$.keep, perfect$.reason, truth)
 #'
-#' # no exclusion keeps everything; by process, each row is one process
+#' # no exclusion keeps everything; the first row, NA, scores all contaminants;
+#' # each other row scores one process
 #' untouched <- rt_screen(rt_example$rt, rule_none())
 #' screen_score(
 #'   untouched$.keep, untouched$.reason, truth,
@@ -361,16 +362,12 @@ screen_score <- function(keep, reason, truth, process = NULL, .by = NULL) {
       hit, sum(t & k), sum(!t & !k), sum(!t & k), sens, spec, sens + spec - 1
     )
   }
-  rows <- list()
-  cell_of_row <- integer(0)
-  label <- character(0)
-  for (i in seq_along(index$cells)) {
-    idx <- index$cells[[i]]
+  per_cell <- lapply(index$cells, function(idx) {
     k <- keep[idx]
     r <- reason[idx]
     t <- truth[idx]
-    rows <- c(rows, list(tally(k, r, t)))
-    label <- c(label, NA_character_)
+    rows <- list(tally(k, r, t))
+    label <- NA_character_
     if (!is.null(process)) {
       p <- process[idx]
       for (name in sort(unique(p[t]))) {
@@ -379,10 +376,15 @@ screen_score <- function(keep, reason, truth, process = NULL, .by = NULL) {
         label <- c(label, name)
       }
     }
-    cell_of_row <- c(cell_of_row, rep(i, length(rows) - length(cell_of_row)))
-  }
+    list(rows = rows, label = label)
+  })
+  rows <- unlist(lapply(per_cell, `[[`, "rows"), recursive = FALSE)
+  label <- as.character(unlist(lapply(per_cell, `[[`, "label")))
+  cell_of_row <- rep(
+    seq_along(per_cell), vapply(per_cell, function(x) length(x$label), 1L)
+  )
   values <- matrix(
-    unlist(rows), ncol = length(columns), byrow = TRUE
+    as.numeric(unlist(rows)), ncol = length(columns), byrow = TRUE
   )
   counts <- lapply(seq_along(columns), function(j) {
     if (j %in% c(3L, 9L, 10L, 11L)) values[, j] else as.integer(values[, j])
@@ -391,6 +393,6 @@ screen_score <- function(keep, reason, truth, process = NULL, .by = NULL) {
   keys <- lapply(index$keys, function(key) key[cell_of_row])
   structure(
     c(keys, if (!is.null(process)) list(process = label), counts),
-    class = "data.frame", row.names = seq_along(rows)
+    class = "data.frame", row.names = seq_along(cell_of_row)
   )
 }

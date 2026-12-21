@@ -93,5 +93,5 @@ screen_counts(scr$.keep, scr$.reason, reasons = "outliers")
 \seealso{
 \code{\link[=rt_screen]{rt_screen()}} for the columns it takes, \code{\link[=screen_fits]{screen_fits()}} for the
 rule's fitted values per cell, \code{\link[=report_screening]{report_screening()}} for the table in
-prose, \code{\link[=screen_score]{screen_score()}} for the same counts scored against known truth.
+prose, \code{\link[=screen_score]{screen_score()}} to score a screen against known truth.
 }
