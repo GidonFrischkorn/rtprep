@@ -929,8 +929,9 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     # One reason accounting for every exclusion is the common case, and the
     # partitive form reads as though something else was going on.
     all_one <- length(reasons) == 1L && identical(sum(reasons), num$n_excluded)
-    out$reasons <- if (all_one && num$n_excluded == 1L &&
-                       names(reasons) %in% names(label)) {
+    # a lone exclusion is singular only under a reason the package words
+    lone <- all_one && num$n_excluded == 1L && names(reasons) %in% names(label)
+    out$reasons <- if (lone) {
       paste0("The exclusion was ", named(names(reasons), 1L), ".")
     } else if (all_one) {
       paste0("All the exclusions were ", named(names(reasons)), ".")
