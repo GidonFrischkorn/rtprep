@@ -43,7 +43,7 @@ A composite is a rule, so it goes wherever a rule goes: \code{\link[=rt_screen]{
 \code{rule_all()} keeps a trial only when every component keeps it, so the trials
 it removes are the \emph{union} of what the components remove. \code{rule_any()} keeps
 a trial that any component keeps, so it removes only the \emph{intersection}.
-\code{rule_then()} runs the components in order, each estimated on the trials the
+\code{rule_then()} runs the components in order, each stage seeing the trials the
 previous ones left.
 }
 \section{Which one you want}{

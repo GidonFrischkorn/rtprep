@@ -10,7 +10,7 @@
 #' `rule_all()` keeps a trial only when every component keeps it, so the trials
 #' it removes are the *union* of what the components remove. `rule_any()` keeps
 #' a trial that any component keeps, so it removes only the *intersection*.
-#' `rule_then()` runs the components in order, each estimated on the trials the
+#' `rule_then()` runs the components in order, each stage seeing the trials the
 #' previous ones left.
 #'
 #' @section Which one you want:
@@ -175,10 +175,8 @@ rule_then <- function(..., threshold = 0.5) {
     all = "Exclude a trial that any of these rules excludes:",
     any = "Exclude a trial that all of these rules exclude:",
     then = paste0(
-      "Apply in order, each ",
-      if (.fitted_outside(x)) "to" else "estimated on",
-      " the trials the last one left (stage threshold ", .fmt(x$threshold),
-      "):"
+      "Apply in order, each stage seeing the trials the last one left ",
+      "(stage threshold ", .fmt(x$threshold), "):"
     )
   )
   parts <- vapply(

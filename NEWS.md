@@ -106,6 +106,11 @@
   accuracy, also for a rule that does not read it. The screen itself is
   unchanged.
 
+* `report_screening()` no longer says that a cutoff in `rule_then()` is
+  estimated on the trials earlier stages left; it says so only for criteria that
+  are estimated, and `print()` of the rule follows. Numbers in a report are
+  unchanged.
+
 # rtprep 0.2.0
 
 ## New features

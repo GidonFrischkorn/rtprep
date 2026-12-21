@@ -371,6 +371,34 @@ bibtex_now <- function(bib) {
   bib
 }
 
+# Declared change of the sentence for staged rules: 0.1.0 said every stage was
+# estimated on the trials the earlier stages left, and the print description
+# said each stage was.
+staged_print_now <- function(lines) {
+  now <- sub(
+    "each estimated on the trials the last one left",
+    "each stage seeing the trials the last one left",
+    lines,
+    fixed = TRUE
+  )
+  stopifnot(!identical(now, lines))
+  now
+}
+
+staged_phrase_now <- function(text) {
+  now <- sub(
+    ", each stage estimated on the trials the previous stages left",
+    paste0(
+      ", with every criterion that is estimated computed on the trials the ",
+      "previous stages left"
+    ),
+    text,
+    fixed = TRUE
+  )
+  stopifnot(!identical(now, text))
+  now
+}
+
 hybrid_phrase_now <- function(text) {
   now <- sub(
     "the hybrid of the moving and modified recursive criteria of Van Selst",
@@ -391,6 +419,9 @@ test_that("rules built by 0.1.0 print as they did", {
     then <- o$prints[[nm]]
     if (nm == "recursive_hybrid") {
       then <- hybrid_print_now(then)
+    }
+    if (nm == "compose_then") {
+      then <- staged_print_now(then)
     }
     expect_identical(
       utils::capture.output(print(o$rules[[nm]])), then,
@@ -415,6 +446,9 @@ test_that("screens saved by 0.1.0 report as they did", {
     # phrase, since a saved rule carries no wording of its own
     if (nm == "recursive_hybrid") {
       then$text <- hybrid_phrase_now(then$text)
+    }
+    if (nm == "compose_then") {
+      then$text <- staged_phrase_now(then$text)
     }
     expect_identical(rep$text, then$text, info = nm)
     expect_identical(rep$references, then$references, info = nm)
@@ -452,6 +486,9 @@ test_that("a rule built by 0.1.0 screens the way it did", {
     }
     if (nm == "recursive_hybrid") {
       then <- hybrid_phrase_now(then)
+    }
+    if (nm == "compose_then") {
+      then <- staged_phrase_now(then)
     }
     expect_identical(report_screening(got)$text, then, info = nm)
   }

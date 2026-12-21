@@ -29,7 +29,9 @@
     ),
     then = paste0(
       parts[1L], " followed by ", .join_prose(parts[-1L], "then"),
-      if (!.fitted_outside(x)) ", estimated on the survivors"
+      if (.later_stage_estimates(x)) {
+        ", with its estimated criteria computed on the survivors"
+      }
     )
   )
 }
@@ -78,15 +80,21 @@
       },
       " stages: ", parts[1L], ", then ",
       paste(parts[-1L], collapse = ", then "),
-      # a criterion fixed outside the screen was not estimated on them
-      if (!.fitted_outside(x)) {
+      if (.later_stage_estimates(x)) {
         paste0(
-          ", each stage estimated on the trials the previous stages ",
-          if (future) "leave" else "left"
+          ", with every criterion that is estimated computed on the trials ",
+          "the previous stages ", if (future) "leave" else "left"
         )
       }
     )
   )
+}
+
+# The first stage sees every trial, so the clause about estimating on what the
+# earlier stages left is true only when a later stage estimates something; a
+# criterion fixed outside the screen was not estimated on them.
+.later_stage_estimates <- function(x) {
+  !.fitted_outside(x) && any(vapply(x$rules[-1L], .estimates_per_group, NA))
 }
 
 .component_phrases <- function(x, depth) {
