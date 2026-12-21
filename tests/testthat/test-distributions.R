@@ -177,7 +177,7 @@ test_that("the starting values for each distribution are usable", {
 test_that("the densities agree with bmm's", {
   # reaches into bmm internals: a bmm release must surface in CI, not on CRAN
   skip_on_cran()
-  skip_if_not_installed("bmm")
+  skip_if_bmm_lacks("dexgauss", "dinvgauss")
   grid <- c(0.15, 0.3, 0.45, 0.7, 1.2, 3.0)
 
   expect_equal(
@@ -197,7 +197,7 @@ test_that("the densities agree with bmm's", {
 test_that("the starting values and moments agree with bmm's", {
   # reaches into bmm internals: a bmm release must surface in CI, not on CRAN
   skip_on_cran()
-  skip_if_not_installed("bmm")
+  skip_if_bmm_lacks(".init_dist_params", ".dist_moments")
   withr::local_seed(5)
   x <- .rexgauss(300, 0.4, 0.05, 0.15)
 

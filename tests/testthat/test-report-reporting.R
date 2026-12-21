@@ -301,7 +301,6 @@ test_that("the table adds up to the paragraph's totals", {
 })
 
 test_that("the table feeds the table functions as it is", {
-  skip_on_cran()
   scr <- small_screen()
   tab <- report_screening(scr, groups = small_groups, table_by = "cond")$table
   skip_if_not_installed("knitr")

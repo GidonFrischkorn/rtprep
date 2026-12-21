@@ -4,7 +4,7 @@
 
 guessing_fixture <- function(fast_accuracy = 0.5, n_fast = 40, n_slow = 160,
                              seed = 101) {
-  set.seed(seed)
+  withr::local_seed(seed, .local_envir = parent.frame())
   rt <- c(runif(n_fast, 0.12, 0.24), stats::rgamma(n_slow, 5, 10) + 0.35)
   response <- c(
     rbinom(n_fast, 1, fast_accuracy), rbinom(n_slow, 1, 0.88)
@@ -241,7 +241,7 @@ test_that("a screening rule's output drops straight in", {
 test_that("check_guessing() matches bmm::validate_fast_guesses()", {
   # reaches into bmm internals: a bmm release must surface in CI, not on CRAN
   skip_on_cran()
-  skip_if_not_installed("bmm")
+  skip_if_bmm_lacks("validate_fast_guesses")
   d <- guessing_fixture()
 
   for (type in c("quantile", "absolute")) {

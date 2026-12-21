@@ -231,8 +231,8 @@ test_that("matched generators agree on the EZ statistics, differ at the edge", {
   lab <- sprintf("relative variance error %.3f", rel_var)
   expect_gt(rel_var, -0.03, label = lab)
   expect_lt(rel_var, 0.19, label = lab)
-  # disagreement where the shape lives: the leading edge (cf. the handoff's
-  # Q15 table -- q05/q10 carry the generator difference at 5-9x the MCSE)
+  # the generators differ where the shape lives, the leading edge: the 5% and
+  # 10% quantiles of correct responses
   q_d <- stats::quantile(dd$rt[dd$response == 1L], c(.05, .10))
   q_r <- stats::quantile(dr$rt[dr$response == 1L], c(.05, .10))
   expect_gt(max(abs(q_d - q_r)), 0.025)
@@ -343,7 +343,7 @@ test_that("delayed start-ups shift genuine trials by the stated window", {
 test_that("leading-edge anticipations anchor to the observed clean minimum", {
   withr::local_seed(113)
   d <- r_contaminated(
-    2000,
+    2e4,
     generator = "ddm", process = "leading_edge", rate = 0.15,
     par = list(drift = 1.5, bound = 1.2, ndt = 0.30),
     anticipation_depth = 0.5
@@ -354,19 +354,29 @@ test_that("leading-edge anticipations anchor to the observed clean minimum", {
   # observed clean minimum
   expect_gte(min(ant), 0.5 * clean_min - 1e-9)
   expect_lte(max(ant), 1.5 * clean_min + 1e-9)
-  # chance accuracy
-  expect_equal(mean(d$response[d$contaminant]), 0.5, tolerance = 0.07)
+  # chance accuracy: each anticipation is a fair coin. 200 seeds at n = 2e4
+  # (about 3000 anticipations): share - 0.5 is +0.0005 +- 0.0092 (range -0.026
+  # to +0.036). The band is symmetric and holds that range with room; it
+  # fails a share of 0.6.
+  share_err <- mean(d$response[d$contaminant]) - 0.5
+  lab <- sprintf("share of correct anticipations - 0.5 = %.4f", share_err)
+  expect_lt(abs(share_err), 0.05, label = lab)
 })
 
 test_that("informationless responses are at chance but not runaway slow", {
   withr::local_seed(114)
   d <- r_contaminated(
-    3000,
+    3e4,
     generator = "rdm", process = "informationless", rate = 0.3,
     par = list(drift = c(3, 1.5), bound = 1.5, ndt = 0.30),
     lapse_prop = 0
   )
-  expect_equal(mean(d$response[d$contaminant]), 0.5, tolerance = 0.04)
+  # 200 seeds at n = 3e4 (about 9000 informationless trials): share - 0.5 is
+  # +0.0001 +- 0.0051 (range -0.015 to +0.017). The band is symmetric and holds
+  # that range with room; it fails a share of 0.6.
+  share_err <- mean(d$response[d$contaminant]) - 0.5
+  lab <- sprintf("share of correct lapses - 0.5 = %.4f", share_err)
+  expect_lt(abs(share_err), 0.025, label = lab)
   expect_lt(
     mean(d$rt[d$contaminant]),
     3 * mean(d$rt[!d$contaminant])
