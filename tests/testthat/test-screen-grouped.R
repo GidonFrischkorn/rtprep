@@ -3,7 +3,7 @@
 # The two limit tests are the rule's characterising properties.
 
 grouped_data <- function(seed = 21) {
-  set.seed(seed)
+  withr::local_seed(seed, .local_envir = parent.frame())
   do.call(rbind, lapply(1:12, function(i) {
     x <- r_contaminated(
       sample(c(30, 80, 200), 1),
