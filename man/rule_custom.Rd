@@ -31,8 +31,8 @@ screening function receives" in \link{extending}; what it may return, under
 \item{...}{Named parameters stored on the rule and passed to \code{fun} by name.
 R matches an argument named \code{f} or \code{fu} to \code{fun}, and one named \code{l}, \code{la}
 or \code{lab} to \code{label}, because both come before the dots; give a parameter
-another name, or name \verb{fun = } in the call. A call that would take a
-parameter for the function stops and says so.}
+another name, or name \verb{fun = } and \verb{label = } in the call. A call that
+would take a parameter for the function stops and says so.}
 
 \item{description}{A sentence saying what the rule does, shown by \code{print()}.}
 

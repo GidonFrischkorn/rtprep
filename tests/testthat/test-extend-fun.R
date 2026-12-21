@@ -465,3 +465,25 @@ test_that("a per-trial argument that does not collide keeps working", {
     expect_identical(rt_screen(rt, rule)$.keep, !flag)
   }
 })
+
+test_that("an argument taken for label keeps the message that names label", {
+  flag <- rep(c(TRUE, FALSE), length.out = 20)
+  for (nm in c("l", "la", "lab")) {
+    expect_error(
+      do.call(
+        rule_custom,
+        c(list(function(rt, x) !x, x = flag), stats::setNames(list(flag), nm))
+      ),
+      "'label' must be a single non-empty string.", fixed = TRUE, info = nm
+    )
+  }
+  expect_error(
+    rule_custom("focus", function(rt, lab) !lab, lab = flag, per_trial = "lab"),
+    "'label' must be a single non-empty string.", fixed = TRUE
+  )
+  # naming both arguments fixes the call
+  ok <- rule_custom(
+    label = "focus", fun = function(rt, l) !l, l = flag, per_trial = "l"
+  )
+  expect_identical(rt_screen(seq(0.3, 1.2, length.out = 20), ok)$.keep, !flag)
+})

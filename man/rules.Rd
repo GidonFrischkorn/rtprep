@@ -487,8 +487,10 @@ vapply(c("exgaussian", "lognormal"), function(core) {
 }, numeric(1))
 
 # a sample of identical response times has no spread to fit: its fitted sigma
-# stays at the floor of the starting values, a sample with spread does not
+# stays at the floor of the starting values
 screen_fits(rep(0.5, 30), rule_mixture("exgaussian"))$sigma_collapsed
+
+# a sample with spread, here rt_example pooled, ends above it
 screen_fits(rt_example$rt, rule_mixture("exgaussian"))$sigma_collapsed
 
 rule_none()

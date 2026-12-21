@@ -447,8 +447,8 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
 #' @param ... Named parameters stored on the rule and passed to `fun` by name.
 #'   R matches an argument named `f` or `fu` to `fun`, and one named `l`, `la`
 #'   or `lab` to `label`, because both come before the dots; give a parameter
-#'   another name, or name `fun = ` in the call. A call that would take a
-#'   parameter for the function stops and says so.
+#'   another name, or name `fun = ` and `label = ` in the call. A call that
+#'   would take a parameter for the function stops and says so.
 #' @inheritParams new_rule
 #' @param subclass The rule family, for the rare case of wanting a class to hang
 #'   a method on later. The default is shared by every `rule_custom()` rule,
@@ -501,6 +501,9 @@ rule_custom <- function(label, fun, ..., description = NULL,
     missing(fun),
     "'fun' is required: rule_custom() takes the screening function itself."
   )
+  # checked first so that `l = ` and `lab = `, which partially match `label`,
+  # keep the message that names it
+  .check_string(label, "label")
   # `f = ` and `fu = ` partially match `fun`, which comes before the dots, so
   # the function itself ends up unnamed in them
   if (!is.null(fun) && !is.function(fun)) {
@@ -518,7 +521,7 @@ rule_custom <- function(label, fun, ..., description = NULL,
     )
   }
   new_rule(
-    subclass, label, ...,
+    subclass, label = label, ...,
     fun = fun, description = description, phrase = phrase,
     references = references, estimates = estimates, reason = reason,
     needs_response = needs_response, per_trial = per_trial, grouped = grouped
