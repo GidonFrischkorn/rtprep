@@ -132,6 +132,23 @@ test_that("the quiet period ends", {
   expect_identical(n, 2L)
 })
 
+test_that("ez_ddm() warns inside the quiet period of a warned screen", {
+  withr::local_options(rtprep.unit_warning_interval = 60)
+  .unit_state$data <- NULL
+  .unit_state$ez_ddm <- NULL
+  w <- unit_warnings({
+    rt_screen(rt_ms, rule_none())
+    ez_ddm(533, 62000, 0.9, 100)
+  })
+  expect_length(w, 2L)
+  expect_match(conditionMessage(w[[2]]), "divide 'mean_rt' by 1000",
+    fixed = TRUE
+  )
+  # its own mistake is still quiet when it repeats within the period
+  expect_length(unit_warnings(ez_ddm(533, 62000, 0.9, 100)), 0L)
+  expect_length(unit_warnings(rt_screen(rt_ms, rule_none())), 0L)
+})
+
 test_that("the class silences the unit warning and nothing else", {
   expect_no_warning(
     suppressWarnings(rt_screen(rt_ms, rule_none()),

@@ -61,6 +61,11 @@
   screen_participants(); counts describe the rows held)". It no longer shows
   "0 criteria", a stray colon line, or a doubled number of participants.
 
+* `ez_ddm()` now warns about `mean_rt` in milliseconds even within a few seconds
+  of a unit warning from `rt_screen()`; before, that second mistake was silent.
+  Repeating the same call still warns once per period, as the help of
+  `rt_screen()` describes.
+
 * The columns `true_drift_correct` and `true_drift_error` of
   `r_contaminated_simulation(generator = "rdm")` were integer when the drifts
   were given as integers. They are now double, like the other truth columns.
