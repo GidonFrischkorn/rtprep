@@ -230,7 +230,7 @@ rule_sd <- function(n_sd = 2.5, center = c("mean", "median"),
   .check_scalar(n_sd, "n_sd", lower = 0, incl_lower = FALSE)
   center <- match.arg(center)
   scale <- match.arg(scale)
-  transform <- match.arg(transform)
+  transform <- .match_choice(transform)
 
   new_rule(
     "sd",
@@ -308,7 +308,7 @@ rule_sd <- function(n_sd = 2.5, center = c("mean", "median"),
 rule_mad <- function(n_mad = 2.5, transform = c("none", "log", "inverse")) {
   rule_sd(
     n_mad,
-    center = "median", scale = "mad", transform = match.arg(transform)
+    center = "median", scale = "mad", transform = .match_choice(transform)
   )
 }
 
@@ -351,7 +351,7 @@ rule_mad <- function(n_mad = 2.5, transform = c("none", "log", "inverse")) {
 #' @export
 rule_iqr <- function(k = 1.5, transform = c("none", "log", "inverse")) {
   .check_scalar(k, "k", lower = 0, incl_lower = FALSE)
-  transform <- match.arg(transform)
+  transform <- .match_choice(transform)
 
   new_rule(
     "iqr",

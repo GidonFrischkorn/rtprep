@@ -295,7 +295,10 @@ test_that("a key that pandoc cannot read is an error that names it", {
   scr <- rt_screen(rt_example$rt, own)
   expect_error(report_screening(scr, citations = "pandoc"), "'my key'")
   expect_match(report_screening(own)$text, "Doe (2020)", fixed = TRUE)
-  expect_error(report_screening(own, citations = "bibtex"), "should be one of")
+  expect_error(
+    report_screening(own, citations = "bibtex"),
+    "'citations' must be one of \"text\", \"pandoc\".", fixed = TRUE
+  )
 })
 
 test_that("a dropped citations clause takes its keys with it", {

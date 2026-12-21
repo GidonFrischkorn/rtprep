@@ -247,7 +247,7 @@ report_screening.rtprep_screen <- function(x, rule = NULL, groups = NULL,
                                            table_by = NULL,
                                            citations = c("text", "pandoc"),
                                            ...) {
-  citations <- match.arg(citations)
+  citations <- .match_choice(citations)
   fits <- attr(x, "fits")
   # rt_screen() always attaches a fits table, so a missing one means this came
   # out of row subsetting. Reporting anyway would quote counts for rows that
@@ -326,7 +326,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
                                         participants = NULL, table_by = NULL,
                                         citations = c("text", "pandoc"),
                                         ...) {
-  citations <- match.arg(citations)
+  citations <- .match_choice(citations)
   needed <- c(".keep", ".prob", ".rule", ".reason")
   missing_cols <- setdiff(needed, names(x))
   .stopif(

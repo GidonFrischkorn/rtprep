@@ -218,7 +218,7 @@ test_that("the arguments about participants and tables are checked", {
   )
   expect_error(
     report_screening(scr, groups = small_groups, citations = "x"),
-    "should be one of"
+    "'citations' must be one of \"text\", \"pandoc\".", fixed = TRUE
   )
   # a screen without its cell index has no table, and says so
   flat <- scr[seq_len(nrow(scr)), ]
@@ -415,7 +415,7 @@ test_that("the data-frame method takes citations, table_by and participants", {
   expect_no_match(plain$text, "@leys2013", fixed = TRUE)
   expect_error(
     report_screening(flat, mad, groups = by, citations = "x"),
-    "should be one of"
+    "'citations' must be one of \"text\", \"pandoc\".", fixed = TRUE
   )
 })
 
@@ -463,6 +463,7 @@ test_that("a participants table accepts and checks citations", {
     report_screening(tab)$text
   )
   expect_error(
-    report_screening(tab, citations = "bogus"), "should be one of"
+    report_screening(tab, citations = "bogus"),
+    "'citations' must be one of \"text\", \"pandoc\".", fixed = TRUE
   )
 })
