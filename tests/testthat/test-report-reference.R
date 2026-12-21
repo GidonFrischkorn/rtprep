@@ -16,8 +16,13 @@
 # name or without a year, or two generated keys that collide; a share printed
 # as "<0.1%", ">99.9%" or "not defined"; a bound of a participants rule that
 # rounds to 0.00 s, or such a rule with neither bound; or what as.character(),
-# toBibtex() and the method for the report package return. A change there
-# passes this file.
+# toBibtex() and the method for the report package return; at a count of one,
+# the phrases "a slow trial", "a trial flagged as a contaminant", "a trial the
+# model was not fitted to" and "a trial without a residual or a value", a
+# custom reason or "outliers", "This removed 1 of the 1 trial it screened",
+# "The 1 trial had no usable response time and grouping key", and "A further
+# 1 of 1 trial". A change there passes this file; the count-of-one
+# phrases are pinned in test-report.R.
 #
 # Every part of an entry is compared exactly on every platform. The texts and
 # the reference keys are strings, the counts are integers, and the shares in a
