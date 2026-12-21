@@ -51,6 +51,20 @@
   process and returned data now stops. A `mix` without names is read in the
   order leading_edge, delay, informationless, as before.
 
+* `report_screening()` on the table from `screen_participants()` now stops when
+  the table lists a participant more than once with the row count unchanged, as
+  after `rbind(tab[1:2, ], tab[1:2, ])` on four participants, where it wrote a
+  paragraph with the wrong counts. Report first, then combine or subset.
+
+* A table from `screen_participants()` that was subset, combined or otherwise
+  changed after it was made now says so when printed: "N rows (changed after
+  screen_participants(); counts describe the rows held)". It no longer shows
+  "0 criteria", a stray colon line, or a doubled number of participants.
+
+* `ez_ddm()` and `rt_screen()` now each warn about milliseconds even within a few
+  seconds of a unit warning from the other; before, the second mistake was
+  silent. Repeating a call of the same function still warns once per period.
+
 * The columns `true_drift_correct` and `true_drift_error` of
   `r_contaminated_simulation(generator = "rdm")` were integer when the drifts
   were given as integers. They are now double, like the other truth columns.

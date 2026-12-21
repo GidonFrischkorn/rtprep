@@ -124,7 +124,9 @@ Inside a grouped pipeline the function is called once per cell, so the
 warning is shown once for calls less than
 \code{getOption("rtprep.unit_warning_interval")} seconds apart (5 by default).
 A call that is quiet for that reason is not evidence that the units are
-right, and a warning you suppressed also restarts the period.
+right, and a warning you suppressed also restarts the period. \code{\link[=ez_ddm]{ez_ddm()}}
+keeps a period of its own, so a unit warning of one function does not
+silence the other.
 \code{options(rtprep.unit_warning_interval = 0)} shows every one and \code{Inf} shows
 one per session. To silence it for one
 call, \code{suppressWarnings(rt_screen(...), classes = "rtprep_unit_warning")};

@@ -451,6 +451,128 @@ test_that("print() summarises the columns it is given", {
   expect_null(attr(plain, "fits"))
 })
 
+test_that("a table that lists a participant twice is not reported", {
+  # Two of the four fail on accuracy, so a paragraph written from the doubled
+  # rows would say something the data do not.
+  d <- data.frame(
+    id = rep(c("a", "b", "c", "d"), each = 10),
+    rt = seq(0.4, 0.8, length.out = 40),
+    correct = rep(c(TRUE, TRUE, FALSE, FALSE), each = 10)
+  )
+  tab <- screen_participants(
+    d$id, participant_accuracy(0.6), response = d$correct
+  )
+  twice <- rbind(tab[1:2, ], tab[1:2, ])
+  expect_equal(nrow(twice), nrow(tab))
+  expect_error(report_screening(twice), "subset or rebuilt")
+  expect_error(report_screening(twice), "more than once")
+  expect_error(report_screening(tab[c(3, 3, 4, 4), ]), "more than once")
+  # the same id on rows that differ is a repeat too
+  other <- tab
+  other$id[3] <- other$id[1]
+  expect_error(report_screening(other), "more than once")
+  # a table the row count already gave away keeps the plain text
+  expect_error(
+    report_screening(rbind(tab, tab)),
+    "Report first, subset afterwards.$"
+  )
+
+  scr <- rt_screen(d$rt, rule_cutoff(0.2, 3), .by = d$id)
+  tab <- screen_participants(
+    d$id, participant_accuracy(0.6, trials = "kept"),
+    response = d$correct, keep = scr$.keep
+  )
+  expect_match(
+    report_screening(scr, participants = tab)$text, "2 (50.0%) were excluded",
+    fixed = TRUE
+  )
+  expect_error(
+    report_screening(scr, participants = rbind(tab[1:2, ], tab[1:2, ])),
+    "more than once"
+  )
+  expect_error(
+    report_screening(scr, participants = tab[c(3, 3, 4, 4), ]),
+    "more than once"
+  )
+})
+
+test_that("a table changed after it was made prints a header that says so", {
+  tab <- screen_cases(participant_cases())
+  changed <- "(changed after screen_participants(); counts describe the rows"
+
+  out <- format(tab[, c("id", ".keep")])
+  expect_match(out[1], paste("6 rows", changed), fixed = TRUE)
+  expect_match(out[2], "kept 1 (16.7%), excluded 5 (83.3%)", fixed = TRUE)
+  expect_length(out, 2L)
+
+  # a column subset that keeps some criteria no longer lists any
+  out <- format(tab[, c("id", ".keep", ".keep_lost")])
+  expect_match(out[1], changed, fixed = TRUE)
+  expect_length(out, 2L)
+
+  # the same people twice are 12 rows, not a sample of 12
+  out <- format(rbind(tab, tab))
+  expect_match(out[1], paste("12 rows", changed), fixed = TRUE)
+  expect_match(out[2], "kept 2 (16.7%), excluded 10 (83.3%)", fixed = TRUE)
+  expect_false(any(grepl("criteri", out)))
+
+  # rows held are counted as they are, and the trials line stays true of them
+  out <- format(tab[!tab$.keep, ])
+  expect_match(out[1], paste("5 rows", changed), fixed = TRUE)
+  expect_match(out[2], "kept 0 (0.0%), excluded 5 (100.0%)", fixed = TRUE)
+  expect_match(out[3], "trials: 0 of 90 belong to kept participants",
+    fixed = TRUE
+  )
+  expect_match(format(tab[1, ])[1], "1 row (changed", fixed = TRUE)
+  expect_match(format(tab[0, ])[1], "0 rows (changed", fixed = TRUE)
+
+  # a missing column or attribute is a change too, and nothing is guessed
+  lost <- tab
+  lost$.keep <- NULL
+  expect_match(format(lost)[1], paste("6 rows", changed), fixed = TRUE)
+  expect_length(format(lost), 1L)
+  lost <- tab
+  lost$.keep_lost <- NULL
+  expect_match(format(lost)[1], "changed", fixed = TRUE)
+  lost <- tab
+  attr(lost, "fits") <- NULL
+  expect_match(format(lost)[1], "changed", fixed = TRUE)
+
+  # a table that is as it was made keeps its header
+  expect_no_match(format(tab)[1], "changed", fixed = TRUE)
+  expect_no_match(format(tab[order(tab$id, decreasing = TRUE), ])[1],
+    "changed",
+    fixed = TRUE
+  )
+  tab$extra <- seq_len(nrow(tab))
+  expect_match(format(tab)[1], "6 participants, 5 criteria", fixed = TRUE)
+
+  printed <- capture.output(print(rbind(tab, tab)))
+  expect_match(printed[1], "12 rows (changed", fixed = TRUE)
+  expect_false(any(grepl("^  : ", printed)))
+})
+
+test_that("a table that dplyr changed prints a header that says so", {
+  skip_if_not_installed("dplyr")
+  tab <- screen_cases(participant_cases())
+  expect_match(
+    format(dplyr::select(tab, id, .keep))[1], "6 rows (changed",
+    fixed = TRUE
+  )
+  expect_match(
+    format(dplyr::bind_rows(tab, tab))[1], "12 rows (changed",
+    fixed = TRUE
+  )
+  expect_match(
+    format(dplyr::filter(tab, !.keep))[1], "5 rows (changed",
+    fixed = TRUE
+  )
+  expect_match(
+    format(dplyr::mutate(tab, z = 1))[1], "6 rows (changed",
+    fixed = TRUE
+  )
+})
+
 test_that("rules that cannot run on participant statistics are refused", {
   expect_error(participant_rt(rule_ewma(), "mean"), "needs 'response'")
   expect_error(

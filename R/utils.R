@@ -7,6 +7,10 @@
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
 
+# The word for a count: `one` at exactly 1, else `many`, for the sentences that
+# the report and the print methods build.
+.plural <- function(n, one, many = paste0(one, "s")) if (n == 1L) one else many
+
 # An error that report_screening() tells apart from other failures of
 # screen_counts().
 .stop_name_clash <- function(msg) {
@@ -139,17 +143,6 @@
 # pipeline that calls rtprep once per cell warns once.
 .unit_state <- new.env(parent = emptyenv())
 
-.unit_interval <- function() {
-  interval <- getOption("rtprep.unit_warning_interval", 5)
-  valid <- is.numeric(interval) && length(interval) == 1L &&
-    !is.na(interval) && interval >= 0
-  .stopif(
-    !valid,
-    "'rtprep.unit_warning_interval' must be a single non-negative number."
-  )
-  interval
-}
-
 # Median above 10: milliseconds, unless a task has a few slow trials, which a
 # median does not mind.
 .finding_data <- function(observed) {
@@ -208,7 +201,14 @@
   if (length(findings) == 0L) {
     return(invisible(NULL))
   }
-  interval <- .unit_interval()
+  # the option is the user's, so a malformed value is named in the error
+  interval <- getOption("rtprep.unit_warning_interval", 5)
+  valid <- is.numeric(interval) && length(interval) == 1L &&
+    !is.na(interval) && interval >= 0
+  .stopif(
+    !valid,
+    "'rtprep.unit_warning_interval' must be a single non-negative number."
+  )
   now <- proc.time()[["elapsed"]]
   last <- vapply(
     names(findings),
@@ -263,14 +263,7 @@
     return(list(id = rep(1L, n), labels = "all", names = NULL))
   }
 
-  components <- if (is.data.frame(.by)) {
-    as.list(.by)
-  } else if (is.list(.by)) {
-    .by
-  } else {
-    list(.by)
-  }
-
+  components <- .by_components(.by)
   .stopif(
     length(components) == 0L,
     "'.by' must have at least one grouping component."
