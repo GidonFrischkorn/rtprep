@@ -433,9 +433,8 @@ test_that("screens saved by 0.1.0 report as they did", {
 })
 
 test_that("a rule built by 0.1.0 screens the way it did", {
-  # the roster includes mixtures, which are fitted: their decisions are
-  # compared here, but a fit is not run under CRAN's time limit
-  skip_on_cran()
+  # the roster includes mixtures, which are fitted; all are lognormal, whose
+  # M-step is closed-form, and no decision sits within 3e-3 of the 0.5 line
   o <- old()
   by <- list(participant = rt_example$id)
   for (nm in names(o$rules)) {

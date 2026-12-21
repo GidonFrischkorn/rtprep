@@ -81,7 +81,6 @@ test_that("the guessing criterion is the Bayes factor of check_guessing()", {
   all_tab <- screen_cases(d, participant_guessing(0.5, 3, trials = "all"))
   expect_equal(excluded(all_tab), c("p2", "p4"))
   expect_equal(all_tab$bf_01[4], 3.363762, tolerance = 1e-6)
-  skip_on_cran()
   ref <- check_guessing(
     keep = rep(FALSE, 20), rt = rep(0.2, 20), response = rep(c(1, 0), 10),
     threshold_type = "absolute", rt_threshold = 0.25, chance = 0.5

@@ -701,7 +701,6 @@ test_that("the Winsorized mean pulls the extremes in rather than dropping them",
 test_that("the trimmed variance estimates the distribution's, not the mean's", {
   # the divisor is the thing being tested: (1 - 2 * trim)^2 would come back
   # about 6% high at trim = 0.1 and 14% high at trim = 0.2
-  skip_on_cran()
   withr::local_seed(402)
   sigma <- 0.15
   # centred well away from zero: .check_rt() rejects a non-positive draw, and
@@ -980,8 +979,14 @@ test_that("rt_summary(.by = ) refuses key names that clash", {
 })
 
 test_that("rt_summary(.by = ) errors on a .by of the wrong shape", {
-  expect_error(rt_summary(by_rt, by_correct, .by = list()))
-  expect_error(rt_summary(by_rt, by_correct, .by = by_cell[1:8]))
+  expect_error(
+    rt_summary(by_rt, by_correct, .by = list()),
+    "at least one grouping component"
+  )
+  expect_error(
+    rt_summary(by_rt, by_correct, .by = by_cell[1:8]),
+    "same length as 'rt'"
+  )
 })
 
 test_that("without .by the call and its signature are as before", {
@@ -1015,7 +1020,6 @@ by_mix <- list(
 )
 
 test_that("the mixture's contaminant bounds are resolved per cell", {
-  skip_on_cran()
   rt <- unlist(by_mix, use.names = FALSE)
   g <- rep(c("a", "b", "c"), each = 30)
   out <- rt_summary(rt, method = "mixture", .by = g, min_trials = 10)
@@ -1043,7 +1047,6 @@ count_warnings <- function(expr) {
 }
 
 test_that("the mixture's fallback is one warning per call with .by", {
-  skip_on_cran()
   rt <- c(by_mix$a, by_mix$b, by_mix$c[1:5])
   g <- rep(c("a", "b", "c"), c(30, 30, 5))
   res <- count_warnings(
@@ -1059,7 +1062,6 @@ test_that("the mixture's fallback is one warning per call with .by", {
 })
 
 test_that("without .by the fallback warns as before, once per boundary", {
-  skip_on_cran()
   rt <- c(by_mix$a, by_mix$b)
   response <- rep(c(1, 0), 30)
   res <- count_warnings(
@@ -1084,7 +1086,6 @@ test_that("the units warning is given once per call with .by", {
 
 test_that("rt_summary(.by = ) agrees with reframe() over the same cells", {
   skip_if_not_installed("dplyr")
-  skip_on_cran()
   keys <- rt_example[c("id", "condition")]
   methods <- c("simple", "robust", "trimmed", "winsorized", "mixture")
   for (m in methods) {
@@ -1116,7 +1117,6 @@ test_that("a dplyr::pick() of the keys works inside reframe()", {
 })
 
 test_that("a 4par .by call warns once, counting cells", {
-  skip_on_cran()
   rt <- c(by_mix$a, by_mix$b)
   response <- rep(c(1, 0), 30)
   g <- rep(c("a", "b"), each = 30)
