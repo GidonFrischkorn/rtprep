@@ -43,7 +43,8 @@ for \code{"rdm"}. A parameter left out takes the default of
 
 \item{...}{Further arguments of \code{\link[=r_contaminated]{r_contaminated()}}, by name, the same for
 every cell: \code{process}, \code{st0}, \code{anticipation_anchor}, \code{anticipation_depth},
-\code{delay_min}, \code{delay_max}, \code{lapse_prop}, \code{mix} and \code{dt}.}
+\code{delay_min}, \code{delay_max}, \code{lapse_prop}, \code{mix}, \code{dt}, \code{guess_mean},
+\code{guess_sd} and \code{guess_accuracy}.}
 }
 \value{
 A \code{data.frame} with one row per trial, ordered by participant, then
@@ -112,7 +113,7 @@ anticipations is anchored on the clean trials of that cell, not on the
 participant's trials over all conditions. A cell in which every trial comes
 out a contaminant has nothing to anchor that band on and stops the call.
 With very few trials per cell, use \code{rate = 0} or a process without
-leading-edge anticipations.
+leading-edge anticipations, such as \code{process = "fast_guess"}.
 }
 
 \examples{

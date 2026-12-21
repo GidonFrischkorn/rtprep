@@ -15,9 +15,10 @@ experiment is about: a response made before the stimulus was read, one
 delayed by something outside the task, one made without using the
 evidence. The word is used for the \emph{trial}, not for the statistical
 criterion that might catch it; "outlier" is kept for the criterion and
-for literature that uses it that way. \code{rtprep} names three processes,
+for literature that uses it that way. \code{rtprep} names four processes,
 and \code{\link[=r_contaminated]{r_contaminated()}} generates each: \strong{leading-edge anticipations},
-\strong{delayed start-ups}, and \strong{informationless responses}.}
+\strong{delayed start-ups}, \strong{informationless responses} and \strong{fast
+guesses}.}
 \item{Leading edge}{The fast rising flank of a response time
 distribution, the short climb from the fastest response to the mode. It
 matters because a right-skewed distribution has almost no mass there, so

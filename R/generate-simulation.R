@@ -32,7 +32,8 @@
 #'   [r_contaminated()].
 #' @param ... Further arguments of [r_contaminated()], by name, the same for
 #'   every cell: `process`, `st0`, `anticipation_anchor`, `anticipation_depth`,
-#'   `delay_min`, `delay_max`, `lapse_prop`, `mix` and `dt`.
+#'   `delay_min`, `delay_max`, `lapse_prop`, `mix`, `dt`, `guess_mean`,
+#'   `guess_sd` and `guess_accuracy`.
 #'
 #' @section Values per participant:
 #' `rate`, each component of `par` and each shift in `conditions` is one
@@ -62,7 +63,7 @@
 #' participant's trials over all conditions. A cell in which every trial comes
 #' out a contaminant has nothing to anchor that band on and stops the call.
 #' With very few trials per cell, use `rate = 0` or a process without
-#' leading-edge anticipations.
+#' leading-edge anticipations, such as `process = "fast_guess"`.
 #'
 #' @return A `data.frame` with one row per trial, ordered by participant, then
 #'   condition (in the order given), then trial:
