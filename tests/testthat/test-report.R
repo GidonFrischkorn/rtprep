@@ -98,6 +98,24 @@ test_that("the missing-data clause names what the screen could not use", {
   )
 })
 
+test_that("a report and a plan list their fields in the documented order", {
+  shared <- c(
+    "rule", "rule_label", "group_names", "needs_response", "grouped",
+    "policy", "threshold", "references", "bibliography", "words", "notes",
+    "tense"
+  )
+  plan <- report_screening(rule_cutoff(0.2, 3))
+  expect_identical(names(plan), c("text", shared))
+  past <- report_screening(rt_screen(rt_example$rt, rule_cutoff(0.2, 3)))
+  expect_identical(
+    names(past),
+    c(
+      "text", "n_trials", "n_missing", "n_screened", "n_excluded",
+      "prop_excluded", "reasons", "cells", "fits", shared, "counts"
+    )
+  )
+})
+
 test_that("the missing-data sentence agrees with one missing trial", {
   one <- report_screening(
     rt_screen(c(rep(c(0.4, 0.5, 0.6, 0.7), 25), NA), rule_cutoff(0.2, 3))
@@ -140,6 +158,138 @@ test_that("the sentence on the reasons agrees with a count of one", {
     rt_screen(c(0.05, 0.06, rt[-1]), rule_cutoff(0.2, 3))
   )$text
   expect_match(many, "2 were fast trials and 2 were slow trials.", fixed = TRUE)
+})
+
+# a screen whose rule gives the same reason to the first `n` trials
+reasoned <- function(code, n, total = 200) {
+  rt <- seq(0.1, 1.2, length.out = total)
+  hit <- seq_len(total) <= n
+  rule <- rule_custom("hits", function(rt) {
+    list(prob = as.numeric(!hit), reason = ifelse(hit, code, NA), fit = NULL)
+  })
+  report_screening(rt_screen(rt, rule))$text
+}
+
+test_that("every built-in reason has a singular phrase for a count of one", {
+  mixed <- function(code) {
+    rt <- seq(0.1, 1.2, length.out = 200)
+    rule <- rule_custom("hits", function(rt) {
+      list(
+        prob = as.numeric(!seq_along(rt) %in% 1:3),
+        reason = ifelse(seq_along(rt) == 1, code,
+                        ifelse(seq_along(rt) %in% 2:3, "too_fast", NA)),
+        fit = NULL
+      )
+    })
+    report_screening(rt_screen(rt, rule))$text
+  }
+  expect_match(mixed("too_slow"), "2 were fast trials and 1 was a slow trial.",
+    fixed = TRUE
+  )
+  expect_match(
+    mixed("contaminant"),
+    "2 were fast trials and 1 was a trial flagged as a contaminant.",
+    fixed = TRUE
+  )
+  expect_match(
+    mixed("not_fitted"),
+    "2 were fast trials and 1 was a trial the model was not fitted to.",
+    fixed = TRUE
+  )
+
+  d <- rt_example
+  d$log_rt <- log(d$rt)
+  some <- rep(TRUE, nrow(d))
+  some[7] <- FALSE
+  fit <- stats::lm(log_rt ~ id, data = d[some, ])
+  values <- stats::residuals(stats::lm(log_rt ~ id, data = d))[some]
+  from_values <- rule_residual(values, keep = some, source = "values")
+  from_model <- rule_residual(fit, keep = some)
+  expect_match(
+    report_screening(rt_screen(d$rt, from_values))$text,
+    "1 was a trial without a value.",
+    fixed = TRUE
+  )
+  expect_match(
+    report_screening(rt_screen(d$rt, rule_all(from_model, from_values)))$text,
+    "1 was a trial without a residual or a value.",
+    fixed = TRUE
+  )
+})
+
+test_that("one exclusion under a built-in reason reads in the singular", {
+  expect_match(reasoned("too_slow", 1), "The exclusion was a slow trial.",
+    fixed = TRUE
+  )
+  expect_match(reasoned("too_slow", 2), "All the exclusions were slow trials.",
+    fixed = TRUE
+  )
+})
+
+test_that("a reason with no singular phrase keeps its text at one trial", {
+  expect_match(reasoned("lapse", 1), "All the exclusions were lapse.",
+    fixed = TRUE
+  )
+  expect_match(reasoned("outliers", 1), "All the exclusions were outliers.",
+    fixed = TRUE
+  )
+  rule <- rule_custom("hits", function(rt) {
+    list(
+      prob = as.numeric(!seq_along(rt) %in% 1:4),
+      reason = ifelse(seq_along(rt) == 1, "lapse",
+                      ifelse(seq_along(rt) == 2, "outliers",
+                             ifelse(seq_along(rt) %in% 3:4, "too_fast", NA))),
+      fit = NULL
+    )
+  })
+  rt <- seq(0.1, 1.2, length.out = 200)
+  text <- report_screening(rt_screen(rt, rule))$text
+  expect_match(
+    text, "2 were fast trials, 1 were lapse, and 1 were outliers.",
+    fixed = TRUE
+  )
+})
+
+test_that("a stage, a first sentence and a count agree with one trial", {
+  stages <- report_screening(
+    rt_screen(0.5, rule_then(rule_cutoff(0.2, 3), rule_cutoff(0.3, 2)))
+  )$text
+  expect_match(stages, "flagged 0 of the 1 trial it saw and the second stage",
+    fixed = TRUE
+  )
+  expect_match(stages, "second stage flagged 0 of the 1 trial it saw.",
+    fixed = TRUE
+  )
+  expect_false(grepl("1 trials", stages, fixed = TRUE))
+  two <- report_screening(
+    rt_screen(c(0.5, 0.6), rule_then(rule_cutoff(0.2, 3), rule_cutoff(0.3, 2)))
+  )$text
+  expect_match(two, "flagged 0 of the 2 trials it saw", fixed = TRUE)
+
+  all_gone <- report_screening(rt_screen(0.1, rule_cutoff(0.2, 3)))$text
+  expect_match(all_gone, "This removed 1 of the 1 trial it screened (100.0%).",
+    fixed = TRUE
+  )
+  expect_false(grepl("1 trials", all_gone, fixed = TRUE))
+  lone <- report_screening(rt_screen(NA_real_, rule_cutoff(0.2, 3)))$text
+  expect_match(
+    lone,
+    "The 1 trial had no usable response time and grouping key, so the ",
+    fixed = TRUE
+  )
+  both_missing <- rt_screen(c(NA_real_, NA_real_), rule_cutoff(0.2, 3))
+  several <- report_screening(both_missing)$text
+  expect_match(
+    several,
+    "None of the 2 trials had a usable response time and grouping key",
+    fixed = TRUE
+  )
+  none_rule <- report_screening(rt_screen(NA_real_, rule_none()))$text
+  expect_match(none_rule, "A further 1 of 1 trial (100.0%) had a missing",
+    fixed = TRUE
+  )
+  other <- report_screening(rt_screen(c(NA, 0.5, 0.6), rule_none()))$text
+  expect_match(other, "A further 1 of 3 trials (33.3%)", fixed = TRUE)
 })
 
 test_that("an unknown key is an error rather than a silent gap", {

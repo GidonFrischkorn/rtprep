@@ -870,8 +870,12 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   # missing sentence is the whole story
   if (num$n_screened == 0L) {
     out$amount <- paste0(
-      "None of the ", num$n_total, " trials had a usable response time and ",
-      "grouping key, so the criterion never ran."
+      if (num$n_total == 1L) {
+        "The 1 trial had no"
+      } else {
+        paste0("None of the ", num$n_total, " trials had a")
+      },
+      " usable response time and grouping key, so the criterion never ran."
     )
     return(closing(out))
   }
@@ -925,7 +929,10 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     # One reason accounting for every exclusion is the common case, and the
     # partitive form reads as though something else was going on.
     all_one <- length(reasons) == 1L && identical(sum(reasons), num$n_excluded)
-    out$reasons <- if (all_one) {
+    out$reasons <- if (all_one && num$n_excluded == 1L &&
+                       names(reasons) %in% names(label)) {
+      paste0("The exclusion was ", named(names(reasons), 1L), ".")
+    } else if (all_one) {
       paste0("All the exclusions were ", named(names(reasons)), ".")
     } else {
       # partitive: a trial the policy dropped without the rule flagging it
@@ -934,7 +941,13 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
         names(reasons),
         function(nm) {
           n <- unname(reasons[[nm]])
-          paste0(n, " ", .plural(n, "was", "were"), " ", named(nm, n))
+          # a reason without a singular phrase keeps its plural verb
+          verb <- if (nm %in% names(label)) {
+            .plural(n, "was", "were")
+          } else {
+            "were"
+          }
+          paste0(n, " ", verb, " ", named(nm, n))
         },
         character(1)
       )
@@ -1078,7 +1091,8 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     ))
   }
   paste0(
-    "A further ", num$n_missing, " of ", num$n_total, " trials (",
+    "A further ", num$n_missing, " of ", num$n_total, " ",
+    .plural(num$n_total, "trial"), " (",
     .fmt_pct(num$n_missing / num$n_total),
     ") had a missing ", .missing_kinds(rule, grouped), " and ",
     .plural(num$n_missing, "was", "were"), " excluded ",
@@ -1101,8 +1115,9 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     ))
   }
   head <- paste0(
-    "This removed ", num$n_excluded, " of the ", num$n_screened,
-    " trials it screened (", .fmt_pct(num$prop_excluded), ")"
+    "This removed ", num$n_excluded, " of the ", num$n_screened, " ",
+    .plural(num$n_screened, "trial"), " it screened (",
+    .fmt_pct(num$prop_excluded), ")"
   )
   if (!.has_range(num)) {
     return(paste0(head, "."))
@@ -1137,7 +1152,8 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
       paste0(
         "the ", .ordinal(i), " stage flagged ",
         sum(fits[[flagged[i]]], na.rm = TRUE), " of the ",
-        sum(fits[[seen[i]]], na.rm = TRUE), " trials it saw"
+        sum(fits[[seen[i]]], na.rm = TRUE), " ",
+        .plural(sum(fits[[seen[i]]], na.rm = TRUE), "trial"), " it saw"
       )
     },
     character(1)
