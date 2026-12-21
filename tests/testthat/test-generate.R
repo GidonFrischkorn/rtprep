@@ -392,6 +392,103 @@ test_that("the mixed process draws all three with the stated weights", {
   )
 })
 
+test_that("a named mix gives the weights to the processes it names", {
+  withr::local_seed(116)
+  d <- r_contaminated(
+    300,
+    process = "mixed", rate = 0.5,
+    mix = c(delay = 1, leading_edge = 0, informationless = 0)
+  )
+  expect_gt(sum(d$contaminant), 0L)
+  expect_true(all(d$process[d$contaminant] == "delay"))
+
+  # three different weights, so a wrong order shows in the draw
+  for (named in list(
+    c(informationless = 1, leading_edge = 5, delay = 2),
+    c(delay = 2, informationless = 1, leading_edge = 5)
+  )) {
+    withr::local_seed(117)
+    by_name <- r_contaminated(
+      400,
+      process = "mixed", rate = 0.4, mix = named
+    )
+    withr::local_seed(117)
+    by_position <- r_contaminated(
+      400,
+      process = "mixed", rate = 0.4, mix = c(5, 2, 1)
+    )
+    expect_identical(by_name, by_position)
+  }
+})
+
+test_that("an unnamed mix is read in the documented order", {
+  withr::local_seed(118)
+  d <- r_contaminated(300, process = "mixed", rate = 0.5, mix = c(0, 0, 1))
+  expect_true(all(d$process[d$contaminant] == "informationless"))
+
+  # unequal weights, so the order of the set shows in the labels
+  withr::local_seed(119)
+  by_position <- r_contaminated(
+    400,
+    process = "mixed", rate = 0.4, mix = c(5, 2, 1)
+  )
+  withr::local_seed(119)
+  documented <- r_contaminated(
+    400,
+    process = "mixed", rate = 0.4,
+    mix = c(leading_edge = 5, delay = 2, informationless = 1)
+  )
+  expect_identical(documented, by_position)
+  counts <- table(by_position$process[by_position$contaminant])
+  expect_gt(counts[["leading_edge"]], counts[["delay"]])
+  expect_gt(counts[["delay"]], counts[["informationless"]])
+})
+
+test_that("the process choices and the default mix name the same processes", {
+  choices <- eval(formals(r_contaminated)$process)
+  default_mix <- eval(formals(r_contaminated)$mix)
+  expect_identical(choices, c(names(default_mix), "mixed"))
+  withr::local_seed(120)
+  for (p in setdiff(choices, "mixed")) {
+    d <- r_contaminated(100, process = p, rate = 0.3)
+    expect_true(all(d$process[d$contaminant] == p))
+  }
+  d <- r_contaminated(600, process = "mixed", rate = 0.5)
+  expect_setequal(unique(d$process[d$contaminant]), names(default_mix))
+})
+
+test_that("a mix whose names are not the three processes is refused", {
+  expect_error(
+    r_contaminated(10, mix = c(leading_edge = 1, delay = 1, lapse = 1)),
+    "^'mix' must have names that are"
+  )
+  # a name twice leaves another name missing, which is the same refusal
+  expect_error(
+    r_contaminated(10, mix = c(leading_edge = 1, delay = 1, delay = 1)),
+    "^'mix' must have names that are"
+  )
+  expect_error(
+    r_contaminated(10, mix = c(a = 1, b = 1, c = 1)),
+    "each once, or no names at all"
+  )
+  # the refusal does not depend on the process or the rate
+  expect_error(
+    r_contaminated(
+      10,
+      process = "delay", rate = 0, mix = c(a = 1, b = 1, c = 1)
+    ),
+    "^'mix' must have names that are"
+  )
+  expect_error(
+    r_contaminated(10, mix = c(leading_edge = 1, delay = 1, 1)),
+    "^'mix' must have names that are"
+  )
+  expect_error(
+    r_contaminated(10, mix = c(delay = 1, informationless = 1, mixed = 1)),
+    "leading_edge, delay and informationless"
+  )
+})
+
 test_that("the diffusion sampler closes out stragglers, dropping none", {
   withr::local_seed(109)
   # zero drift and a wide boundary: nothing crosses in three steps
