@@ -914,6 +914,7 @@ test_that("the printed description of a staged rule says what stages see", {
 })
 
 test_that("the report names the cause of missing diagnostics or columns", {
+  skip_if_not_installed("dplyr")
   scr <- rt_screen(rt_example$rt, rule_sd(2.5), .by = rt_example$id)
 
   mutated <- dplyr::mutate(scr, z = 1)
@@ -945,9 +946,19 @@ test_that("report_screening() says what it takes when given something else", {
     report_screening(1:3),
     paste0(
       "report_screening() takes a screen from rt_screen(), a data frame with ",
-      "the columns .keep, .prob, .rule and .reason and a rule, a rule, or a ",
-      "table of participants; got an object of class 'integer'."
+      "the columns .keep, .prob, .rule and .reason and a rule, a rule alone ",
+      "to describe a plan, or a table of participants; got an object of ",
+      "class 'integer'."
     ),
+    fixed = TRUE
+  )
+  # the class named is the first of several
+  expect_error(
+    report_screening(structure(list(), class = c("outer", "inner"))),
+    "got an object of class 'outer'.", fixed = TRUE
+  )
+  expect_error(
+    report_screening(matrix(1:4, 2)), "got an object of class 'matrix'.",
     fixed = TRUE
   )
   expect_error(
@@ -956,4 +967,24 @@ test_that("report_screening() says what it takes when given something else", {
   )
   scr <- rt_screen(rt_example$rt, rule_sd(2.5), .by = rt_example$id)
   expect_s3_class(report_screening(scr), "rtprep_report")
+})
+
+test_that("the staged sentence has its clause when only some later stages estimate", {
+  d <- rt_example
+  text <- function(rule) {
+    report_screening(rt_screen(d$rt, rule, .by = d$id))$text
+  }
+  clause <- "with every criterion that is estimated computed on the trials"
+  expect_match(
+    text(rule_then(rule_sd(2.5), rule_cutoff(0.2, 3), rule_mad(3))),
+    clause, fixed = TRUE
+  )
+  expect_match(
+    text(rule_then(rule_cutoff(0.2), rule_mad(3), rule_cutoff(0.1, 3))),
+    clause, fixed = TRUE
+  )
+  expect_no_match(
+    text(rule_then(rule_sd(2.5), rule_cutoff(0.1, 3), rule_cutoff(0.2))),
+    "estimated"
+  )
 })

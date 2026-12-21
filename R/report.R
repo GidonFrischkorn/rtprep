@@ -243,8 +243,9 @@ report_screening <- function(x, ...) UseMethod("report_screening")
 report_screening.default <- function(x, ...) {
   stop(
     "report_screening() takes a screen from rt_screen(), a data frame with ",
-    "the columns .keep, .prob, .rule and .reason and a rule, a rule, or a ",
-    "table of participants; got an object of class '", class(x)[1L], "'.",
+    "the columns .keep, .prob, .rule and .reason and a rule, a rule alone to ",
+    "describe a plan, or a table of participants; got an object of class '",
+    class(x)[1L], "'.",
     call. = FALSE
   )
 }
