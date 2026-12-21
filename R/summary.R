@@ -779,7 +779,7 @@ ez_ddm <- function(mean_rt, var_rt, accuracy = NULL, n_trials, s = 1,
   n_trials <- as_number(n_trials, "n_trials")
   observed_mean <- mean_rt[!is.na(mean_rt)]
   if (any(observed_mean > 10)) {
-    .warn_units(c(data = paste0(
+    .warn_units(c(ez_ddm = paste0(
       "'mean_rt' looks like milliseconds (largest value ",
       .fmt(max(observed_mean)), "). rtprep works in seconds: divide ",
       "'mean_rt' by 1000 and 'var_rt' by 1e6."
