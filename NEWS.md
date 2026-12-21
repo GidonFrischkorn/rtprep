@@ -92,6 +92,11 @@
   column reports; no decision, probability or default changes, and the
   lognormal and inverse Gaussian tables are as before.
 
+* `rt_screen()` now warns when `rule_then()` withholds trials from its later
+  stages but the screen keeps them, because the screen's `threshold` is lower
+  than the rule's. Results are unchanged; pass the same `threshold` to
+  `rt_screen()` to exclude them.
+
 # rtprep 0.2.0
 
 ## New features
