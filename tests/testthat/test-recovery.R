@@ -8,6 +8,13 @@
 # -- the failure mode the bmm equivalence test cannot see, because a shared
 # mistake would agree with itself.
 
+# The lognormal and inverse Gaussian fits below have closed-form M-steps, so
+# platforms differ only by rounding (relative 1e-8 at most). Against that the
+# parameter tolerances have room: at the fixed seeds the relative errors are
+# mu 0.011 / 0.018 / 0.004 against 0.1 / 0.2 / 0.05, sigma 0.044 / 0.007
+# against 0.2 / 0.1, lambda 0.077 against 0.5; the ordering block's largest
+# error is 0.029 against 0.1 (gaps between neighbouring estimates at least
+# 0.07), and sensitivity and specificity are 1.00 and 0.97 against 0.7 and 0.9.
 fit_known <- function(rt, distribution, bound = c("min", "max")) {
   .fit_rt_mixture(
     rt, distribution, .resolve_bounds(bound, rt)$bound,

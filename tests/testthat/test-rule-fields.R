@@ -434,7 +434,9 @@ test_that("screens saved by 0.1.0 report as they did", {
 
 test_that("a rule built by 0.1.0 screens the way it did", {
   # the roster includes mixtures, which are fitted; all are lognormal, whose
-  # M-step is closed-form, and no decision sits within 3e-3 of the 0.5 line
+  # M-step is closed-form, so the comparison is by decision: the nearest
+  # posterior is 3.5e-3 from the 0.5 line, and moving the EM tolerance from
+  # 1e-6 to 1e-13 shifts a posterior by 4.7e-4 at most and no decision
   o <- old()
   by <- list(participant = rt_example$id)
   for (nm in names(o$rules)) {

@@ -111,7 +111,8 @@ test_that("a grouped pipeline warns once within the quiet period", {
 })
 
 test_that("the quiet period ends", {
-  withr::local_options(rtprep.unit_warning_interval = 1)
+  # a long interval, so that a stall between the two calls cannot end it
+  withr::local_options(rtprep.unit_warning_interval = 60)
   .unit_state$data <- NULL
   n <- 0L
   call <- function() {
@@ -127,7 +128,7 @@ test_that("the quiet period ends", {
   call()
   expect_identical(n, 1L)
   # the last occurrence is two intervals ago, as if the period had run out
-  .unit_state$data <- .unit_state$data - 2
+  .unit_state$data <- .unit_state$data - 120
   call()
   expect_identical(n, 2L)
 })

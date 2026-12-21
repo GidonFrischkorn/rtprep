@@ -11,9 +11,9 @@ skip_if_bmm_lacks <- function(...) {
   }
 }
 
-# bmm's deprecation notice for its accuracy correction is expected where that
-# function is called for comparison; the handler removes that one message and
-# lets every other warning through.
+# The comparison calls bmm's accuracy correction, which warns that it is
+# deprecated; the handler removes that one message and lets every other warning
+# through.
 muffle_bmm_deprecation <- function(expr) {
   withCallingHandlers(expr, warning = function(w) {
     if (grepl("`adjust_ezdm_accuracy()` is deprecated",
