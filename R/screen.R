@@ -105,7 +105,9 @@
 #' warning is shown once for calls less than
 #' `getOption("rtprep.unit_warning_interval")` seconds apart (5 by default).
 #' A call that is quiet for that reason is not evidence that the units are
-#' right, and a warning you suppressed also restarts the period.
+#' right, and a warning you suppressed also restarts the period. [ez_ddm()]
+#' keeps a period of its own, so a unit warning of one function does not
+#' silence the other.
 #' `options(rtprep.unit_warning_interval = 0)` shows every one and `Inf` shows
 #' one per session. To silence it for one
 #' call, `suppressWarnings(rt_screen(...), classes = "rtprep_unit_warning")`;

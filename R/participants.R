@@ -995,13 +995,13 @@ keep_participants <- function(id, criteria, rt = NULL, response = NULL,
 # Whether the table is still as screen_participants() made it, so that its
 # attributes and the criterion columns describe the rows it holds. A table
 # without an `id` column cannot be checked for repeats and is taken as it is.
-.participants_intact <- function(x) {
+.participants_intact <- function(x, check_id = TRUE) {
   input <- attr(x, "input")
   criteria <- attr(x, "criteria")
   keep_cols <- c(".keep", paste0(".keep_", names(criteria)))
   broken <- is.null(input) || is.null(criteria) || is.null(attr(x, "fits")) ||
     nrow(x) != input$n_participants || !all(keep_cols %in% names(x))
-  !broken && anyDuplicated(x$id) == 0L
+  !broken && (!check_id || anyDuplicated(x$id) == 0L)
 }
 
 #' @export

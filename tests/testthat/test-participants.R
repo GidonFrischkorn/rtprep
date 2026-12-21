@@ -468,6 +468,15 @@ test_that("a table that lists a participant twice is not reported", {
   expect_error(report_screening(twice), "subset or rebuilt")
   expect_error(report_screening(twice), "more than once")
   expect_error(report_screening(tab[c(3, 3, 4, 4), ]), "more than once")
+  # the same id on rows that differ is a repeat too
+  other <- tab
+  other$id[3] <- other$id[1]
+  expect_error(report_screening(other), "more than once")
+  # a table the row count already gave away keeps the plain text
+  expect_error(
+    report_screening(rbind(tab, tab)),
+    "Report first, subset afterwards.$"
+  )
 
   scr <- rt_screen(d$rt, rule_cutoff(0.2, 3), .by = d$id)
   tab <- screen_participants(
@@ -517,6 +526,18 @@ test_that("a table changed after it was made prints a header that says so", {
   )
   expect_match(format(tab[1, ])[1], "1 row (changed", fixed = TRUE)
   expect_match(format(tab[0, ])[1], "0 rows (changed", fixed = TRUE)
+
+  # a missing column or attribute is a change too, and nothing is guessed
+  lost <- tab
+  lost$.keep <- NULL
+  expect_match(format(lost)[1], paste("6 rows", changed), fixed = TRUE)
+  expect_length(format(lost), 1L)
+  lost <- tab
+  lost$.keep_lost <- NULL
+  expect_match(format(lost)[1], "changed", fixed = TRUE)
+  lost <- tab
+  attr(lost, "fits") <- NULL
+  expect_match(format(lost)[1], "changed", fixed = TRUE)
 
   # a table that is as it was made keeps its header
   expect_no_match(format(tab)[1], "changed", fixed = TRUE)
