@@ -81,7 +81,8 @@
 #' `glance()` of a comparison.
 #'
 #' @seealso [rt_screen()] for a single rule, [r_contaminated()] to score the
-#'   comparison against known ground truth.
+#'   comparison against known ground truth, [screen_score()] to score one
+#'   screen against it.
 #'
 #' @examples
 #' set.seed(2)
