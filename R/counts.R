@@ -1,3 +1,14 @@
+# The reasons rtprep's own rules give, in the order the count tables put them
+# first, with the noun phrase the report uses for each, in the plural and for
+# a count of one.
+.builtin_reasons <- list(
+  too_fast = c("fast trials", "a fast trial"),
+  too_slow = c("slow trials", "a slow trial"),
+  contaminant = c(
+    "trials flagged as contaminants", "a trial flagged as a contaminant"
+  )
+)
+
 #' Exclusion counts per cell, from the columns of a screen
 #'
 #' @description
@@ -119,7 +130,7 @@ screen_counts <- function(keep, reason, .by = NULL, reasons = NULL) {
       "\"missing\", without missing values."
     )
   )
-  builtin <- c("too_fast", "too_slow", "contaminant")
+  builtin <- names(.builtin_reasons)
   custom <- sort(setdiff(
     union(unique(reason[!is.na(reason)]), reasons), c("missing", builtin)
   ))

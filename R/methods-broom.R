@@ -57,7 +57,7 @@ tidy.rtprep_comparison <- function(x, what = c("rules", "cells", "agreement"),
   })
   fixed <- c("n_trials", "n_dropped", "prop_dropped", "n_missing")
   reason_cols <- setdiff(unique(unlist(lapply(rows, names))), fixed)
-  builtin <- paste0("n_", c("too_fast", "too_slow", "contaminant"))
+  builtin <- paste0("n_", names(.builtin_reasons))
   reason_cols <- c(builtin, sort(setdiff(reason_cols, builtin)))
   columns <- c(fixed, reason_cols)
   rows <- lapply(rows, function(r) {

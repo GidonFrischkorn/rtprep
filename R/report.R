@@ -606,9 +606,9 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     entries <- list()
   }
 
-  rep <- structure(
-    list(
-      text = text,
+  rep <- .report_object(
+    text, rule, groups, policy, threshold, entries, notes, "past",
+    numbers = list(
       n_trials = num$n_total,
       n_missing = num$n_missing,
       n_screened = num$n_screened,
@@ -616,25 +616,8 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
       prop_excluded = num$prop_excluded,
       reasons = num$reasons,
       cells = num$cells,
-      fits = fits,
-      rule = rule,
-      rule_label = rule$label,
-      group_names = groups,
-      needs_response = isTRUE(attr(rule, "needs_response")),
-      grouped = isTRUE(attr(rule, "grouped")),
-      policy = policy,
-      threshold = threshold,
-      references = as.character(names(entries)),
-      bibliography = if (length(entries) > 0L) {
-        do.call(c, unname(entries))
-      } else {
-        utils::bibentry()
-      },
-      words = .word_count(text),
-      notes = notes,
-      tense = "past"
-    ),
-    class = "rtprep_report"
+      fits = fits
+    )
   )
   if (!is.null(people$numbers)) {
     rep["participants"] <- list(people$numbers$participants)
@@ -644,6 +627,36 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     rep["table"] <- list(table)
   }
   rep
+}
+
+# The fields a report and a plan share. A report of a screen puts its counts
+# (`numbers`) between the paragraph and the rule; a plan has none.
+.report_object <- function(text, rule, groups, policy, threshold, entries,
+                           notes, tense, numbers = NULL) {
+  structure(
+    c(
+      list(text = text), numbers,
+      list(
+        rule = rule,
+        rule_label = rule$label,
+        group_names = groups,
+        needs_response = isTRUE(attr(rule, "needs_response")),
+        grouped = isTRUE(attr(rule, "grouped")),
+        policy = policy,
+        threshold = threshold,
+        references = as.character(names(entries)),
+        bibliography = if (length(entries) > 0L) {
+          do.call(c, unname(entries))
+        } else {
+          utils::bibentry()
+        },
+        words = .word_count(text),
+        notes = notes,
+        tense = tense
+      )
+    ),
+    class = "rtprep_report"
+  )
 }
 
 # What a rule says of itself that is not a sentence: notes for the reader of
@@ -857,8 +870,12 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   # missing sentence is the whole story
   if (num$n_screened == 0L) {
     out$amount <- paste0(
-      "None of the ", num$n_total, " trials had a usable response time and ",
-      "grouping key, so the criterion never ran."
+      if (num$n_total == 1L) {
+        "The 1 trial had no"
+      } else {
+        paste0("None of the ", num$n_total, " trials had a")
+      },
+      " usable response time and grouping key, so the criterion never ran."
     )
     return(closing(out))
   }
@@ -883,25 +900,56 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 
   if (length(num$reasons) > 0L) {
     reasons <- num$reasons
-    label <- c(
-      too_fast = "fast trials", too_slow = "slow trials",
-      contaminant = "trials flagged as contaminants",
-      not_fitted = .not_fitted_words(rule)
+    # a rule built from a vector of values had no model, so its trials are
+    # named by what they lacked
+    from_values <- vapply(
+      .residual_leaves(rule), function(r) !is.null(r$source), NA
     )
-    # indexing by an unknown name gives NA, not NULL, so a reason without a
-    # wording of its own has to be looked up first
-    named <- function(nm) unname(ifelse(nm %in% names(label), label[nm], nm))
+    label <- c(
+      .builtin_reasons,
+      list(not_fitted = if (!any(from_values)) {
+        c(
+          "trials the model was not fitted to",
+          "a trial the model was not fitted to"
+        )
+      } else if (all(from_values)) {
+        c("trials without a value", "a trial without a value")
+      } else {
+        c(
+          "trials without a residual or a value",
+          "a trial without a residual or a value"
+        )
+      })
+    )
+    # a reason without a wording of its own, such as a custom one, is printed
+    # as written
+    named <- function(nm, n = 2L) {
+      if (nm %in% names(label)) label[[nm]][if (n == 1L) 2L else 1L] else nm
+    }
     # One reason accounting for every exclusion is the common case, and the
     # partitive form reads as though something else was going on.
     all_one <- length(reasons) == 1L && identical(sum(reasons), num$n_excluded)
-    out$reasons <- if (all_one) {
+    # a lone exclusion is singular only under a reason the package words
+    lone <- all_one && num$n_excluded == 1L && names(reasons) %in% names(label)
+    out$reasons <- if (lone) {
+      paste0("The exclusion was ", named(names(reasons), 1L), ".")
+    } else if (all_one) {
       paste0("All the exclusions were ", named(names(reasons)), ".")
     } else {
       # partitive: a trial the policy dropped without the rule flagging it
       # carries no reason, so the reasons need not account for every exclusion
       parts <- vapply(
         names(reasons),
-        function(nm) paste0(unname(reasons[[nm]]), " were ", named(nm)),
+        function(nm) {
+          n <- unname(reasons[[nm]])
+          # a reason without a singular phrase keeps its plural verb
+          verb <- if (nm %in% names(label)) {
+            .plural(n, "was", "were")
+          } else {
+            "were"
+          }
+          paste0(n, " ", verb, " ", named(nm, n))
+        },
         character(1)
       )
       paste0("Of the exclusions, ", .join_prose(parts), ".")
@@ -918,24 +966,34 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   # A deterministic rule at the default threshold has nothing to say about the
   # policy: the probabilities are 0 and 1 and any cut between them gives the
   # same answer.
-  fractional <- any(prob > 0 & prob < 1, na.rm = TRUE)
-  if (identical(policy, "probabilistic")) {
-    out$policy <- paste0(
-      "Each trial was kept or dropped by a single draw against its ",
-      "probability of being a valid decision trial."
-    )
-  } else if (fractional || !isTRUE(all.equal(threshold, 0.5))) {
-    out$policy <- paste0(
-      "Trials were kept where the probability of being a valid decision trial ",
-      "exceeded ", .fmt(threshold), "."
-    )
-  }
+  out$policy <- .policy_clause(
+    policy, threshold, "past", any(prob > 0 & prob < 1, na.rm = TRUE)
+  )
 
   if (length(entries) > 0L) {
     out$citations <- .citation_clause(rule, entries, citations)
   }
 
   out
+}
+
+# Nothing to say about a deterministic rule at the default threshold. Fractional
+# probabilities exist only in a screen, so a plan cannot know of them.
+.policy_clause <- function(policy, threshold, tense, fractional) {
+  future <- identical(tense, "future")
+  if (identical(policy, "probabilistic")) {
+    paste0(
+      "Each trial ", if (future) "will be" else "was",
+      " kept or dropped by a single draw against its ",
+      "probability of being a valid decision trial."
+    )
+  } else if (fractional || !isTRUE(all.equal(threshold, 0.5))) {
+    paste0(
+      "Trials ", if (future) "will be" else "were",
+      " kept where the probability of being a valid decision trial ",
+      if (future) "exceeds " else "exceeded ", .fmt(threshold), "."
+    )
+  }
 }
 
 # Whether the criteria read accuracy. Beside a criterion fixed outside the
@@ -1025,11 +1083,20 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   ), last = "or")
 }
 
+# Without counts, the plan's form.
 .missing_clause <- function(num, rule, grouped) {
+  if (is.null(num)) {
+    return(paste0(
+      "Trials with a missing ", .missing_kinds(rule, grouped),
+      " will be excluded before screening rather than by the criterion."
+    ))
+  }
   paste0(
-    "A further ", num$n_missing, " of ", num$n_total, " trials (",
+    "A further ", num$n_missing, " of ", num$n_total, " ",
+    .plural(num$n_total, "trial"), " (",
     .fmt_pct(num$n_missing / num$n_total),
-    ") had a missing ", .missing_kinds(rule, grouped), " and were excluded ",
+    ") had a missing ", .missing_kinds(rule, grouped), " and ",
+    .plural(num$n_missing, "was", "were"), " excluded ",
     "before screening rather than by the criterion."
   )
 }
@@ -1044,12 +1111,14 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   cells <- num$cells
   if (num$n_excluded == 0L) {
     return(paste0(
-      "It removed none of the ", num$n_screened, " trials it screened."
+      "It removed none of the ", num$n_screened, " ",
+      .plural(num$n_screened, "trial"), " it screened."
     ))
   }
   head <- paste0(
-    "This removed ", num$n_excluded, " of the ", num$n_screened,
-    " trials it screened (", .fmt_pct(num$prop_excluded), ")"
+    "This removed ", num$n_excluded, " of the ", num$n_screened, " ",
+    .plural(num$n_screened, "trial"), " it screened (",
+    .fmt_pct(num$prop_excluded), ")"
   )
   if (!.has_range(num)) {
     return(paste0(head, "."))
@@ -1084,7 +1153,8 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
       paste0(
         "the ", .ordinal(i), " stage flagged ",
         sum(fits[[flagged[i]]], na.rm = TRUE), " of the ",
-        sum(fits[[seen[i]]], na.rm = TRUE), " trials it saw"
+        sum(fits[[seen[i]]], na.rm = TRUE), " ",
+        .plural(sum(fits[[seen[i]]], na.rm = TRUE), "trial"), " it saw"
       )
     },
     character(1)
@@ -1180,21 +1250,6 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     paste0(" the first stage ", verb[1L])
   } else {
     paste0(" the earlier stages ", verb[length(verb)])
-  }
-}
-
-# How the reason "not_fitted" reads. A rule built from a vector of values had
-# no model, so its trials are named by what they lacked.
-.not_fitted_words <- function(rule) {
-  from_values <- vapply(
-    .residual_leaves(rule), function(r) !is.null(r$source), NA
-  )
-  if (!any(from_values)) {
-    "trials the model was not fitted to"
-  } else if (all(from_values)) {
-    "trials without a value"
-  } else {
-    "trials without a residual or a value"
   }
 }
 
