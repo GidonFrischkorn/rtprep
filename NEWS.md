@@ -13,8 +13,8 @@
 * `report_screening()` now agrees in number when a count is 1: "was excluded"
   for one missing trial, "the 1 trial it screened" and "the 1 trial it saw" for
   a screen or a stage of one trial, "The 1 trial had no usable response time",
-  "1 of 1 trial" in the missing-data sentence, and "1 was a fast trial" or "The
-  exclusion was a fast trial" for a built-in reason. A custom reason or
+  "1 of 1 trial", and "1 was a fast trial" or "The exclusion was a fast trial"
+  for a built-in reason. A custom reason or
   `outliers`, and every paragraph with other counts, read as before. If you
   pasted a paragraph with a count of 1 into a manuscript, check those sentences.
 
