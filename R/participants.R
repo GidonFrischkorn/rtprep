@@ -1020,26 +1020,49 @@ keep_participants <- function(id, criteria, rt = NULL, response = NULL,
 
 # --- methods on the table ----------------------------------------------------
 
+# Whether the table is still as screen_participants() made it, so that its
+# attributes and the criterion columns describe the rows it holds. A table
+# without an `id` column cannot be checked for repeats and is taken as it is.
+.participants_intact <- function(x) {
+  input <- attr(x, "input")
+  criteria <- attr(x, "criteria")
+  keep_cols <- c(".keep", paste0(".keep_", names(criteria)))
+  broken <- is.null(input) || is.null(criteria) || is.null(attr(x, "fits")) ||
+    nrow(x) != input$n_participants || !all(keep_cols %in% names(x))
+  !broken && anyDuplicated(x$id) == 0L
+}
+
 #' @export
 format.rtprep_participants <- function(x, ...) {
   n <- nrow(x)
-  failed <- .participant_failed(x)
-  kept <- sum(x$.keep)
+  intact <- .participants_intact(x)
+  failed <- if (intact) .participant_failed(x)
   labels <- vapply(names(failed), function(nm) {
     attr(x, "criteria")[[nm]]$label %||% nm
   }, character(1))
+  has_keep <- ".keep" %in% names(x)
+  kept <- sum(x$.keep)
   out <- c(
-    paste0(
-      "<rtprep participants> ", n, " ", .plural(n, "participant"), ", ",
-      length(failed), " ", .plural(length(failed), "criterion", "criteria")
-    ),
-    sprintf(
-      "  kept %d (%.1f%%), excluded %d (%.1f%%)",
-      kept, 100 * kept / max(n, 1L), n - kept, 100 * (n - kept) / max(n, 1L)
-    ),
-    paste0("  ", labels, ": ", unname(failed))
+    if (intact) {
+      paste0(
+        "<rtprep participants> ", n, " ", .plural(n, "participant"), ", ",
+        length(failed), " ", .plural(length(failed), "criterion", "criteria")
+      )
+    } else {
+      paste0(
+        "<rtprep participants> ", n, " ", .plural(n, "row"),
+        " (changed after screen_participants(); counts describe the rows held)"
+      )
+    },
+    if (has_keep) {
+      sprintf(
+        "  kept %d (%.1f%%), excluded %d (%.1f%%)",
+        kept, 100 * kept / max(n, 1L), n - kept, 100 * (n - kept) / max(n, 1L)
+      )
+    },
+    if (length(failed) > 0L) paste0("  ", labels, ": ", unname(failed))
   )
-  if ("n_trials" %in% names(x)) {
+  if (has_keep && "n_trials" %in% names(x)) {
     out <- c(out, sprintf(
       "  trials: %d of %d belong to kept participants",
       sum(x$n_trials[x$.keep]), sum(x$n_trials)

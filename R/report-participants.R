@@ -52,13 +52,14 @@ report_screening.rtprep_participants <- function(x, max_words = 300L,
   fits <- attr(x, "fits")
   keep_cols <- paste0(".keep_", names(criteria))
   .stopif(
-    is.null(input) || is.null(criteria) || is.null(fits) ||
-      nrow(x) != input$n_participants ||
-      !all(c(".keep", keep_cols) %in% names(x)),
+    !.participants_intact(x),
     paste0(
       "This table was subset or rebuilt after screen_participants() made it, ",
       "so its counts would describe participants that are no longer here. ",
-      "Report first, subset afterwards."
+      "Report first, subset afterwards.",
+      if (anyDuplicated(x$id) > 0L) {
+        " It also lists the same participant more than once."
+      }
     )
   )
 
