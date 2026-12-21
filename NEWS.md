@@ -116,10 +116,10 @@
   Name `fun` or choose another argument name. Calls that work are unchanged.
 
 * Several error and warning messages now name the argument and say what to pass:
-  an invalid `transform` or `citations`, a missing `rule`, an object
-  `report_screening()` cannot report, and a `rename()`d or `mutate()`d screen.
-  The non-convergence warning for combined mixtures counts groups, not fits, and
-  the description of a planned rule on values used as given reads as a clause.
+  an invalid `transform`, `citations` or `process`, a missing `rule` or `reason`,
+  an object `report_screening()` cannot report, and a `rename()`d or `mutate()`d
+  screen. The non-convergence warning counts groups, not fits, and
+  `screen_compare()` names the rule it comes from.
 
 # rtprep 0.2.0
 
