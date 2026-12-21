@@ -390,13 +390,13 @@
 #' @param guess_mean,guess_sd Mean and standard deviation, in seconds, of the
 #'   normal distribution of guessing times for `process = "fast_guess"`,
 #'   before it is truncated at zero. Both are required when the process is
-#'   drawn, and are not read otherwise. The mean and standard deviation of the
-#'   times that come back differ from them when the normal has mass below
-#'   zero.
+#'   drawn; when it is not, they are checked if given and otherwise ignored.
+#'   The mean and standard deviation of the times that come back differ from
+#'   them when the normal has mass below zero.
 #' @param guess_accuracy Probability that `response` is 1 for a fast guess.
-#'   The default is chance, `0.5`. `response` is 1 when the diffusion process
-#'   reached the upper boundary (see Value); with a negative drift that is not
-#'   the correct response.
+#'   The default is chance, `0.5`. `response` is 1 for a correct response under
+#'   the generator's reading (see Value); with a negative `"ddm"` drift, 1 is
+#'   not the correct response.
 #'
 #' @return A `data.frame` with `n` rows:
 #'
@@ -418,10 +418,11 @@
 #' # The four processes are clusters, not point definitions
 #'
 #' Each named process is one implementation of a psychological cluster, whether
-#' premature responding, late starts or disengagement, and the arguments
-#' (`anticipation_anchor`, `anticipation_depth`, `delay_min`/`delay_max`,
-#' `lapse_prop`, `guess_mean`/`guess_sd`/`guess_accuracy`) sweep within the
-#' cluster. Which implementations to use, and how many per cluster, is a
+#' premature responding, late starts, disengagement or guessing, and the
+#' arguments (`anticipation_anchor`, `anticipation_depth`,
+#' `delay_min`/`delay_max`, `lapse_prop`,
+#' `guess_mean`/`guess_sd`/`guess_accuracy`) sweep within the cluster. Which
+#' implementations to use, and how many per cluster, is a
 #' design decision to record and defend, not a package default.
 #'
 #' # Where the fast-guess values come from

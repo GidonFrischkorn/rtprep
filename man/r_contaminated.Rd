@@ -108,14 +108,14 @@ the two agree in accuracy and in the response time quantiles.}
 \item{guess_mean, guess_sd}{Mean and standard deviation, in seconds, of the
 normal distribution of guessing times for \code{process = "fast_guess"},
 before it is truncated at zero. Both are required when the process is
-drawn, and are not read otherwise. The mean and standard deviation of the
-times that come back differ from them when the normal has mass below
-zero.}
+drawn; when it is not, they are checked if given and otherwise ignored.
+The mean and standard deviation of the times that come back differ from
+them when the normal has mass below zero.}
 
 \item{guess_accuracy}{Probability that \code{response} is 1 for a fast guess.
-The default is chance, \code{0.5}. \code{response} is 1 when the diffusion process
-reached the upper boundary (see Value); with a negative drift that is not
-the correct response.}
+The default is chance, \code{0.5}. \code{response} is 1 for a correct response under
+the generator's reading (see Value); with a negative \code{"ddm"} drift, 1 is
+not the correct response.}
 }
 \value{
 A \code{data.frame} with \code{n} rows:
@@ -144,10 +144,11 @@ The function draws random numbers; see "Randomness" in \link{rtprep-package}.
 
 \section{The four processes are clusters, not point definitions}{
 Each named process is one implementation of a psychological cluster, whether
-premature responding, late starts or disengagement, and the arguments
-(\code{anticipation_anchor}, \code{anticipation_depth}, \code{delay_min}/\code{delay_max},
-\code{lapse_prop}, \code{guess_mean}/\code{guess_sd}/\code{guess_accuracy}) sweep within the
-cluster. Which implementations to use, and how many per cluster, is a
+premature responding, late starts, disengagement or guessing, and the
+arguments (\code{anticipation_anchor}, \code{anticipation_depth},
+\code{delay_min}/\code{delay_max}, \code{lapse_prop},
+\code{guess_mean}/\code{guess_sd}/\code{guess_accuracy}) sweep within the cluster. Which
+implementations to use, and how many per cluster, is a
 design decision to record and defend, not a package default.
 }
 

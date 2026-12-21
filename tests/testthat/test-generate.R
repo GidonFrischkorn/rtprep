@@ -824,6 +824,79 @@ test_that("the messages about invalid values and about mix read as stated", {
   )
 })
 
+test_that("a mix naming fast guesses at weight 0 changes the stream", {
+  w3 <- c(leading_edge = 1, delay = 1, informationless = 1)
+  w4 <- c(w3, fast_guess = 0)
+  withr::local_seed(131)
+  three <- r_contaminated(300, process = "mixed", rate = 0.5, mix = w3)
+  withr::local_seed(131)
+  four <- r_contaminated(
+    300,
+    process = "mixed", rate = 0.5, mix = w4,
+    guess_mean = 0.262, guess_sd = 0.051
+  )
+  expect_false(isTRUE(all.equal(three, four)))
+  expect_false("fast_guess" %in% four$process)
+})
+
+test_that("the new arguments come last, so positional calls are unchanged", {
+  expect_identical(
+    names(formals(r_contaminated))[13:16],
+    c("dt", "guess_mean", "guess_sd", "guess_accuracy")
+  )
+  args <- list(
+    100, "ddm", "delay", 0.3, list(), 0, "min", 0.3, 0, 2, 0,
+    c(1, 1, 1) / 3, 0.001
+  )
+  withr::local_seed(132)
+  positional <- do.call(r_contaminated, args)
+  withr::local_seed(132)
+  named <- r_contaminated(
+    100,
+    generator = "ddm", process = "delay", rate = 0.3, dt = 0.001
+  )
+  expect_identical(positional, named)
+  withr::local_seed(133)
+  fifth <- do.call(r_contaminated, c(args, list(0.262, 0.051, 1)))
+  expect_false(any(fifth$process == "fast_guess"))
+})
+
+test_that("the guess arguments are asked for and checked at a rate of 0", {
+  expect_error(
+    r_contaminated(10, process = "fast_guess", rate = 0),
+    "'guess_mean' and 'guess_sd' must be given",
+    fixed = TRUE
+  )
+  expect_error(
+    r_contaminated(
+      10,
+      process = "fast_guess", rate = 0,
+      guess_mean = 0.26, guess_sd = c(0.05, 0.1)
+    ),
+    "'guess_sd' must be a single number in (0, Inf).",
+    fixed = TRUE
+  )
+  expect_no_error(
+    r_contaminated(
+      10,
+      process = "fast_guess", rate = 0, guess_mean = 0.26, guess_sd = 0.05
+    )
+  )
+})
+
+test_that("guess_accuracy is the probability that response is 1 at any drift", {
+  withr::local_seed(134)
+  d <- r_contaminated(
+    3000,
+    par = list(drift = -1.5), process = "fast_guess", rate = 0.5,
+    guess_mean = 0.262, guess_sd = 0.051, guess_accuracy = 0.9
+  )
+  g <- fast_guesses(d)
+  expect_lt(abs(mean(g$response) - 0.9), 5 * se_share(0.9, nrow(g)))
+  # the clean trials of that core mostly end at the lower boundary
+  expect_lt(mean(d$response[!d$contaminant]), 0.3)
+})
+
 test_that("the diffusion sampler closes out stragglers, dropping none", {
   withr::local_seed(109)
   # zero drift and a wide boundary: nothing crosses in three steps
