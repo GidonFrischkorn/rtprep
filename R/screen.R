@@ -18,7 +18,9 @@
 #'   as the boundary reached, so a column that codes the boundary is right only
 #'   when the upper boundary is the correct response. A missing value marks a
 #'   trial without a response. Required by [rule_ewma()] and by
-#'   [rule_mixture()] with `use_accuracy = TRUE`.
+#'   [rule_mixture()] with `use_accuracy = TRUE`. A rule that does not read it
+#'   ignores it, but a value that cannot be read as accuracy is still reported,
+#'   with a warning, and the screen is unchanged.
 #' @param .by Optional grouping of the same length as `rt`: a vector, factor,
 #'   list of vectors, or data frame. Rules are fitted separately within each
 #'   group. `NULL` treats all trials as one group. Several columns go in as a
@@ -238,6 +240,19 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
     # stays at the public boundary and the inner loop stays cheap
     response <- as.numeric(.as_upper(response))
     observed <- observed & !is.na(response)
+  } else if (!is.null(response)) {
+    # the screen does not depend on the vector, so a bad one is reported and
+    # the call goes on; stopping would break pipelines that pass it to every rule
+    tryCatch(
+      .as_upper(response),
+      error = function(e) {
+        warning(
+          conditionMessage(e), " The rule '", rule$label,
+          "' does not read 'response', so the screen is not affected.",
+          call. = FALSE
+        )
+      }
+    )
   }
 
   prob <- rep(NA_real_, n)

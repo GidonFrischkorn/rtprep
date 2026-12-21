@@ -102,6 +102,10 @@
   `screen_compare()` and the report. Labels of calls without such a collision are
   unchanged.
 
+* `rt_screen()` now warns when `response` holds values that cannot be read as
+  accuracy, also for a rule that does not read it. The screen itself is
+  unchanged.
+
 # rtprep 0.2.0
 
 ## New features

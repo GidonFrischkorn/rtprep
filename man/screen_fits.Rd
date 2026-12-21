@@ -28,7 +28,9 @@ an error. The labels \code{"upper"} and \code{"lower"} are accepted as synonyms 
 as the boundary reached, so a column that codes the boundary is right only
 when the upper boundary is the correct response. A missing value marks a
 trial without a response. Required by \code{\link[=rule_ewma]{rule_ewma()}} and by
-\code{\link[=rule_mixture]{rule_mixture()}} with \code{use_accuracy = TRUE}.}
+\code{\link[=rule_mixture]{rule_mixture()}} with \code{use_accuracy = TRUE}. A rule that does not read it
+ignores it, but a value that cannot be read as accuracy is still reported,
+with a warning, and the screen is unchanged.}
 
 \item{.by}{Optional grouping of the same length as \code{rt}: a vector, factor,
 list of vectors, or data frame. Rules are fitted separately within each

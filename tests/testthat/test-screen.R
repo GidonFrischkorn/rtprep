@@ -697,3 +697,50 @@ test_that("screens that describe their rows are still reported with their own co
     expect_match(rep$text, spread, fixed = TRUE, info = nm)
   }
 })
+
+test_that("a response that cannot be read as accuracy warns for a rule that does not read it", {
+  d <- rt_example
+  plain <- rt_screen(d$rt, rule_mad())
+  warned <- character(0)
+  scr <- withCallingHandlers(
+    rt_screen(d$rt, rule_mad(), response = rep("banana", nrow(d))),
+    warning = function(w) {
+      warned <<- c(warned, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_equal(
+    warned,
+    paste0(
+      "Unrecognized response values: banana. Expected values like 'upper', ",
+      "'lower', 'correct', 'error', 1, 0, TRUE, or FALSE. The rule '",
+      rule_mad()$label, "' does not read 'response', so the screen is not ",
+      "affected."
+    )
+  )
+  expect_equal(scr$.keep, plain$.keep)
+  expect_equal(scr$.prob, plain$.prob)
+  expect_equal(scr$.reason, plain$.reason)
+
+  expect_warning(
+    rt_screen(d$rt, rule_mad(), response = rep(c(1, 2), length.out = nrow(d))),
+    "Numeric 'response' must be coded 0/1. Found: 2. The rule",
+    fixed = TRUE
+  )
+})
+
+test_that("a valid response is accepted silently, and a rule that reads it still stops on an invalid one", {
+  d <- rt_example
+  expect_no_warning(
+    rt_screen(d$rt, rule_mad(), response = rep(c("correct", "error"), length.out = nrow(d)))
+  )
+  expect_no_warning(rt_screen(d$rt, rule_mad(), response = rep(c(1, 0), length.out = nrow(d))))
+  expect_error(
+    rt_screen(d$rt, rule_ewma(), response = rep("banana", nrow(d))),
+    "Unrecognized response values: banana"
+  )
+  expect_error(
+    rt_screen(d$rt, rule_mad(), response = "correct"),
+    "'response' must have the same length as 'rt'."
+  )
+})
