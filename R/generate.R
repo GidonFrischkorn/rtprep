@@ -512,7 +512,7 @@ r_contaminated <- function(n, generator = c("ddm", "rdm"),
                            guess_mean = NULL, guess_sd = NULL,
                            guess_accuracy = 0.5) {
   generator <- match.arg(generator)
-  process <- match.arg(process)
+  process <- .match_choice(process)
   anticipation_anchor <- match.arg(anticipation_anchor)
   .check_count(n, "n")
   .check_scalar(rate, "rate", lower = 0, upper = 1, incl_upper = FALSE)
