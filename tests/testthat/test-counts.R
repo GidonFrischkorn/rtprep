@@ -232,3 +232,17 @@ test_that("'reasons' adds a column of zeros for a reason that is not there", {
     screen_counts(TRUE, NA_character_, reasons = NA_character_), "reasons"
   )
 })
+
+test_that("a missing reason is named, not reported as an argument with no default", {
+  expect_error(
+    screen_counts(c(TRUE, FALSE), .by = 1:2),
+    paste0(
+      "'reason' is required: pass the '.reason' column of rt_screen(), so ",
+      "that a trial without a response time can be told from a flagged one."
+    ),
+    fixed = TRUE
+  )
+  expect_s3_class(
+    screen_counts(c(TRUE, FALSE), c(NA, "too_slow")), "data.frame"
+  )
+})
