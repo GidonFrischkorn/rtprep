@@ -6,8 +6,6 @@
 # response, no usable response time) leaves the participant in, the rule the
 # trial engine follows, and the call says so once.
 
-# --- criteria ----------------------------------------------------------------
-
 .new_participant_criterion <- function(type, key, label, description, ...) {
   structure(
     c(
@@ -391,8 +389,6 @@ print.rtprep_participant_criterion <- function(x, ...) {
   invisible(x)
 }
 
-# --- the engine --------------------------------------------------------------
-
 .participant_input_text <- c(
   response = "the accuracy of each trial (1 correct, 0 error)",
   rt = "the response times in seconds",
@@ -466,18 +462,6 @@ print.rtprep_participant_criterion <- function(x, ...) {
   criteria
 }
 
-# The vector of per-trial `condition` values as a list of components, in the
-# forms .by takes.
-.condition_components <- function(condition) {
-  if (is.data.frame(condition)) {
-    as.list(condition)
-  } else if (is.list(condition)) {
-    condition
-  } else {
-    list(condition)
-  }
-}
-
 .participant_prepare <- function(id, criteria, rt, response, keep, condition) {
   .stopif(
     is.list(id) || is.matrix(id) || is.data.frame(id),
@@ -495,7 +479,7 @@ print.rtprep_participant_criterion <- function(x, ...) {
 
   same_length <- function(x, name) {
     len <- if (name == "condition") {
-      comps <- .condition_components(x)
+      comps <- .by_components(x)
       unique(vapply(comps, length, integer(1)))
     } else {
       length(x)
@@ -551,8 +535,7 @@ print.rtprep_participant_criterion <- function(x, ...) {
   for (nm in names(criteria)) {
     cr <- criteria[[nm]]
     .stopif(
-      passed[["keep"]] && !is.null(cr$type) && is.null(cr$trials) &&
-        cr$type %in% c("accuracy", "chance", "guessing", "rt"),
+      passed[["keep"]] && "trials" %in% names(cr) && is.null(cr$trials),
       paste0(
         "'keep' was passed, so the criterion '", nm, "' has to say which ",
         "trials it reads: trials = \"all\" or trials = \"kept\"."
@@ -573,31 +556,24 @@ print.rtprep_participant_criterion <- function(x, ...) {
   )
 }
 
-.participant_accuracy_counts <- function(ctx, mask) {
-  np <- ctx$np
-  has_response <- !is.na(ctx$resp)
-  list(
-    n_responses = tabulate(ctx$pos[mask & has_response], np),
-    n_correct = tabulate(ctx$pos[mask & ctx$resp %in% TRUE], np)
-  )
-}
-
 # One criterion over the participants: the columns it adds, who fails (NA where
 # it cannot be evaluated) and, for participant_rt(), the rule's fit.
 .participant_evaluate <- function(cr, ctx) {
   np <- ctx$np
   if (cr$type %in% c("accuracy", "chance", "guessing")) {
     set <- .participant_trial_set(ctx, cr)
-    cnt <- .participant_accuracy_counts(ctx, set$mask)
-    ok <- cnt$n_responses > 0L
-    accuracy <- ifelse(ok, cnt$n_correct / pmax(cnt$n_responses, 1L), NA_real_)
-    cols <- list(cnt$n_responses, cnt$n_correct, accuracy)
+    # a trial without a response counts for neither tally
+    n_responses <- tabulate(ctx$pos[set$mask & !is.na(ctx$resp)], np)
+    n_correct <- tabulate(ctx$pos[set$mask & ctx$resp %in% TRUE], np)
+    ok <- n_responses > 0L
+    accuracy <- ifelse(ok, n_correct / pmax(n_responses, 1L), NA_real_)
+    cols <- list(n_responses, n_correct, accuracy)
     names(cols) <- paste0(c("n_responses", "n_correct", "accuracy"), set$suffix)
     fail <- switch(cr$type,
       accuracy = accuracy < cr$min,
       chance = {
         p <- stats::pbinom(
-          cnt$n_correct - 1L, cnt$n_responses, cr$chance,
+          n_correct - 1L, n_responses, cr$chance,
           lower.tail = FALSE
         )
         p[!ok] <- NA_real_
@@ -605,8 +581,8 @@ print.rtprep_participant_criterion <- function(x, ...) {
         p >= cr$alpha
       },
       guessing = {
-        k <- cnt$n_correct
-        m <- cnt$n_responses
+        k <- n_correct
+        m <- n_responses
         bf01 <- stats::dbeta(
           cr$chance, cr$prior_alpha + k, cr$prior_beta + m - k
         ) / stats::dbeta(cr$chance, cr$prior_alpha, cr$prior_beta)
@@ -669,8 +645,6 @@ print.rtprep_participant_criterion <- function(x, ...) {
   }
   list(cols = cols, fail = fail, fit = fit)
 }
-
-.plural <- function(n, one, many = paste0(one, "s")) if (n == 1L) one else many
 
 #' Decide which participants to exclude
 #'
@@ -850,7 +824,7 @@ screen_participants <- function(id, criteria, rt = NULL, response = NULL,
   cell <- rep(NA_integer_, n)
   n_cells <- 0L
   if (prep$passed[["condition"]]) {
-    comps <- lapply(.condition_components(condition), function(v) v[has_id])
+    comps <- lapply(.by_components(condition), function(v) v[has_id])
     key <- .group_key(comps, sum(has_id))
     cell[has_id] <- key$id
     n_cells <- length(key$labels)
@@ -1017,8 +991,6 @@ keep_participants <- function(id, criteria, rt = NULL, response = NULL,
   out <- vapply(cols, function(col) sum(!x[[col]]), integer(1))
   stats::setNames(out, sub("^\\.keep_", "", cols))
 }
-
-# --- methods on the table ----------------------------------------------------
 
 # Whether the table is still as screen_participants() made it, so that its
 # attributes and the criterion columns describe the rows it holds. A table
