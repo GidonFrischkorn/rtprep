@@ -378,7 +378,10 @@ test_that("the composites each get their own prose shape", {
   expect_match(staged$text, "screened in two stages")
   expect_match(
     staged$text,
-    "with every criterion that is estimated computed on the trials the previous stages left",
+    paste0(
+      "with every criterion that is estimated computed on the trials the ",
+      "previous stages left"
+    ),
     fixed = TRUE
   )
   expect_no_match(staged$text, "each stage estimated")
@@ -832,12 +835,15 @@ test_that("the lognormal and inverse Gaussian mixtures keep their citation", {
   )
 })
 
-test_that("the staged sentence says criteria were estimated on what earlier stages left only when one was", {
+test_that("the staged sentence claims estimation only where one occurred", {
   d <- rt_example
   past <- function(rule) {
     report_screening(rt_screen(d$rt, rule, .by = d$id))$text
   }
-  clause <- "with every criterion that is estimated computed on the trials the previous stages"
+  clause <- paste0(
+    "with every criterion that is estimated computed on the trials the ",
+    "previous stages"
+  )
 
   expect_match(
     past(rule_then(rule_cutoff(0.2, 3), rule_sd(2.5))),
@@ -875,7 +881,7 @@ test_that("the staged sentence says criteria were estimated on what earlier stag
   )
 })
 
-test_that("a rule nested in a combination words its estimated criteria like the staged sentence", {
+test_that("a staged rule nested in a combination words its criteria", {
   d <- rt_example
   text <- function(rule) {
     report_screening(rt_screen(d$rt, rule, .by = d$id))$text
@@ -885,15 +891,20 @@ test_that("a rule nested in a combination words its estimated criteria like the 
     ", with its estimated criteria computed on the survivors", fixed = TRUE
   )
   expect_no_match(
-    text(rule_all(rule_then(rule_cutoff(0.2), rule_cutoff(0.1, 3)), rule_iqr(1.5))),
+    text(rule_all(
+      rule_then(rule_cutoff(0.2), rule_cutoff(0.1, 3)), rule_iqr(1.5)
+    )),
     "estimated criteria"
   )
 })
 
-test_that("the printed description of a staged rule says what each stage sees", {
+test_that("the printed description of a staged rule says what stages see", {
   expect_output(
     print(rule_then(rule_cutoff(0.2, 3), rule_sd(2.5))),
-    "Apply in order, each stage seeing the trials the last one left (stage threshold 0.5):",
+    paste0(
+      "Apply in order, each stage seeing the trials the last one left ",
+      "(stage threshold 0.5):"
+    ),
     fixed = TRUE
   )
   expect_output(
@@ -902,7 +913,7 @@ test_that("the printed description of a staged rule says what each stage sees", 
   )
 })
 
-test_that("the report names the cause of a missing diagnostics table or screening column", {
+test_that("the report names the cause of missing diagnostics or columns", {
   scr <- rt_screen(rt_example$rt, rule_sd(2.5), .by = rt_example$id)
 
   mutated <- dplyr::mutate(scr, z = 1)

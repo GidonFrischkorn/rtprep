@@ -65,7 +65,10 @@ test_that("a plan for combinations is worded for the future in every part", {
   )
   expect_match(
     report_screening(then_rule, groups = groups)$text,
-    "with every criterion that is estimated computed on the trials the previous stages leave",
+    paste0(
+      "with every criterion that is estimated computed on the trials the ",
+      "previous stages leave"
+    ),
     fixed = TRUE
   )
   for (rule in list(all_rule, any_rule, then_rule)) {

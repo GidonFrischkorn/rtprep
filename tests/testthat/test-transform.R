@@ -634,7 +634,7 @@ test_that("a rule without a transform element screens on seconds", {
   )
 })
 
-test_that("a choice that is not valid is reported from the values the function matches against", {
+test_that("an invalid choice lists the values the function matches", {
   pick <- function(kind = c("one", "two", "three")) .match_choice(kind)
   expect_equal(pick(), "one")
   expect_equal(pick("tw"), "two")
@@ -645,7 +645,8 @@ test_that("a choice that is not valid is reported from the values the function m
   # a value added to the formal appears without an edit to the message
   wider <- function(kind = c("one", "two", "three", "four")) .match_choice(kind)
   expect_error(
-    wider("five"), "'kind' must be one of \"one\", \"two\", \"three\", \"four\".",
+    wider("five"),
+    "'kind' must be one of \"one\", \"two\", \"three\", \"four\".",
     fixed = TRUE
   )
 })

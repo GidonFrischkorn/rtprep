@@ -246,7 +246,8 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
     observed <- observed & !is.na(response)
   } else if (!is.null(response)) {
     # the screen does not depend on the vector, so a bad one is reported and
-    # the call goes on; stopping would break pipelines that pass it to every rule
+    # the call goes on; stopping would break pipelines that pass it to every
+    # rule
     tryCatch(
       .as_upper(response),
       error = function(e) {
@@ -318,7 +319,7 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
   }
   .keep[!observed] <- FALSE
   if (policy == "threshold" && inherits(rule, "rtprep_rule_then") &&
-    threshold < rule$threshold) {
+        threshold < rule$threshold) {
     n_withheld <- sum(.keep & prob <= rule$threshold, na.rm = TRUE)
     .warnif(n_withheld > 0L, paste0(
       "rule_then() withheld ", n_withheld, " trial(s) from its later stages ",

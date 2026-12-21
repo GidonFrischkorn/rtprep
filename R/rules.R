@@ -728,12 +728,12 @@ rule_ez_support <- function(c_ndt = 1, refit = TRUE) {
 #' but a group whose fit ends elsewhere can keep other trials. Read a single
 #' group's ex-Gaussian parameters with that in mind.
 #'
-#' With the ex-Gaussian core, `attr(x, "fits")` also has `sigma_collapsed`. It is
-#' `TRUE` when the fitted `sigma` is at or below 0.01 seconds, the floor of the
-#' starting values, `FALSE` above it, and `NA` for a group whose fit did not
-#' converge. It reports a property of the fit; it does not say the fit is wrong,
-#' and it does not change any decision, probability or default. Inside a
-#' composite rule the column carries the component's prefix, as in
+#' With the ex-Gaussian core, `attr(x, "fits")` also has `sigma_collapsed`. It
+#' is `TRUE` when the fitted `sigma` is at or below 0.01 seconds, the floor of
+#' the starting values, `FALSE` above it, and `NA` for a group whose fit did
+#' not converge. It reports a property of the fit; it does not say the fit is
+#' wrong, and it does not change any decision, probability or default. Inside
+#' a composite rule the column carries the component's prefix, as in
 #' `r2_sigma_collapsed`.
 #'
 #' When the EM does not converge, or a group has fewer than five trials inside

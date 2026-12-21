@@ -698,7 +698,7 @@ test_that("screens that describe their rows are still reported with their own co
   }
 })
 
-test_that("a response that cannot be read as accuracy warns for a rule that does not read it", {
+test_that("an unreadable response warns for a rule that ignores it", {
   d <- rt_example
   plain <- rt_screen(d$rt, rule_mad())
   warned <- character(0)
@@ -729,12 +729,15 @@ test_that("a response that cannot be read as accuracy warns for a rule that does
   )
 })
 
-test_that("a valid response is accepted silently, and a rule that reads it still stops on an invalid one", {
+test_that("a valid response is silent and a reading rule still stops", {
   d <- rt_example
+  n <- nrow(d)
+  expect_no_warning(rt_screen(
+    d$rt, rule_mad(), response = rep(c("correct", "error"), length.out = n)
+  ))
   expect_no_warning(
-    rt_screen(d$rt, rule_mad(), response = rep(c("correct", "error"), length.out = nrow(d)))
+    rt_screen(d$rt, rule_mad(), response = rep(c(1, 0), length.out = n))
   )
-  expect_no_warning(rt_screen(d$rt, rule_mad(), response = rep(c(1, 0), length.out = nrow(d))))
   expect_error(
     rt_screen(d$rt, rule_ewma(), response = rep("banana", nrow(d))),
     "Unrecognized response values: banana"
@@ -745,16 +748,18 @@ test_that("a valid response is accepted silently, and a rule that reads it still
   )
 })
 
-test_that("a missing rule is named, not reported as an argument with no default", {
+test_that("a missing rule is named", {
   want <- "'rule' is required: pass a rule object, e.g. from rule_sd()."
   expect_error(rt_screen(rt_example$rt), want, fixed = TRUE)
   expect_error(rt_keep(rt_example$rt), want, fixed = TRUE)
   expect_error(screen_fits(rt_example$rt), want, fixed = TRUE)
   # naming the rule is not enough to trip it
-  expect_s3_class(rt_screen(rt_example$rt, rule = rule_sd(2.5)), "rtprep_screen")
+  expect_s3_class(
+    rt_screen(rt_example$rt, rule = rule_sd(2.5)), "rtprep_screen"
+  )
 })
 
-test_that("the non-convergence warning counts groups, not the fits of a composite", {
+test_that("the non-convergence warning counts groups, not fits", {
   d <- rt_example
   count_text <- function(rule) {
     msgs <- character(0)

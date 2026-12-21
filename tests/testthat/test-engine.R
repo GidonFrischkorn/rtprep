@@ -67,7 +67,10 @@ test_that("the optimiser-fitted rule keeps the frozen trials", {
     # asserted where they are specified
     frozen <- names(want$fits)
     expect_equal(names(case$fits)[seq_along(frozen)], frozen, info = nm)
-    expect_equal(setdiff(names(case$fits), frozen), "sigma_collapsed", info = nm)
+    expect_equal(
+      setdiff(names(case$fits), frozen), "sigma_collapsed",
+      info = nm
+    )
     # computed from the group's trials before the fit, so exact wherever the
     # right trials reach the right group
     exact <- c(

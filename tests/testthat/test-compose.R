@@ -229,7 +229,7 @@ test_that("a middle stage without a fit does not renumber the later stages", {
   ))
 })
 
-test_that("rt_screen() warns once when rule_then() withholds trials that the screen keeps", {
+test_that("rt_screen() warns once about trials rule_then() withholds", {
   d <- rt_example
   staged <- rule_then(rule_mixture("lognormal"), rule_sd(2.5), threshold = 0.95)
 
@@ -257,7 +257,7 @@ test_that("rt_screen() warns once when rule_then() withholds trials that the scr
   expect_equal(sum(!scr$.keep), 42L)
 })
 
-test_that("a trial whose probability equals the stage threshold counts as withheld", {
+test_that("a probability equal to the stage threshold counts as withheld", {
   half_way <- rule_custom("half", function(rt) rep(0.95, length(rt)))
   staged <- rule_then(half_way, rule_sd(2.5), threshold = 0.95)
   expect_warning(
@@ -270,7 +270,7 @@ test_that("a trial whose probability equals the stage threshold counts as withhe
   )
 })
 
-test_that("rt_screen() does not warn when the screen's threshold excludes what the stages withheld", {
+test_that("no warning when the screen's threshold excludes them too", {
   d <- rt_example
   staged <- rule_then(rule_mixture("lognormal"), rule_sd(2.5), threshold = 0.95)
   expect_no_warning(rt_screen(d$rt, staged, .by = d$id, threshold = 0.95))
@@ -284,7 +284,7 @@ test_that("rt_screen() does not warn when the screen's threshold excludes what t
   ))
 })
 
-test_that("the warning about withheld trials reaches rt_keep(), screen_fits() and screen_compare()", {
+test_that("the warning about withheld trials reaches the wrappers", {
   d <- rt_example
   staged <- rule_then(rule_mixture("lognormal"), rule_sd(2.5), threshold = 0.95)
   expect_warning(rt_keep(d$rt, staged, .by = d$id), "rule_then\\(\\) withheld")

@@ -261,7 +261,7 @@ test_that("a plan's report is documented to carry the rule it describes", {
   expect_true(inherits(rep$rule, "rtprep_rule_residual_plan"))
 })
 
-test_that("the description of a planned rule on values used as given reads as a clause", {
+test_that("a planned rule on values used as given reads as a clause", {
   planned <- plan_residual(source = "z values", standardised = TRUE)
   expect_identical(
     attr(planned, "description"),

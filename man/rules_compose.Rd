@@ -113,8 +113,14 @@ screen_fits(rt_example$rt, staged, .by = rt_example$id)
 
 # trials a stage withholds from the later stages stay in the screen unless
 # its own threshold excludes them too: the same value in both does
-careful <- rule_then(rule_mixture("lognormal"), rule_sd(2.5), threshold = 0.95)
-scr <- rt_screen(rt_example$rt, careful, .by = rt_example$id, threshold = 0.95)
+careful <- rule_then(
+  rule_mixture("lognormal"), rule_sd(2.5),
+  threshold = 0.95
+)
+scr <- rt_screen(
+  rt_example$rt, careful,
+  .by = rt_example$id, threshold = 0.95
+)
 table(scr$.keep)
 
 }

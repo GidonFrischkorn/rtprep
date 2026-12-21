@@ -323,7 +323,10 @@ test_that("a combination without a residual stage is reported as before", {
   txt <- text_of(scr)
   expect_match(
     txt,
-    ", with every criterion that is estimated computed on the trials the previous stages left",
+    paste0(
+      ", with every criterion that is estimated computed on the trials the ",
+      "previous stages left"
+    ),
     fixed = TRUE
   )
   expect_match(txt, "The criteria did not read accuracy", fixed = TRUE)

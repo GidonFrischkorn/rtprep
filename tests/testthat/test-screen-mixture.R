@@ -159,14 +159,14 @@ test_that("the accuracy-informed mixture runs, and is a different fit", {
   expect_false(isTRUE(all.equal(joint$.prob, rt_only$.prob)))
 })
 
-test_that("the ex-Gaussian fits table flags a sigma at the floor of the starting values", {
+test_that("the ex-Gaussian fits table flags a sigma at the floor", {
   tied <- screen_fits(rep(0.5, 30), rule_mixture("exgaussian"))
   expect_true(tied$sigma_collapsed)
   # the flag reports; the fit is still called converged and nothing is dropped
   expect_true(tied$converged)
   expect_equal(tied$par_sigma, 0.01)
 
-  # a fit far above the floor is not flagged, so a flag that is always TRUE fails
+  # a fit far above the floor is not flagged: an always-TRUE flag fails here
   free <- screen_fits(rt_example$rt, rule_mixture("exgaussian"))
   expect_false(free$sigma_collapsed)
   expect_gt(free$par_sigma, 0.02)
@@ -188,8 +188,10 @@ test_that("only the ex-Gaussian fits table has the sigma flag", {
   expect_false("sigma_collapsed" %in% names(screen_fits(d$rt, rule_sd(2.5))))
 })
 
-test_that("the sigma flag is missing, not FALSE, for a fit that did not converge", {
-  few <- suppressWarnings(screen_fits(c(0.4, 0.5, 0.6), rule_mixture("exgaussian")))
+test_that("the sigma flag is missing, not FALSE, without a converged fit", {
+  few <- suppressWarnings(
+    screen_fits(c(0.4, 0.5, 0.6), rule_mixture("exgaussian"))
+  )
   expect_false(few$converged)
   expect_true(is.na(few$sigma_collapsed))
 })
