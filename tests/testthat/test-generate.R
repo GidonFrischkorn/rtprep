@@ -940,3 +940,294 @@ test_that("r_contaminated() rejects arguments it cannot use", {
     "two positive drifts"
   )
 })
+
+# ---- across-trial variability in drift and start point ----------------------
+
+# Probability of the upper boundary for one drift and one start point at a
+# diffusion coefficient of 1: one minus the probability of the lower boundary
+# in Equation B2 of Ratcliff and Tuerlinckx (2002, Appendix B). The two
+# functions below average it over a normal drift (their Equation B3) and over
+# a uniform start point; neither uses the sampler.
+p_upper <- function(drift, bound, start) {
+  (1 - exp(-2 * drift * start)) / (1 - exp(-2 * drift * bound))
+}
+
+# At a start point midway between the bounds, p_upper() is the accuracy of
+# the EZ forward equations, 1 / (1 + exp(-drift * bound)), which has no 0 / 0
+# at a drift of 0.
+accuracy_with_sv <- function(drift, bound, sv) {
+  stats::integrate(
+    function(x) stats::plogis(x * bound) * stats::dnorm(x, drift, sv),
+    -Inf, Inf,
+    rel.tol = 1e-10
+  )$value
+}
+
+accuracy_with_szr <- function(drift, bound, zr, szr) {
+  lowest <- bound * (zr - szr / 2)
+  highest <- bound * (zr + szr / 2)
+  stats::integrate(
+    function(start) p_upper(drift, bound, start), lowest, highest,
+    rel.tol = 1e-10
+  )$value / (highest - lowest)
+}
+
+slow_core <- list(drift = 1, bound = 1.5)
+
+test_that("sv and szr at 0 return what the call without them returns", {
+  expect_identical(names(formals(r_contaminated))[17:18], c("sv", "szr"))
+  calls <- list(
+    list(generator = "ddm", process = "mixed", st0 = 0.1),
+    list(generator = "rdm", process = "mixed", st0 = 0.1),
+    list(generator = "ddm", process = "informationless", lapse_prop = 0.5)
+  )
+  for (args in calls) {
+    args <- c(list(300, rate = 0.3), args)
+    withr::local_seed(135)
+    without <- do.call(r_contaminated, args)
+    next_without <- stats::runif(1)
+    withr::local_seed(135)
+    at_zero <- do.call(r_contaminated, c(args, list(sv = 0, szr = 0)))
+    next_at_zero <- stats::runif(1)
+    expect_identical(at_zero, without)
+    expect_identical(next_at_zero, next_without)
+  }
+})
+
+test_that("a diffusion without variability draws only the steps of its walk", {
+  # zero drift and a wide boundary: nothing crosses in three steps, so the
+  # walk draws three normal numbers per trial and the sampler nothing else
+  walk_only <- function(...) {
+    withr::local_seed(136)
+    .r_ddm(25, drift = 0, bound = 4, ndt = 0.3, dt = 0.01, max_steps = 3, ...)
+    stats::runif(1)
+  }
+  withr::local_seed(136)
+  stats::rnorm(75)
+  after_the_walk <- stats::runif(1)
+  expect_identical(walk_only(), after_the_walk)
+  expect_identical(walk_only(sv = 0, szr = 0), after_the_walk)
+  expect_false(identical(walk_only(sv = 0.5), after_the_walk))
+  expect_false(identical(walk_only(szr = 0.5), after_the_walk))
+})
+
+test_that("sv is the standard deviation of the per-trial drift", {
+  withr::local_seed(137)
+  d <- r_contaminated(4e4, rate = 0, par = slow_core, sv = 1.5, dt = 5e-4)
+  # Expected accuracy .7013, against .8176 without variability and .7246 if
+  # 1.5 were a variance. The sampler minus the expected value over 20 seeds:
+  # mean +0.0012 (the step bias), range -0.0023 to +0.0048; the binomial SD
+  # at this size is 0.0023. The bound is 4.7 SD above that mean, and the
+  # variance reading 5 SD beyond the bound.
+  expect_lt(abs(mean(d$response) - accuracy_with_sv(1, 1.5, 1.5)), 0.012)
+})
+
+test_that("szr is the full width of the start-point range around zr", {
+  withr::local_seed(138)
+  d <- r_contaminated(4e4, rate = 0, par = slow_core, szr = 0.9, dt = 5e-4)
+  # Expected accuracy .7395. Read as twice the width it would be .7993, and
+  # as an absolute range at this bound of 1.5 it would be .7846. The sampler
+  # minus the expected value over 20 seeds: mean +0.0060, SD 0.0023, range
+  # +0.0011 to +0.0095; the bound is 6 SD above that mean and the nearer
+  # wrong reading 13 SD beyond it.
+  expect_lt(abs(mean(d$response) - accuracy_with_szr(1, 1.5, 0.5, 0.9)), 0.020)
+
+  # Off centre: expected .5833, against .6245 with every trial at zr and
+  # .8308 for a range that starts at zr. Over 20 seeds the difference had
+  # mean +0.0111; the binomial SD at the 2e4 drawn here is 0.0035, which puts
+  # the bound 4.8 SD above that mean and the nearer wrong reading 6 SD
+  # beyond the bound.
+  d <- r_contaminated(
+    2e4,
+    rate = 0, par = c(slow_core, list(zr = 0.3)), szr = 0.5, dt = 5e-4
+  )
+  expect_lt(abs(mean(d$response) - accuracy_with_szr(1, 1.5, 0.3, 0.5)), 0.028)
+})
+
+test_that("sv and szr agree with rtdists", {
+  # rtdists::rdiffusion() has a diffusion constant `s` of 1 by default, the
+  # scale of this sampler. Its `sv` is the standard deviation of a normal
+  # drift. Its `sz` is the range of a uniform start point with mean `z`, and
+  # both are absolute (its help: "now absolute and not relative"), so szr
+  # corresponds to sz = szr * a and zr to z = zr * a.
+  skip_on_cran()
+  skip_if_not_installed("rtdists")
+  compared <- function(rt, upper) {
+    c(
+      accuracy = mean(upper),
+      correct = stats::quantile(rt[upper], c(.1, .5, .9)),
+      error = stats::quantile(rt[!upper], c(.1, .5, .9))
+    )
+  }
+  difference <- function(sv, szr) {
+    d <- r_contaminated(
+      1e5,
+      rate = 0, par = slow_core, sv = sv, szr = szr, dt = 5e-4
+    )
+    r <- rtdists::rdiffusion(
+      1e5,
+      a = 1.5, v = 1, t0 = 0.30, z = 0.75, sv = sv, sz = szr * 1.5
+    )
+    compared(d$rt, d$response == 1L) - compared(r$rt, r$response == "upper")
+  }
+  expect_within <- function(diff, bound) {
+    for (i in seq_along(diff)) {
+      expect_lt(
+        abs(diff[[i]]), bound[[i]],
+        label = sprintf("%s differs by %.4f, which", names(diff)[i], diff[[i]])
+      )
+    }
+  }
+  # Each bound is at least 4.5 SD above the mean difference of 10 seeded
+  # comparisons at this size; the sampler is late by its step bias. With
+  # sv = 1.5 the accuracy differed by +0.0005 (SD 0.0019) and the median
+  # correct time by +0.0069 s (SD 0.0014); a variance reading moves them by
+  # +0.023 and +0.018 s. With szr = 0.9 they differed by +0.0057 (SD 0.0024)
+  # and +0.0127 s (SD 0.0017); a range of half the width moves them by +0.060
+  # and +0.070 s, an absolute one by +0.045 and +0.054 s.
+  withr::local_seed(139)
+  expect_within(
+    difference(sv = 1.5, szr = 0),
+    c(0.010, 0.008, 0.014, 0.060, 0.011, 0.025, 0.080)
+  )
+  expect_within(
+    difference(sv = 0, szr = 0.9),
+    c(0.018, 0.008, 0.022, 0.060, 0.006, 0.020, 0.070)
+  )
+})
+
+test_that("errors are slower than correct responses with sv, faster with szr", {
+  error_minus_correct <- function(...) {
+    d <- r_contaminated(3e4, rate = 0, ...)
+    mean(d$rt[d$response == 0L]) - mean(d$rt[d$response == 1L])
+  }
+  withr::local_seed(140)
+  # mean error time minus mean correct time over 20 seeds, in seconds: +0.056
+  # (SD 0.0035) with sv = 1, -0.041 (SD 0.0040) with szr = 0.6, and +0.0003
+  # (SD 0.0038) with neither, so each threshold is more than 5 SD from both
+  expect_gt(error_minus_correct(sv = 1), 0.03)
+  expect_lt(error_minus_correct(szr = 0.6), -0.02)
+})
+
+test_that("a start-point range that reaches a bound is refused", {
+  expect_error(
+    r_contaminated(10, par = list(zr = 0.3), szr = 0.9),
+    paste0(
+      "'szr' (0.9) must leave the start point between the bounds: with ",
+      "'par$zr' (0.3) the range must be below 0.6, twice the distance from ",
+      "'par$zr' to the nearer bound, because the per-trial start point is ",
+      "uniform on zr +/- szr / 2 of the bound and would reach a bound on ",
+      "some trials."
+    ),
+    fixed = TRUE
+  )
+  # a range that ends exactly on a bound, at either end
+  expect_error(
+    r_contaminated(10, par = list(zr = 0.3), szr = 0.6),
+    "'szr' (0.6) must leave the start point between the bounds",
+    fixed = TRUE
+  )
+  expect_error(
+    r_contaminated(10, par = list(zr = 0.7), szr = 0.6),
+    "with 'par$zr' (0.7) the range must be below 0.6,",
+    fixed = TRUE
+  )
+  expect_error(
+    r_contaminated(10, par = list(zr = 0.9), szr = 0.2),
+    "with 'par$zr' (0.9) the range must be below 0.2,",
+    fixed = TRUE
+  )
+  withr::local_seed(141)
+  for (zr in c(0.3, 0.7)) {
+    d <- r_contaminated(
+      2000,
+      rate = 0, par = list(zr = zr), szr = 0.6 - 1e-9, dt = 0.01
+    )
+    expect_identical(nrow(d), 2000L)
+    expect_gt(min(d$rt), 0.30)
+  }
+  # against the default zr of 0.5, any range below 1 is inside
+  expect_no_error(r_contaminated(10, szr = 0.999))
+})
+
+test_that("sv and szr must each be one number in their range", {
+  sv_text <- "'sv' must be a single number in [0, Inf)."
+  szr_text <- "'szr' must be a single number in [0, 1)."
+  for (bad in list(-1, NA, NA_real_, Inf, c(1, 2), "1", NULL)) {
+    expect_error(r_contaminated(10, sv = bad), sv_text, fixed = TRUE)
+  }
+  for (bad in list(-0.1, 1, 1.5, NA, NA_real_, c(0.1, 0.2), "0.1", NULL)) {
+    expect_error(r_contaminated(10, szr = bad), szr_text, fixed = TRUE)
+  }
+  # whichever process is drawn, and at a rate of 0
+  expect_error(
+    r_contaminated(10, process = "delay", rate = 0, sv = -1),
+    sv_text,
+    fixed = TRUE
+  )
+})
+
+test_that("the racing generator refuses variability above 0 and accepts 0", {
+  refusal <- paste0(
+    "Across-trial variability in drift and start point is available for the ",
+    "ddm generator only; for the rdm generator 'sv' and 'szr' must be 0."
+  )
+  withr::local_seed(142)
+  before <- .Random.seed
+  expect_error(
+    r_contaminated(10, generator = "rdm", sv = 1), refusal,
+    fixed = TRUE
+  )
+  expect_error(
+    r_contaminated(10, generator = "rdm", szr = 0.2), refusal,
+    fixed = TRUE
+  )
+  expect_identical(.Random.seed, before)
+  withr::local_seed(143)
+  without <- r_contaminated(200, generator = "rdm", rate = 0.2)
+  withr::local_seed(143)
+  at_zero <- r_contaminated(200, generator = "rdm", rate = 0.2, sv = 0, szr = 0)
+  expect_identical(at_zero, without)
+})
+
+test_that("a lapse scales the spread of the drift with the drift", {
+  lapses <- function(n, lapse_prop, sv = 1.5, szr = 0) {
+    d <- r_contaminated(
+      n,
+      process = "informationless", rate = 0.9, lapse_prop = lapse_prop,
+      par = slow_core, sv = sv, szr = szr, dt = 5e-4
+    )
+    d[d$contaminant, ]
+  }
+  withr::local_seed(144)
+  # Half the evidence is a drift of 0.5 with a standard deviation of 0.75:
+  # expected accuracy .6454, against .6043 if the spread stayed at 1.5, .6792
+  # if the redraw had none and .7013 if nothing were scaled. Over 20 seeds at
+  # 4e4 trials the sampler was above it by 0.0022 (SD 0.0026); at the 3e4
+  # drawn here the SD is about 0.0030, so the bound is 4.6 SD above that mean
+  # and the nearest other reading 6 SD beyond it.
+  half <- lapses(3e4, 0.5)
+  expect_lt(abs(mean(half$response) - accuracy_with_sv(0.5, 1.5, 0.75)), 0.016)
+
+  # full evidence is the clean process, variability included: .7013, against
+  # .8176 for a redraw without it (20 seeds at 4e4: +0.0020, SD 0.0020)
+  clean <- lapses(1e4, 1)
+  expect_lt(abs(mean(clean$response) - accuracy_with_sv(1, 1.5, 1.5)), 0.025)
+
+  # no evidence is a drift of exactly 0: chance, and a mean decision time of
+  # bound^2 / 4, here 0.5625 s on top of the ndt of 0.30 s. With drifts still
+  # spread by 1.5 the mean time would be 0.747 s. 20 seeds at 4e4 gave 0.8819
+  # s (SD 0.0019), late by the step bias.
+  none <- lapses(1e4, 0)
+  expect_lt(abs(mean(none$response) - 0.5), 0.03)
+  expect_lt(abs(mean(none$rt) - (0.30 + 1.5^2 / 4)), 0.05)
+
+  # the start point is not evidence: a lapse keeps its range. Expected .7395
+  # at full evidence, against .8176 for a redraw from a fixed start point;
+  # the sampler is above it by 0.0060 and the binomial SD of the 9000 lapses
+  # is 0.0046, so the bound is 5 SD above that mean.
+  ranged <- lapses(1e4, 1, sv = 0, szr = 0.9)
+  expect_lt(
+    abs(mean(ranged$response) - accuracy_with_szr(1, 1.5, 0.5, 0.9)), 0.030
+  )
+})
