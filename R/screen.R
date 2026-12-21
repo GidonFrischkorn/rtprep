@@ -322,11 +322,11 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
         threshold < rule$threshold) {
     n_withheld <- sum(.keep & prob <= rule$threshold, na.rm = TRUE)
     .warnif(n_withheld > 0L, paste0(
-      "rule_then() withheld ", n_withheld, " trial(s) from its later stages ",
-      "because their probability of validity was at or below its threshold ",
-      "of ", .fmt(rule$threshold), ", and kept them because the screen keeps ",
-      "trials above ", .fmt(threshold), ". Pass threshold = ",
-      .fmt(rule$threshold), " to rt_screen() to exclude them."
+      "rule_then() returned a probability of validity at or below its ",
+      "threshold of ", .fmt(rule$threshold), " for ", n_withheld,
+      " trial(s), and the screen kept them because it keeps trials above ",
+      .fmt(threshold), ". Pass threshold = ", .fmt(rule$threshold),
+      " to rt_screen() to exclude them."
     ))
   }
   # .reason says why the rule flagged a trial, so a kept trial cannot carry one.

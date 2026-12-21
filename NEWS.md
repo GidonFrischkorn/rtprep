@@ -92,10 +92,10 @@
   column reports; no decision, probability or default changes, and the
   lognormal and inverse Gaussian tables are as before.
 
-* `rt_screen()` now warns when `rule_then()` withholds trials from its later
-  stages but the screen keeps them, because the screen's `threshold` is lower
-  than the rule's. Results are unchanged; pass the same `threshold` to
-  `rt_screen()` to exclude them.
+* `rt_screen()` now warns when `rule_then()` returns a probability of validity
+  at or below its threshold for trials that the screen keeps, because the
+  screen's `threshold` is lower than the rule's. Results are unchanged; pass
+  the same `threshold` to `rt_screen()` to exclude them.
 
 * Groups whose values joined into the same label, as `a.b` with `c` and `a` with
   `b.c`, now get distinct labels (`a.b.c` and `a.b.c #1`) in the fits table,

@@ -247,9 +247,9 @@ test_that("rt_screen() warns once about trials rule_then() withholds", {
   expect_equal(
     warned,
     paste0(
-      "rule_then() withheld ", withheld, " trial(s) from its later stages ",
-      "because their probability of validity was at or below its threshold ",
-      "of 0.95, and kept them because the screen keeps trials above 0.5. ",
+      "rule_then() returned a probability of validity at or below its ",
+      "threshold of 0.95 for ", withheld, " trial(s), and the screen kept ",
+      "them because it keeps trials above 0.5. ",
       "Pass threshold = 0.95 to rt_screen() to exclude them."
     )
   )
@@ -257,12 +257,12 @@ test_that("rt_screen() warns once about trials rule_then() withholds", {
   expect_equal(sum(!scr$.keep), 42L)
 })
 
-test_that("a probability equal to the stage threshold counts as withheld", {
+test_that("a probability equal to the stage threshold is counted", {
   half_way <- rule_custom("half", function(rt) rep(0.95, length(rt)))
   staged <- rule_then(half_way, rule_sd(2.5), threshold = 0.95)
   expect_warning(
     rt_screen(rt_example$rt, staged),
-    paste0("withheld ", nrow(rt_example), " trial")
+    paste0("or below its threshold of 0.95 for ", nrow(rt_example), " trial")
   )
   below <- rule_custom("below", function(rt) rep(0.96, length(rt)))
   expect_no_warning(
@@ -284,15 +284,41 @@ test_that("no warning when the screen's threshold excludes them too", {
   ))
 })
 
+test_that("the warning is true when the stage is the last one", {
+  d <- rt_example
+  last <- rule_then(
+    rule_cutoff(0.2, 3), rule_mixture("lognormal"), threshold = 0.95
+  )
+  scr <- suppressWarnings(rt_screen(d$rt, last, .by = d$id))
+  n <- sum(scr$.keep & scr$.prob <= 0.95)
+  expect_gt(n, 0)
+  expect_warning(
+    rt_screen(d$rt, last, .by = d$id),
+    paste0("probability of validity at or below its threshold of 0.95 for ", n),
+    fixed = TRUE
+  )
+})
+
+test_that("a rule_then() nested in another rule is not checked", {
+  d <- rt_example
+  nested <- rule_all(
+    rule_then(rule_mixture("lognormal"), rule_sd(2.5), threshold = 0.95),
+    rule_mad(2.5)
+  )
+  expect_no_warning(rt_screen(d$rt, nested, .by = d$id))
+})
+
 test_that("the warning about withheld trials reaches the wrappers", {
   d <- rt_example
   staged <- rule_then(rule_mixture("lognormal"), rule_sd(2.5), threshold = 0.95)
-  expect_warning(rt_keep(d$rt, staged, .by = d$id), "rule_then\\(\\) withheld")
   expect_warning(
-    screen_fits(d$rt, staged, .by = d$id), "rule_then\\(\\) withheld"
+    rt_keep(d$rt, staged, .by = d$id), "rule_then\\(\\) returned a probability"
+  )
+  expect_warning(
+    screen_fits(d$rt, staged, .by = d$id), "rule_then\\(\\) returned a probability"
   )
   expect_warning(
     screen_compare(d$rt, list(staged = staged), .by = d$id),
-    "rule_then\\(\\) withheld"
+    "rule_then\\(\\) returned a probability"
   )
 })

@@ -69,11 +69,12 @@
 #'   afterwards by [rt_screen()]. A trial a stage withholds from the later
 #'   stages is kept unless the `threshold` of [rt_screen()] excludes it as well;
 #'   give the two the same value to exclude it. [rt_screen()] warns when a
-#'   `rule_then()` at the top level of a call withholds trials that its own
-#'   threshold keeps; one nested in another composite is not checked, because
-#'   its probability is combined with the other components'. `.reason` is the
-#'   rule's, set at the rule's own threshold, so a trial excluded that way can
-#'   have none.
+#'   `rule_then()` at the top level of a call returns a probability at or below
+#'   the rule's threshold for trials that the lower `threshold` of
+#'   [rt_screen()] keeps; one nested in another composite is not checked,
+#'   because its probability is combined with the other components'. `.reason`
+#'   is the rule's, set at the rule's own threshold, so a trial excluded that
+#'   way can have none.
 #'
 #' @return An object of class `c("rtprep_rule_<name>", "rtprep_rule")` holding
 #'   the components in `rules`.

@@ -25,11 +25,12 @@ stages see is part of the rule, not part of the exclusion policy applied
 afterwards by \code{\link[=rt_screen]{rt_screen()}}. A trial a stage withholds from the later
 stages is kept unless the \code{threshold} of \code{\link[=rt_screen]{rt_screen()}} excludes it as well;
 give the two the same value to exclude it. \code{\link[=rt_screen]{rt_screen()}} warns when a
-\code{rule_then()} at the top level of a call withholds trials that its own
-threshold keeps; one nested in another composite is not checked, because
-its probability is combined with the other components'. \code{.reason} is the
-rule's, set at the rule's own threshold, so a trial excluded that way can
-have none.}
+\code{rule_then()} at the top level of a call returns a probability at or below
+the rule's threshold for trials that the lower \code{threshold} of
+\code{\link[=rt_screen]{rt_screen()}} keeps; one nested in another composite is not checked,
+because its probability is combined with the other components'. \code{.reason}
+is the rule's, set at the rule's own threshold, so a trial excluded that
+way can have none.}
 }
 \value{
 An object of class \code{c("rtprep_rule_<name>", "rtprep_rule")} holding
