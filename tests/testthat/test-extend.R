@@ -50,9 +50,10 @@ test_that("new_rule() validates what it stores", {
   expect_error(new_rule("x", "x", 5), "must be named")
   # `label` is a formal before `...`, so a second one cannot reach the
   # parameter list and shadow it; every route to trying is an error
-  expect_error(new_rule("x", "x", label = "y"))
+  expect_error(new_rule("x", "x", label = "y"), "must be named")
   expect_error(
-    do.call(new_rule, c(list(subclass = "x", label = "x"), list(label = "y")))
+    do.call(new_rule, c(list(subclass = "x", label = "x"), list(label = "y"))),
+    "matched by multiple actual arguments"
   )
   expect_error(new_rule("x", "x", per_trial = "nope"), "was not supplied")
   expect_error(new_rule("x", "x", needs_response = "yes"), "TRUE or FALSE")

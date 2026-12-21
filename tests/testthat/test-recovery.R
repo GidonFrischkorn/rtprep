@@ -8,6 +8,13 @@
 # -- the failure mode the bmm equivalence test cannot see, because a shared
 # mistake would agree with itself.
 
+# The lognormal and inverse Gaussian fits below have closed-form M-steps, so
+# platforms differ only by rounding (relative 1e-8 at most). Against that the
+# parameter tolerances have room: at the fixed seeds the relative errors are
+# mu 0.011 / 0.018 / 0.004 against 0.1 / 0.2 / 0.05, sigma 0.044 / 0.007
+# against 0.2 / 0.1, lambda 0.077 against 0.5; the ordering block's largest
+# error is 0.029 against 0.1 (gaps between neighbouring estimates at least
+# 0.07), and sensitivity and specificity are 1.00 and 0.97 against 0.7 and 0.9.
 fit_known <- function(rt, distribution, bound = c("min", "max")) {
   .fit_rt_mixture(
     rt, distribution, .resolve_bounds(bound, rt)$bound,
@@ -30,7 +37,9 @@ expect_weight_band <- function(fitted, true, lower, upper = 0.01) {
 }
 
 test_that("the EM recovers ex-Gaussian parameters and the mixing weight", {
-  skip_on_cran() # tolerance-based recovery; CI and local runs cover it
+  # the ex-Gaussian M-step is an optimiser run, and where it ends differs
+  # between platforms
+  skip_on_cran()
   withr::local_seed(101)
   n <- 20000
   pi_c <- 0.10
@@ -58,7 +67,6 @@ test_that("the EM recovers ex-Gaussian parameters and the mixing weight", {
 })
 
 test_that("the EM recovers lognormal parameters and the mixing weight", {
-  skip_on_cran() # tolerance-based recovery; CI and local runs cover it
   withr::local_seed(102)
   n <- 20000
   pi_c <- 0.15
@@ -79,7 +87,6 @@ test_that("the EM recovers lognormal parameters and the mixing weight", {
 })
 
 test_that("the EM recovers inverse Gaussian parameters and the mixing weight", {
-  skip_on_cran() # tolerance-based recovery; CI and local runs cover it
   withr::local_seed(103)
   n <- 20000
   pi_c <- 0.12
@@ -100,7 +107,6 @@ test_that("the EM recovers inverse Gaussian parameters and the mixing weight", {
 })
 
 test_that("the recovered mixing weight is ordered like the true one", {
-  skip_on_cran() # tolerance-based recovery; CI and local runs cover it
   # a single point estimate can be lucky; the ordering across rates cannot
   withr::local_seed(104)
   n <- 3000
@@ -121,7 +127,6 @@ test_that("the recovered mixing weight is ordered like the true one", {
 })
 
 test_that("clean data yields a mixing weight near zero", {
-  skip_on_cran() # tolerance-based recovery; CI and local runs cover it
   withr::local_seed(105)
   rt <- rlnorm(3000, -0.9, 0.3)
   fit <- fit_known(rt, "lognormal")
@@ -133,7 +138,6 @@ test_that("clean data yields a mixing weight near zero", {
 })
 
 test_that("per-trial responsibilities separate the two components", {
-  skip_on_cran() # tolerance-based recovery; CI and local runs cover it
   withr::local_seed(106)
   n_core <- 2000
   n_contam <- 300

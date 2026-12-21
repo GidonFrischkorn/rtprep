@@ -577,7 +577,6 @@ test_that("rbind() of screens gives a plain data frame, says if rules differ", {
 
 test_that("dplyr::bind_rows() keeps the first screen's rule, as documented", {
   skip_if_not_installed("dplyr")
-  skip_on_cran()
   d <- rt_example[1:80, ]
   by_sd <- rt_screen(d$rt, rule_sd(2.5))
   by_mad <- rt_screen(d$rt, rule_mad(2.5))
