@@ -901,3 +901,48 @@ test_that("the printed description of a staged rule says what each stage sees", 
     "each stage seeing the trials the last one left", fixed = TRUE
   )
 })
+
+test_that("the report names the cause of a missing diagnostics table or screening column", {
+  scr <- rt_screen(rt_example$rt, rule_sd(2.5), .by = rt_example$id)
+
+  mutated <- dplyr::mutate(scr, z = 1)
+  expect_error(
+    report_screening(mutated),
+    paste0(
+      "This screen lost its per-group diagnostics to row subsetting or to a ",
+      "column added with mutate(), so the counts would describe rows that ",
+      "are no longer here. Report the screen and filter or add columns ",
+      "afterwards: report_screening(scr), then scr[scr$.keep, ]."
+    ),
+    fixed = TRUE
+  )
+
+  renamed <- dplyr::rename(scr, why = .reason)
+  missing_reason <- paste0(
+    "'x' is missing the screening column '.reason'. It should be a result ",
+    "of rt_screen(), or a data frame those columns were added to."
+  )
+  expect_error(report_screening(renamed), missing_reason, fixed = TRUE)
+  expect_error(summary(renamed), missing_reason, fixed = TRUE)
+  # a screen that still has its columns is not turned away
+  expect_s3_class(report_screening(scr), "rtprep_report")
+  expect_s3_class(summary(scr), "summary.rtprep_screen")
+})
+
+test_that("report_screening() says what it takes when given something else", {
+  expect_error(
+    report_screening(1:3),
+    paste0(
+      "report_screening() takes a screen from rt_screen(), a data frame with ",
+      "the columns .keep, .prob, .rule and .reason and a rule, a rule, or a ",
+      "table of participants; got an object of class 'integer'."
+    ),
+    fixed = TRUE
+  )
+  expect_error(
+    report_screening("text"), "got an object of class 'character'.",
+    fixed = TRUE
+  )
+  scr <- rt_screen(rt_example$rt, rule_sd(2.5), .by = rt_example$id)
+  expect_s3_class(report_screening(scr), "rtprep_report")
+})
