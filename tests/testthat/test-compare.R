@@ -4,7 +4,7 @@
 # layer must not be a second implementation.
 
 compare_fixture <- function(seed = 201) {
-  set.seed(seed)
+  withr::local_seed(seed, .local_envir = parent.frame())
   c(
     runif(15, 0.08, 0.16), # fast contaminants
     .rexgauss(160, 0.45, 0.05, 0.15),

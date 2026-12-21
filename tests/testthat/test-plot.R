@@ -193,7 +193,7 @@ test_that("autoplot() of a comparison has one row per rule", {
   expect_no_error(ggplot2::ggplot_build(p))
 })
 
-test_that("plot() on a grouped tibble is not the screen method", {
+test_that("a grouped tibble made from a screen is not a screen", {
   skip_if_not_installed("dplyr")
   g <- dplyr::group_by(dplyr::as_tibble(methods_screen(d)), .keep)
   expect_false(inherits(g, "rtprep_screen"))

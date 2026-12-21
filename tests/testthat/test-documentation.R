@@ -1,7 +1,7 @@
 # CRAN does not accept `:::` in documentation: an example that reaches an
 # unexported object depends on something the package may change at any time.
-# The 0.1.0 submission was returned for exactly this, so the check runs here
-# rather than at CRAN.
+# CRAN returns a package whose help does this, so the check runs here rather
+# than at submission.
 
 test_that("no help page reaches an unexported object with :::", {
   text <- help_text()

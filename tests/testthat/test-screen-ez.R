@@ -8,7 +8,7 @@
 # directions pinned behaviourally on this fixture, not proved.
 
 ez_fixture <- function() {
-  set.seed(42)
+  withr::local_seed(42, .local_envir = parent.frame())
   core_rt <- rgamma(80, shape = 5, rate = 10) + 0.35
   core_ok <- rbinom(80, 1, 0.9)
   guess_rt <- runif(20, 0.12, 0.25)
