@@ -425,5 +425,5 @@ r_contaminated_simulation <- function(n_participants, n_trials,
     subject, " has a missing or non-finite value for participant ",
     ids[bad[1, 1]], "."
   ))
-  unname(x)
+  matrix(as.double(x), nrow = nrow(x), ncol = ncol(x))
 }

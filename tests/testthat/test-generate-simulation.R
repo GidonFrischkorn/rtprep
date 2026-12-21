@@ -183,6 +183,49 @@ test_that("the racing drift is a pair, a matrix of pairs or a function", {
   expect_equal(as.vector(tapply(sim$true_drift_correct, sim$id, unique)), 3:5)
 })
 
+test_that("integer racing drifts give double truth columns", {
+  withr::local_seed(12)
+  sim <- R(2, 2,
+    generator = "rdm", rate = 0,
+    par = list(drift = c(3L, 1L))
+  )
+  expect_type(sim$true_drift_correct, "double")
+  expect_type(sim$true_drift_error, "double")
+
+  sim <- R(2, 2,
+    generator = "rdm", rate = 0,
+    par = list(drift = c(3L, 1L)),
+    conditions = list(a = list(), b = list(drift = c(1L, 0L)))
+  )
+  expect_type(sim$true_drift_correct, "double")
+  expect_type(sim$true_drift_error, "double")
+  expect_equal(unique(sim$true_drift_correct[sim$condition == "b"]), 4)
+
+  sim <- R(2, 2,
+    generator = "rdm", rate = 0,
+    par = list(drift = rbind(c(3L, 1L), c(2L, 1L)))
+  )
+  expect_type(sim$true_drift_correct, "double")
+  expect_type(sim$true_drift_error, "double")
+
+  sim <- R(2, 2,
+    generator = "rdm", rate = 0,
+    par = list(drift = function(n) cbind(rep(3L, n), rep(1L, n)))
+  )
+  expect_type(sim$true_drift_correct, "double")
+  expect_type(sim$true_drift_error, "double")
+})
+
+test_that("the study generator hands a named mix on by name", {
+  withr::local_seed(13)
+  sim <- R(3, 60,
+    process = "mixed", rate = 0.5,
+    mix = c(delay = 1, leading_edge = 0, informationless = 0)
+  )
+  expect_gt(sum(sim$contaminant), 0L)
+  expect_true(all(sim$process[sim$contaminant] == "delay"))
+})
+
 test_that("a condition shift moves the data the stated way", {
   withr::local_seed(10)
   sim <- R(10, 100,

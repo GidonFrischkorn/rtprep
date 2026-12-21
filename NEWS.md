@@ -30,6 +30,23 @@
   (2021) and the full title of Miller (1991), which begins "Short Report:".
   If you copied either entry into a manuscript, check it.
 
+* `r_contaminated()` and `r_contaminated_simulation()` read a `mix` with names
+  by position, so a call such as `mix = c(delay = 1, leading_edge = 0,
+  informationless = 0)` gave the weights to the wrong processes without a
+  message. The names now decide. If you generated data with a named `mix`
+  whose names were not in the order leading_edge, delay, informationless,
+  generate them again.
+
+* A `mix` whose names are not the three process names, that names one process
+  twice, or that names only some of its weights is now an error, whichever
+  `process` you choose, so a call that passed such a `mix` with another
+  process and returned data now stops. A `mix` without names is read in the
+  order leading_edge, delay, informationless, as before.
+
+* The columns `true_drift_correct` and `true_drift_error` of
+  `r_contaminated_simulation(generator = "rdm")` were integer when the drifts
+  were given as integers. They are now double, like the other truth columns.
+
 # rtprep 0.2.0
 
 ## New features
