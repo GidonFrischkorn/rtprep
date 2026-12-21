@@ -177,7 +177,9 @@ test_that("labels of a call without a collision are the ones 0.2.0 gives", {
     .by = list(c("a", "a", "b", "b"), c("x", "y", "x", "y"))
   )
   expect_equal(attr(two, "fits")$.group, c("a.x", "a.y", "b.x", "b.y"))
-  # a value that already reads like a suffix is not reused
+})
+
+test_that("a value that already reads like a suffix is not reused", {
   taken <- rt_screen(
     c(0.4, 0.5, 0.45), rule_none(),
     .by = list(c("a.b", "a", "a"), c("c", "b.c", "b.c #1"))

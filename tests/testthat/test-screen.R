@@ -794,3 +794,31 @@ test_that("the non-convergence warning counts groups, not fits", {
   failed <- sum(!fits$r1_converged, na.rm = TRUE)
   expect_match(one, paste0("for ", failed, " of 4 fitted"), fixed = TRUE)
 })
+
+test_that("the non-convergence warning counts a group once when components fail in different groups", {
+  withr::local_seed(11)
+  rt <- c(runif(60, 0.4, 0.9), runif(60, 1.5, 2.5), runif(60, 0.5, 2.0))
+  by <- rep(1:3, each = 60)
+  rule <- rule_all(
+    rule_mixture("lognormal", bound = c(1.2, 3)),
+    rule_mixture("lognormal", bound = c(0.2, 1))
+  )
+  fits <- suppressWarnings(screen_fits(rt, rule, .by = by))
+  expect_equal(fits$r1_converged, c(FALSE, TRUE, TRUE))
+  expect_equal(fits$r2_converged, c(TRUE, FALSE, TRUE))
+  msgs <- character(0)
+  withCallingHandlers(
+    rt_screen(rt, rule, .by = by),
+    warning = function(w) {
+      msgs <<- c(msgs, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_equal(
+    grep("did not converge", msgs, value = TRUE),
+    paste0(
+      "The model fit did not converge for 2 of 3 fitted group(s); those ",
+      "trials were all kept. See attr(x, \"fits\") for which."
+    )
+  )
+})
