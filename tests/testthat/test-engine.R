@@ -63,7 +63,14 @@ test_that("the optimiser-fitted rule keeps the frozen trials", {
     want <- case$want
 
     expect_equal(got$.rule, want$.rule, info = nm)
-    expect_equal(names(case$fits), names(want$fits), info = nm)
+    # the frozen columns come first and in order; columns added since are
+    # asserted where they are specified
+    frozen <- names(want$fits)
+    expect_equal(names(case$fits)[seq_along(frozen)], frozen, info = nm)
+    expect_equal(
+      setdiff(names(case$fits), frozen), "sigma_collapsed",
+      info = nm
+    )
     # computed from the group's trials before the fit, so exact wherever the
     # right trials reach the right group
     exact <- c(
@@ -91,11 +98,20 @@ test_that("the optimiser-fitted rule reproduces the frozen fits", {
 
     # the iteration count moves with the optimiser's path while the parameters
     # it ends on stay within tolerance, so it is not compared
-    num_cols <- setdiff(names(case$fits), "iterations")
+    num_cols <- setdiff(names(want$fits), "iterations")
     expect_equal(
       case$fits[case$both, num_cols], want$fits[case$both, num_cols],
       tolerance = 1e-2, info = nm
     )
+    # the flag is a function of the fitted sigma and of convergence, whichever
+    # way the optimiser ended; away from the threshold it is the same on every
+    # platform
+    flag <- case$fits$sigma_collapsed
+    expect_equal(
+      flag[case$both],
+      (case$fits$par_sigma <= 0.01 * (1 + 1e-6))[case$both], info = nm
+    )
+    expect_true(all(is.na(flag[!(case$fits$converged %in% TRUE)])), info = nm)
 
     flipped <- which(case$in_same & got$.keep != want$.keep)
     # a decision may differ only for a trial whose posterior sits at the

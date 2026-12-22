@@ -10,7 +10,7 @@
 #' `rule_all()` keeps a trial only when every component keeps it, so the trials
 #' it removes are the *union* of what the components remove. `rule_any()` keeps
 #' a trial that any component keeps, so it removes only the *intersection*.
-#' `rule_then()` runs the components in order, each estimated on the trials the
+#' `rule_then()` runs the components in order, each stage seeing the trials the
 #' previous ones left.
 #'
 #' @section Which one you want:
@@ -66,7 +66,15 @@
 #' @param threshold Probability above which a trial survives a stage and is
 #'   passed to the next. Only `rule_then()` takes this: which trials the later
 #'   stages see is part of the rule, not part of the exclusion policy applied
-#'   afterwards by [rt_screen()].
+#'   afterwards by [rt_screen()]. A trial a stage withholds from the later
+#'   stages is kept unless the `threshold` of [rt_screen()] excludes it as well;
+#'   give the two the same value to exclude it. [rt_screen()] warns when a
+#'   `rule_then()` at the top level of a call returns a probability at or below
+#'   the rule's threshold for trials that the lower `threshold` of
+#'   [rt_screen()] keeps; one nested in another composite is not checked,
+#'   because its probability is combined with the other components'. `.reason`
+#'   is the rule's, set at the rule's own threshold, so a trial excluded that
+#'   way can have none.
 #'
 #' @return An object of class `c("rtprep_rule_<name>", "rtprep_rule")` holding
 #'   the components in `rules`.
@@ -81,6 +89,18 @@
 #' staged
 #'
 #' screen_fits(rt_example$rt, staged, .by = rt_example$id)
+#'
+#' # trials a stage withholds from the later stages stay in the screen unless
+#' # its own threshold excludes them too: the same value in both does
+#' careful <- rule_then(
+#'   rule_mixture("lognormal"), rule_sd(2.5),
+#'   threshold = 0.95
+#' )
+#' scr <- rt_screen(
+#'   rt_example$rt, careful,
+#'   .by = rt_example$id, threshold = 0.95
+#' )
+#' table(scr$.keep)
 #'
 #' @seealso [rules] for the components.
 #' @name rules_compose
@@ -162,10 +182,8 @@ rule_then <- function(..., threshold = 0.5) {
     all = "Exclude a trial that any of these rules excludes:",
     any = "Exclude a trial that all of these rules exclude:",
     then = paste0(
-      "Apply in order, each ",
-      if (.fitted_outside(x)) "to" else "estimated on",
-      " the trials the last one left (stage threshold ", .fmt(x$threshold),
-      "):"
+      "Apply in order, each stage seeing the trials the last one left ",
+      "(stage threshold ", .fmt(x$threshold), "):"
     )
   )
   parts <- vapply(

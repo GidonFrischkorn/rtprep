@@ -240,6 +240,18 @@ report_screening <- function(x, ...) UseMethod("report_screening")
 
 #' @rdname report_screening
 #' @export
+report_screening.default <- function(x, ...) {
+  stop(
+    "report_screening() takes a screen from rt_screen(), a data frame with ",
+    "the columns .keep, .prob, .rule and .reason and a rule, a rule alone to ",
+    "describe a plan, or a table of participants; got an object of class '",
+    class(x)[1L], "'.",
+    call. = FALSE
+  )
+}
+
+#' @rdname report_screening
+#' @export
 # nolint start: object_length_linter.
 report_screening.rtprep_screen <- function(x, rule = NULL, groups = NULL,
                                            max_words = 300L, id = NULL,
@@ -247,7 +259,7 @@ report_screening.rtprep_screen <- function(x, rule = NULL, groups = NULL,
                                            table_by = NULL,
                                            citations = c("text", "pandoc"),
                                            ...) {
-  citations <- match.arg(citations)
+  citations <- .match_choice(citations)
   fits <- attr(x, "fits")
   # rt_screen() always attaches a fits table, so a missing one means this came
   # out of row subsetting. Reporting anyway would quote counts for rows that
@@ -256,9 +268,10 @@ report_screening.rtprep_screen <- function(x, rule = NULL, groups = NULL,
   .stopif(
     is.null(fits),
     paste0(
-      "This screen lost its per-group diagnostics to row subsetting, so the ",
-      "counts would describe rows that are no longer here. Report the screen ",
-      "and filter afterwards: report_screening(scr), then scr[scr$.keep, ]."
+      "This screen lost its per-group diagnostics to row subsetting or to a ",
+      "column added with mutate(), so the counts would describe rows that ",
+      "are no longer here. Report the screen and filter or add columns ",
+      "afterwards: report_screening(scr), then scr[scr$.keep, ]."
     )
   )
   # dplyr::bind_rows() keeps the first screen's table over rows it does not
@@ -326,18 +339,8 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
                                         participants = NULL, table_by = NULL,
                                         citations = c("text", "pandoc"),
                                         ...) {
-  citations <- match.arg(citations)
-  needed <- c(".keep", ".prob", ".rule", ".reason")
-  missing_cols <- setdiff(needed, names(x))
-  .stopif(
-    length(missing_cols) > 0L,
-    paste0(
-      "'x' is missing the screening column", if (length(missing_cols) > 1L) "s",
-      " ", paste0("'", missing_cols, "'", collapse = ", "),
-      ". It should be a result of rt_screen(), or a data frame those columns ",
-      "were added to."
-    )
-  )
+  citations <- .match_choice(citations)
+  .check_screen_columns(x)
   # The label in .rule is not the rule: parsing it back into an object would be
   # a second implementation of every constructor, wrong the moment one changes.
   .stopif(

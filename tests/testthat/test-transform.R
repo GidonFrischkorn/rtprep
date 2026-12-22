@@ -249,9 +249,11 @@ test_that("degenerate cells keep everything on a transformed scale", {
 })
 
 test_that("transform is matched like center and scale", {
-  expect_error(rule_sd(transform = "sqrt"), "should be one of")
-  expect_error(rule_iqr(transform = "sqrt"), "should be one of")
-  expect_error(rule_hierarchical(transform = "sqrt"), "should be one of")
+  msg <- "'transform' must be one of \"none\", \"log\", \"inverse\"."
+  expect_error(rule_sd(transform = "sqrt"), msg, fixed = TRUE)
+  expect_error(rule_mad(transform = "sqrt"), msg, fixed = TRUE)
+  expect_error(rule_iqr(transform = "sqrt"), msg, fixed = TRUE)
+  expect_error(rule_hierarchical(transform = "sqrt"), msg, fixed = TRUE)
   expect_identical(rule_sd(transform = NULL)$transform, "none")
   expect_identical(rule_sd(transform = "inv")$transform, "inverse")
 })
@@ -629,5 +631,22 @@ test_that("a rule without a transform element screens on seconds", {
       rule_hierarchical(2.5, n0 = 20), x40,
       idx_by_group = idx
     )$fit
+  )
+})
+
+test_that("an invalid choice lists the values the function matches", {
+  pick <- function(kind = c("one", "two", "three")) .match_choice(kind)
+  expect_equal(pick(), "one")
+  expect_equal(pick("tw"), "two")
+  expect_error(
+    pick("four"), "'kind' must be one of \"one\", \"two\", \"three\".",
+    fixed = TRUE
+  )
+  # a value added to the formal appears without an edit to the message
+  wider <- function(kind = c("one", "two", "three", "four")) .match_choice(kind)
+  expect_error(
+    wider("five"),
+    "'kind' must be one of \"one\", \"two\", \"three\", \"four\".",
+    fixed = TRUE
   )
 })

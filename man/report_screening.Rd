@@ -9,6 +9,7 @@
 \alias{report_screening.rtprep_participants}
 \alias{report_screening.rtprep_rule}
 \alias{report_screening}
+\alias{report_screening.default}
 \alias{report_screening.rtprep_screen}
 \alias{report_screening.data.frame}
 \title{Report a screening procedure in prose}
@@ -36,6 +37,8 @@
 )
 
 report_screening(x, ...)
+
+\method{report_screening}{default}(x, ...)
 
 \method{report_screening}{rtprep_screen}(
   x,

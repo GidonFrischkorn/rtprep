@@ -96,6 +96,41 @@
   `r_contaminated_simulation(generator = "rdm")` were integer when the drifts
   were given as integers. They are now double, like the other truth columns.
 
+* `screen_fits()` and `rt_screen()` report `sigma_collapsed` for the ex-Gaussian
+  mixture: `TRUE` when the fitted `sigma` is at or below 0.01 seconds, the floor
+  of the starting values, which a cell of identical response times returns. The
+  column reports; no decision, probability or default changes, and the
+  lognormal and inverse Gaussian tables are as before.
+
+* `rt_screen()` now warns when `rule_then()` returns a probability of validity
+  at or below its threshold for trials that the screen keeps, because the
+  screen's `threshold` is lower than the rule's. Results are unchanged; pass
+  the same `threshold` to `rt_screen()` to exclude them.
+
+* Groups whose values joined into the same label, as `a.b` with `c` and `a` with
+  `b.c`, now get distinct labels (`a.b.c` and `a.b.c #1`) in the fits table,
+  `screen_compare()` and the report. Labels of calls without such a collision are
+  unchanged.
+
+* `rt_screen()` now warns when `response` holds values that cannot be read as
+  accuracy, also for a rule that does not read it. The screen itself is
+  unchanged.
+
+* `report_screening()` no longer says that a cutoff in `rule_then()` is
+  estimated on the trials earlier stages left; it says so only for criteria that
+  are estimated, and `print()` of the rule follows. Numbers in a report are
+  unchanged.
+
+* `rule_custom()` now says what went wrong when a per-trial argument called `f`
+  or `fu` is mistaken for the function: R matches the abbreviation to `fun`.
+  Name `fun` or choose another argument name. Calls that work are unchanged.
+
+* Several error and warning messages now name the argument and say what to pass:
+  an invalid `transform`, `citations` or `process`, a missing `rule` or `reason`,
+  an object `report_screening()` cannot report, and a `rename()`d or `mutate()`d
+  screen. The non-convergence warning counts groups, not fits, and
+  `screen_compare()` names the rule it comes from.
+
 # rtprep 0.2.0
 
 ## New features

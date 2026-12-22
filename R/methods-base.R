@@ -119,11 +119,29 @@ print.summary.rtprep_screen <- function(x, ...) {
   invisible(x)
 }
 
+# The four columns every screen carries. Shared by the data-frame method of
+# report_screening() and the check of a screen that kept its class after a verb
+# such as rename() took one away.
+.check_screen_columns <- function(x) {
+  missing_cols <- setdiff(c(".keep", ".prob", ".rule", ".reason"), names(x))
+  .stopif(
+    length(missing_cols) > 0L,
+    paste0(
+      "'x' is missing the screening column", if (length(missing_cols) > 1L) "s",
+      " ", paste0("'", missing_cols, "'", collapse = ", "),
+      ". It should be a result of rt_screen(), or a data frame those columns ",
+      "were added to."
+    )
+  )
+  invisible(x)
+}
+
 # A screen's per-cell table, cell index or counts must still describe its
 # rows; dplyr's row verbs and `[` keep the class and can leave them behind.
 # Compared against the columns themselves, so it does not rely on which
 # attributes a verb drops.
 .check_current_screen <- function(x, method) {
+  .check_screen_columns(x)
   fits <- attr(x, "fits")
   id <- attr(x, "group_id")
   keys <- attr(x, "group_keys")

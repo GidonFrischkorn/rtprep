@@ -154,6 +154,11 @@
 #' way and keeps every trial (see [extending]). The two layers differ because a
 #' screen can decline to act, and a summary still has to return a number.
 #'
+#' A summary has no per-cell fits table. With the ex-Gaussian core, a cell whose
+#' fitted `sigma` sits at the floor of the starting values still returns its
+#' moments; [screen_fits()] with the same [rule_mixture()] on the cell shows
+#' this as `sigma_collapsed`.
+#'
 #' @references
 #' Wagenmakers, E.-J., van der Maas, H. L. J., Dolan, C. V., & Grasman, R. P. P.
 #' P. (2008). EZ does it! Extensions of the EZ-diffusion model. *Psychonomic

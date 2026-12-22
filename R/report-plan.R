@@ -12,7 +12,7 @@ report_screening.rtprep_rule <- function(x, groups = NULL, participants = NULL,
                                                     "probabilistic"),
                                          threshold = 0.5, max_words = 300L,
                                          ...) {
-  citations <- match.arg(citations)
+  citations <- .match_choice(citations)
   policy <- match.arg(policy)
   .check_scalar(threshold, "threshold", lower = 0, upper = 1)
   .check_count(max_words, "max_words")

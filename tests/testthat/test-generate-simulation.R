@@ -287,9 +287,10 @@ test_that("the study generator's messages list the arguments it passes on", {
   expect_error(
     R(2, 5, process = "x"),
     paste0(
-      "participant p1: .*leading_edge\\W+delay\\W+informationless\\W+",
-      "fast_guess\\W+mixed"
-    )
+      "participant p1: 'process' must be one of \"leading_edge\", ",
+      "\"delay\", \"informationless\", \"fast_guess\", \"mixed\"."
+    ),
+    fixed = TRUE
   )
 })
 

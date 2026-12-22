@@ -260,3 +260,14 @@ test_that("a plan's report is documented to carry the rule it describes", {
   expect_identical(rep$tense, "future")
   expect_true(inherits(rep$rule, "rtprep_rule_residual_plan"))
 })
+
+test_that("a planned rule on values used as given reads as a clause", {
+  planned <- plan_residual(source = "z values", standardised = TRUE)
+  expect_identical(
+    attr(planned, "description"),
+    paste0(
+      "Exclude trials whose value is more than 2.5 from zero, on z values, ",
+      "used as given. Trials without a value are excluded."
+    )
+  )
+})
