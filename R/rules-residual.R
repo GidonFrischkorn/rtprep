@@ -471,8 +471,12 @@ rule_residual <- function(x, n_sd = 2.5, keep = NULL,
     description <- paste0(
       "Exclude trials whose value is more than ", .fmt(n_sd),
       " from zero, on ", source,
-      if (!planned) paste0(" supplied for ", n_model, " trials"),
-      " and used as given. Trials without a value ", ending
+      if (planned) {
+        ", used as given"
+      } else {
+        paste0(" supplied for ", n_model, " trials and used as given")
+      },
+      ". Trials without a value ", ending
     )
     phrase <- paste0(
       "a criterion of ", .fmt(n_sd), " on ", source,

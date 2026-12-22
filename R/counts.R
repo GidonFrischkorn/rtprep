@@ -94,6 +94,10 @@
 #' screen_counts(scr$.keep, scr$.reason, reasons = "outliers")
 #' @export
 screen_counts <- function(keep, reason, .by = NULL, reasons = NULL) {
+  .stopif(missing(reason), paste0(
+    "'reason' is required: pass the '.reason' column of rt_screen(), so that ",
+    "a trial without a response time can be told from a flagged one."
+  ))
   .stopif(!is.logical(keep), "'keep' must be a logical vector.")
   .stopif(
     anyNA(keep),

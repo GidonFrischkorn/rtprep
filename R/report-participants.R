@@ -12,7 +12,7 @@ report_screening.rtprep_participants <- function(x, max_words = 300L,
                                                  citations = c(
                                                    "text", "pandoc"
                                                  ), ...) {
-  citations <- match.arg(citations)
+  citations <- .match_choice(citations)
   .check_count(max_words, "max_words")
   parts <- .participants_parts(x)
   sentences <- .report_assemble(

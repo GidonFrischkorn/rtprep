@@ -102,6 +102,10 @@
   )
 }
 
+# Smallest ex-Gaussian sigma the starting values use; a fit that ends at it
+# is reported as sigma_collapsed.
+.EXG_SIGMA_FLOOR <- 0.01
+
 # Method-of-moments starting values, a port of
 # bmm:::.init_dist_params(). # cran-policy: allow triple-colon names the ported source; not a call
 # They match it exactly: the EM is only reproducible from the same starting
@@ -116,7 +120,7 @@
       # no closed-form method of moments that stays in bounds; bmm's heuristic
       # gives tau about a third of the spread and lets the EM take it from there
       tau <- max(s / 3, 0.01)
-      sigma <- max(sqrt(max(v - tau^2, 0.0001)), 0.01)
+      sigma <- max(sqrt(max(v - tau^2, 0.0001)), .EXG_SIGMA_FLOOR)
       mu <- max(m - tau, 0.01)
       c(mu = mu, sigma = sigma, tau = tau)
     },

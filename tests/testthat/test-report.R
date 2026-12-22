@@ -376,7 +376,15 @@ test_that("the composites each get their own prose shape", {
     rule_then(rule_cutoff(0.2), rule_sd(2.5))
   ))
   expect_match(staged$text, "screened in two stages")
-  expect_match(staged$text, "each stage estimated on the trials")
+  expect_match(
+    staged$text,
+    paste0(
+      "with every criterion that is estimated computed on the trials the ",
+      "previous stages left"
+    ),
+    fixed = TRUE
+  )
+  expect_no_match(staged$text, "each stage estimated")
 
   union <- report_screening(screened(rule_all(rule_cutoff(0.2), rule_sd(2.5))))
   expect_match(union$text, "excluded when either of them flagged it")
@@ -388,7 +396,10 @@ test_that("the composites each get their own prose shape", {
     rule_all(rule_then(rule_cutoff(0.2), rule_sd(2.5)), rule_iqr(1.5))
   ))
   expect_match(nested$text, "followed by")
-  expect_match(nested$text, "estimated on the survivors")
+  expect_match(
+    nested$text, "with its estimated criteria computed on the survivors",
+    fixed = TRUE
+  )
 })
 
 test_that("a rule nested more than two deep falls back to its label", {
@@ -821,5 +832,159 @@ test_that("the lognormal and inverse Gaussian mixtures keep their citation", {
   expect_identical(
     report_screening(rule_mixture("lognormal", use_accuracy = TRUE))$references,
     "ratcliff2002"
+  )
+})
+
+test_that("the staged sentence claims estimation only where one occurred", {
+  d <- rt_example
+  past <- function(rule) {
+    report_screening(rt_screen(d$rt, rule, .by = d$id))$text
+  }
+  clause <- paste0(
+    "with every criterion that is estimated computed on the trials the ",
+    "previous stages"
+  )
+
+  expect_match(
+    past(rule_then(rule_cutoff(0.2, 3), rule_sd(2.5))),
+    paste0(
+      "Response times were screened in two stages: absolute cutoffs at 0.2 ",
+      "and 3 seconds, then a criterion of 2.5 standard deviations around ",
+      "the mean, ", clause, " left"
+    ),
+    fixed = TRUE
+  )
+  expect_match(
+    report_screening(
+      rule_then(rule_cutoff(0.2, 3), rule_sd(2.5)), groups = "participant"
+    )$text,
+    paste0(clause, " leave"),
+    fixed = TRUE
+  )
+  expect_match(
+    past(rule_then(rule_cutoff(0.2), rule_sd(2.5), rule_mad(3))),
+    clause, fixed = TRUE
+  )
+
+  # nothing after the first stage estimates anything
+  expect_no_match(
+    past(rule_then(rule_cutoff(0.2), rule_cutoff(0.1, 3))), "estimated"
+  )
+  expect_no_match(
+    past(rule_then(rule_sd(2.5), rule_cutoff(0.2, 3))), "estimated"
+  )
+  expect_no_match(
+    report_screening(
+      rule_then(rule_cutoff(0.2), rule_cutoff(0.1, 3)), groups = "participant"
+    )$text,
+    "estimated"
+  )
+})
+
+test_that("a staged rule nested in a combination words its criteria", {
+  d <- rt_example
+  text <- function(rule) {
+    report_screening(rt_screen(d$rt, rule, .by = d$id))$text
+  }
+  expect_match(
+    text(rule_all(rule_then(rule_cutoff(0.2), rule_sd(2.5)), rule_iqr(1.5))),
+    ", with its estimated criteria computed on the survivors", fixed = TRUE
+  )
+  expect_no_match(
+    text(rule_all(
+      rule_then(rule_cutoff(0.2), rule_cutoff(0.1, 3)), rule_iqr(1.5)
+    )),
+    "estimated criteria"
+  )
+})
+
+test_that("the printed description of a staged rule says what stages see", {
+  expect_output(
+    print(rule_then(rule_cutoff(0.2, 3), rule_sd(2.5))),
+    paste0(
+      "Apply in order, each stage seeing the trials the last one left ",
+      "(stage threshold 0.5):"
+    ),
+    fixed = TRUE
+  )
+  expect_output(
+    print(rule_then(rule_cutoff(0.2), rule_cutoff(0.1, 3))),
+    "each stage seeing the trials the last one left", fixed = TRUE
+  )
+})
+
+test_that("the report names the cause of missing diagnostics or columns", {
+  skip_if_not_installed("dplyr")
+  scr <- rt_screen(rt_example$rt, rule_sd(2.5), .by = rt_example$id)
+
+  mutated <- dplyr::mutate(scr, z = 1)
+  expect_error(
+    report_screening(mutated),
+    paste0(
+      "This screen lost its per-group diagnostics to row subsetting or to a ",
+      "column added with mutate(), so the counts would describe rows that ",
+      "are no longer here. Report the screen and filter or add columns ",
+      "afterwards: report_screening(scr), then scr[scr$.keep, ]."
+    ),
+    fixed = TRUE
+  )
+
+  renamed <- dplyr::rename(scr, why = .reason)
+  missing_reason <- paste0(
+    "'x' is missing the screening column '.reason'. It should be a result ",
+    "of rt_screen(), or a data frame those columns were added to."
+  )
+  expect_error(report_screening(renamed), missing_reason, fixed = TRUE)
+  expect_error(summary(renamed), missing_reason, fixed = TRUE)
+  # a screen that still has its columns is not turned away
+  expect_s3_class(report_screening(scr), "rtprep_report")
+  expect_s3_class(summary(scr), "summary.rtprep_screen")
+})
+
+test_that("report_screening() says what it takes when given something else", {
+  expect_error(
+    report_screening(1:3),
+    paste0(
+      "report_screening() takes a screen from rt_screen(), a data frame with ",
+      "the columns .keep, .prob, .rule and .reason and a rule, a rule alone ",
+      "to describe a plan, or a table of participants; got an object of ",
+      "class 'integer'."
+    ),
+    fixed = TRUE
+  )
+  # the class named is the first of several
+  expect_error(
+    report_screening(structure(list(), class = c("outer", "inner"))),
+    "got an object of class 'outer'.", fixed = TRUE
+  )
+  expect_error(
+    report_screening(matrix(1:4, 2)), "got an object of class 'matrix'.",
+    fixed = TRUE
+  )
+  expect_error(
+    report_screening("text"), "got an object of class 'character'.",
+    fixed = TRUE
+  )
+  scr <- rt_screen(rt_example$rt, rule_sd(2.5), .by = rt_example$id)
+  expect_s3_class(report_screening(scr), "rtprep_report")
+})
+
+test_that("the staged clause appears when some later stages estimate", {
+  d <- rt_example
+  text <- function(rule) {
+    report_screening(rt_screen(d$rt, rule, .by = d$id))$text
+  }
+  clause <- "with every criterion that is estimated computed on the trials"
+  expect_match(
+    text(rule_then(rule_sd(2.5), rule_cutoff(0.2, 3), rule_mad(3))),
+    clause, fixed = TRUE
+  )
+  expect_match(
+    text(rule_then(rule_cutoff(0.2), rule_mad(3), rule_cutoff(0.1, 3))),
+    clause, fixed = TRUE
+  )
+  expect_no_match(
+    text(rule_then(rule_sd(2.5), rule_cutoff(0.1, 3), rule_cutoff(0.2))),
+    "estimated"
   )
 })

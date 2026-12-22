@@ -184,6 +184,11 @@ When the mixture fit fails the moments fall back to \code{"robust"} with a
 warning, as in \code{bmm}. \code{\link[=rt_screen]{rt_screen()}} resolves the analogous failure the other
 way and keeps every trial (see \link{extending}). The two layers differ because a
 screen can decline to act, and a summary still has to return a number.
+
+A summary has no per-cell fits table. With the ex-Gaussian core, a cell whose
+fitted \code{sigma} sits at the floor of the starting values still returns its
+moments; \code{\link[=screen_fits]{screen_fits()}} with the same \code{\link[=rule_mixture]{rule_mixture()}} on the cell shows
+this as \code{sigma_collapsed}.
 }
 
 \section{Units}{

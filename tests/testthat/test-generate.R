@@ -806,7 +806,11 @@ test_that("a mix of four weights must name all four processes", {
 test_that("the messages about invalid values and about mix read as stated", {
   expect_error(
     r_contaminated(10, process = "x"),
-    "leading_edge\\W+delay\\W+informationless\\W+fast_guess\\W+mixed"
+    paste0(
+      "'process' must be one of \"leading_edge\", \"delay\", ",
+      "\"informationless\", \"fast_guess\", \"mixed\"."
+    ),
+    fixed = TRUE
   )
   expect_error(
     r_contaminated(10, mix = c(1, 1)),

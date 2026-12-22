@@ -322,17 +322,24 @@ test_that("a combination without a residual stage is reported as before", {
   scr <- rt_screen(d$rt, rule_then(rule_cutoff(0.3, 3), rule_mad(2.5)))
   txt <- text_of(scr)
   expect_match(
-    txt, ", each stage estimated on the trials the previous stages left",
+    txt,
+    paste0(
+      ", with every criterion that is estimated computed on the trials the ",
+      "previous stages left"
+    ),
     fixed = TRUE
   )
   expect_match(txt, "The criteria did not read accuracy", fixed = TRUE)
   expect_output(
     print(rule_then(rule_cutoff(0.3, 3), rule_mad(2.5))),
-    "each estimated on the trials the last one left",
+    "each stage seeing the trials the last one left",
     fixed = TRUE
   )
   nested <- rule_all(rule_then(rule_cutoff(0.3), rule_mad(2.5)), rule_iqr())
-  expect_match(text_of(rt_screen(d$rt, nested)), "estimated on the survivors")
+  expect_match(
+    text_of(rt_screen(d$rt, nested)),
+    "with its estimated criteria computed on the survivors"
+  )
 })
 
 test_that("no wording of a residual stage says it was estimated in order", {

@@ -445,6 +445,10 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
 #'   screening function receives" in [extending]; what it may return, under
 #'   "What the screening function must return".
 #' @param ... Named parameters stored on the rule and passed to `fun` by name.
+#'   R matches an argument named `f` or `fu` to `fun`, and one named `l`, `la`
+#'   or `lab` to `label`, because both come before the dots; give a parameter
+#'   another name, or name `fun = ` and `label = ` in the call. A call that
+#'   would take a parameter for the function stops and says so.
 #' @inheritParams new_rule
 #' @param subclass The rule family, for the rare case of wanting a class to hang
 #'   a method on later. The default is shared by every `rule_custom()` rule,
@@ -476,6 +480,15 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
 #'   .by = rt_example$id
 #' )
 #'
+#' # a flag recorded beside the response times is one value per trial, named
+#' # in `per_trial`; call it `lost`, not `f`, which R would take for `fun`
+#' off_task <- rep(c(FALSE, TRUE), length.out = nrow(rt_example))
+#' focus <- rule_custom(
+#'   "focus", function(rt, lost) !lost,
+#'   lost = off_task, per_trial = "lost"
+#' )
+#' table(rt_screen(rt_example$rt, focus)$.keep)
+#'
 #' @seealso [extending] for the full contract, [new_rule()] to wrap a rule of
 #'   your own in a constructor.
 #' @export
@@ -488,8 +501,27 @@ rule_custom <- function(label, fun, ..., description = NULL,
     missing(fun),
     "'fun' is required: rule_custom() takes the screening function itself."
   )
+  # checked first so that `l = ` and `lab = `, which partially match `label`,
+  # keep the message that names it
+  .check_string(label, "label")
+  # `f = ` and `fu = ` partially match `fun`, which comes before the dots, so
+  # the function itself ends up unnamed in them
+  if (!is.null(fun) && !is.function(fun)) {
+    taken <- intersect(c("f", "fu"), names(sys.call()))
+    stop(
+      "'fun' must be a function.",
+      if (length(taken) > 0L) {
+        paste0(
+          " The argument named '", taken[1L], "' was taken for 'fun' because ",
+          "R matches abbreviated names; name the function 'fun = ' ",
+          "explicitly, or give the argument another name."
+        )
+      },
+      call. = FALSE
+    )
+  }
   new_rule(
-    subclass, label, ...,
+    subclass, label = label, ...,
     fun = fun, description = description, phrase = phrase,
     references = references, estimates = estimates, reason = reason,
     needs_response = needs_response, per_trial = per_trial, grouped = grouped
