@@ -3,6 +3,7 @@
 \name{rt_trim}
 \alias{rt_trim}
 \alias{plot.rtprep_trim}
+\alias{[.rtprep_trim}
 \alias{print.rtprep_trim}
 \title{Trim a data frame and summarise what is left, in one call}
 \usage{
@@ -21,6 +22,8 @@ rt_trim(
 )
 
 \method{plot}{rtprep_trim}(x, y, ...)
+
+\method{[}{rtprep_trim}(x, i, j, ...)
 
 \method{print}{rtprep_trim}(x, ...)
 }
@@ -74,6 +77,10 @@ of \code{"mean"}, \code{"median"} and \code{"sd"}, as in \code{\link[=rt_describ
 \item{x}{A result of \code{rt_trim()}.}
 
 \item{y}{Not used.}
+
+\item{i, j}{Rows and columns, as for a data frame. Subsetting returns the
+plain table: the screen and the trimming settings describe every row, and
+would not describe the rows left.}
 }
 \value{
 One of three objects, each of class \code{rtprep_trim} before the class
@@ -87,9 +94,9 @@ its \code{.reason} is \code{"error"} for the error trials removed before screeni
 in \code{data}, including cells in which every trial was removed. Columns:
 one for each entry of \code{.by}, \code{n_screened} (trials the rule saw), then
 \code{n_removed}, then what \code{\link[=rt_describe]{rt_describe()}} returns for the trials that
-remain: \code{n_trials}, \code{mean_rt}, \code{median_rt} and \code{sd_rt} (seconds), or, with
-\code{errors = "screen"}, its columns for correct and error trials and the
-accuracy. A cell without remaining trials has \code{n_trials = 0} and
+remain: \code{n_trials}, \code{mean_rt}, \code{median_rt} and \code{sd_rt} (seconds), or,
+with \code{errors = "screen"}, its columns for correct and error trials and
+the accuracy. A cell without remaining trials has \code{n_trials = 0} and
 \code{NA} statistics.
 \item \code{output = "ez"}: a \code{data.frame} with the key columns, \code{n_screened},
 \code{n_removed}, the columns of \code{\link[=rt_summary]{rt_summary()}} and, after them, \code{drift},
@@ -135,7 +142,7 @@ trimmed <- rt_trim(
   rule_then(rule_cutoff(0.15), rule_sd(2.5)),
   .by = c("id", "condition"), accuracy = "response"
 )
-head(trimmed)
+trimmed
 
 # the methods paragraph, from the result alone
 report_screening(trimmed)

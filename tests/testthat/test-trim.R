@@ -501,3 +501,14 @@ test_that("the table prints a header and the table", {
   expect_match(printed[1], "^rt_trim: ")
   expect_match(printed[2], "n_screened")
 })
+
+test_that("a subset of a result is the plain table", {
+  out <- rt_trim(rt_example, trim_rule, .by = trim_by, accuracy = "response")
+  part <- out[1:3, c("id", "n_removed")]
+  expect_false(inherits(part, "rtprep_trim"))
+  expect_null(attr(part, "screen"))
+  rows <- out[1:3, ]
+  expect_false(inherits(rows, "rtprep_trim"))
+  expect_identical(nrow(rows), 3L)
+  expect_s3_class(out, "rtprep_trim")
+})

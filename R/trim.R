@@ -99,7 +99,7 @@
 #'   rule_then(rule_cutoff(0.15), rule_sd(2.5)),
 #'   .by = c("id", "condition"), accuracy = "response"
 #' )
-#' head(trimmed)
+#' trimmed
 #'
 #' # the methods paragraph, from the result alone
 #' report_screening(trimmed)
@@ -347,6 +347,19 @@ plot.rtprep_trim <- function(x, y, ...) {
     "times. Draw a screen with plot(rt_screen(...), rt).",
     call. = FALSE
   )
+}
+
+#' @rdname rt_trim
+#' @param i,j Rows and columns, as for a data frame. Subsetting returns the
+#'   plain table: the screen and the trimming settings describe every row, and
+#'   would not describe the rows left.
+#' @export
+`[.rtprep_trim` <- function(x, i, j, ...) {
+  out <- NextMethod()
+  class(out) <- setdiff(class(out), "rtprep_trim")
+  attr(out, "screen") <- NULL
+  attr(out, "trim") <- NULL
+  out
 }
 
 #' @rdname rt_trim
