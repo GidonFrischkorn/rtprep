@@ -438,9 +438,11 @@ rt_keep <- function(rt, rule, response = NULL, .by = NULL,
 #' of reach inside a pipeline.
 #'
 #' @inheritParams rt_screen
-#' @param rt Response times in seconds, as in [rt_screen()]. The result of
-#'   [rt_trim()] is accepted here instead, alone: its per-cell table comes back
-#'   as the screen made it.
+#' @param rt Numeric vector of response times **in seconds**, as in
+#'   [rt_screen()]: `NA` is allowed, non-positive and infinite values are an
+#'   error, and a median above 10 warns that the times may be in milliseconds.
+#'   Alone, the result of [rt_trim()] is accepted here instead, and its
+#'   per-cell table comes back as the screen made it.
 #'
 #' @return A `data.frame` with one row per group, in group order: `.group`,
 #'   `n_trials`, `n_dropped`, `prop_dropped`, then the rule's own columns
