@@ -441,7 +441,9 @@
 #'   from a normal distribution with mean `par$drift` and this standard
 #'   deviation, so a trial can have a drift of the other sign when `sv` is
 #'   large. `0`, the default, draws nothing and gives a diffusion in which
-#'   every trial has the drift `par$drift`. It must be `0` for `"rdm"`.
+#'   every trial has the drift `par$drift`. It must be `0` for `"rdm"`. For
+#'   `process = "informationless"` the redrawn trials have the standard
+#'   deviation `lapse_prop * sv`, scaled like the drift; `szr` is not scaled.
 #' @param szr Range of the start point across trials, for the `"ddm"`
 #'   generator, as a proportion of the bound. The start point of every trial
 #'   is uniform on `par$zr - szr / 2` to `par$zr + szr / 2`, in proportions of
@@ -495,7 +497,7 @@
 #'
 #' # Across-trial variability in drift and start point
 #'
-#' Published values are estimates from fitted models, many of them from fits
+#' Published values are estimates from fitted models, some of them from fits
 #' with constraints, pooled over studies; they are not observations of the
 #' true variability. Matzke and Wagenmakers (2009, Table 3) report, from a
 #' survey of 23 applications of the diffusion model at a diffusion coefficient
@@ -505,7 +507,9 @@
 #' variability from 0 to 3.45 and of the start-point range from 0.01 to 0.85
 #' of the boundary separation. `sv` is on the scale of a diffusion coefficient
 #' of 1, so a value printed at 0.1 is multiplied by 10; `szr` is a proportion
-#' and needs no conversion.
+#' of the boundary separation: an absolute range, such as the survey's 0 to
+#' 0.169, is divided by the boundary separation reported with it, and a
+#' proportion needs no conversion.
 #'
 #' Both parameters are poorly estimated from data: recovery studies find them
 #' considerably less accurately estimated than the other parameters of the
