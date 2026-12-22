@@ -972,6 +972,23 @@ accuracy_with_szr <- function(drift, bound, zr, szr) {
   )$value / (highest - lowest)
 }
 
+# Both together: accuracy_with_szr() averaged over the normal drift. The
+# limits are 8 standard deviations from the mean drift, beyond which the
+# normal density carries less than 2e-15.
+accuracy_with_both <- function(drift, bound, zr, sv, szr) {
+  stats::integrate(
+    function(x) {
+      at_each_drift <- vapply(
+        x, accuracy_with_szr, numeric(1),
+        bound = bound, zr = zr, szr = szr
+      )
+      at_each_drift * stats::dnorm(x, drift, sv)
+    },
+    drift - 8 * sv, drift + 8 * sv,
+    rel.tol = 1e-10
+  )$value
+}
+
 slow_core <- list(drift = 1, bound = 1.5)
 
 test_that("sv and szr at 0 return what the call without them returns", {
@@ -1025,8 +1042,8 @@ test_that("sv is the standard deviation of the per-trial drift", {
 test_that("szr is the full width of the start-point range around zr", {
   withr::local_seed(138)
   d <- r_contaminated(4e4, rate = 0, par = slow_core, szr = 0.9, dt = 5e-4)
-  # Expected accuracy .7395. Read as twice the width it would be .7993, and
-  # as an absolute range at this bound of 1.5 it would be .7846. The sampler
+  # Expected accuracy .7395. A range of half the width would give .7993, and
+  # an absolute range of 0.9 at this bound of 1.5 would give .7846. The sampler
   # minus the expected value over 20 seeds: mean +0.0060, SD 0.0023, range
   # +0.0011 to +0.0095; the bound is 6 SD above that mean and the nearer
   # wrong reading 13 SD beyond it.
@@ -1042,6 +1059,22 @@ test_that("szr is the full width of the start-point range around zr", {
     rate = 0, par = c(slow_core, list(zr = 0.3)), szr = 0.5, dt = 5e-4
   )
   expect_lt(abs(mean(d$response) - accuracy_with_szr(1, 1.5, 0.3, 0.5)), 0.028)
+})
+
+test_that("sv and szr together give the accuracy of both spreads", {
+  withr::local_seed(145)
+  d <- r_contaminated(
+    4e4,
+    rate = 0, par = slow_core, sv = 1.5, szr = 0.9, dt = 5e-4
+  )
+  # Expected accuracy .6648, against .7013 if the range were dropped, .7395
+  # if the spread of the drift were, and .6117 if the range widened that
+  # spread by its own size. The sampler minus the expected value over 20
+  # seeds: mean +0.0028, SD 0.0025; the bound is 4.9 SD above that mean and
+  # the nearest of the three readings 9 SD beyond the bound.
+  expect_lt(
+    abs(mean(d$response) - accuracy_with_both(1, 1.5, 0.5, 1.5, 0.9)), 0.015
+  )
 })
 
 test_that("sv and szr agree with rtdists", {
@@ -1084,7 +1117,10 @@ test_that("sv and szr agree with rtdists", {
   # correct time by +0.0069 s (SD 0.0014); a variance reading moves them by
   # +0.023 and +0.018 s. With szr = 0.9 they differed by +0.0057 (SD 0.0024)
   # and +0.0127 s (SD 0.0017); a range of half the width moves them by +0.060
-  # and +0.070 s, an absolute one by +0.045 and +0.054 s.
+  # and +0.070 s, an absolute one by +0.045 and +0.054 s. With both they
+  # differed by +0.0034 (SD 0.0021) and +0.0090 s (SD 0.0012); rdiffusion()
+  # without the range is off by +0.037 and +0.067 s, without the spread of
+  # the drift by +0.075 and +0.056 s.
   withr::local_seed(139)
   expect_within(
     difference(sv = 1.5, szr = 0),
@@ -1093,6 +1129,10 @@ test_that("sv and szr agree with rtdists", {
   expect_within(
     difference(sv = 0, szr = 0.9),
     c(0.018, 0.008, 0.022, 0.060, 0.006, 0.020, 0.070)
+  )
+  expect_within(
+    difference(sv = 1.5, szr = 0.9),
+    c(0.014, 0.008, 0.016, 0.050, 0.007, 0.028, 0.080)
   )
 })
 
@@ -1191,23 +1231,26 @@ test_that("the racing generator refuses variability above 0 and accepts 0", {
 })
 
 test_that("a lapse scales the spread of the drift with the drift", {
-  lapses <- function(n, lapse_prop, sv = 1.5, szr = 0) {
+  lapses <- function(n, lapse_prop, sv = 1.5, szr = 0, par = slow_core) {
     d <- r_contaminated(
       n,
       process = "informationless", rate = 0.9, lapse_prop = lapse_prop,
-      par = slow_core, sv = sv, szr = szr, dt = 5e-4
+      par = par, sv = sv, szr = szr, dt = 5e-4
     )
     d[d$contaminant, ]
   }
   withr::local_seed(144)
-  # Half the evidence is a drift of 0.5 with a standard deviation of 0.75:
-  # expected accuracy .6454, against .6043 if the spread stayed at 1.5, .6792
-  # if the redraw had none and .7013 if nothing were scaled. Over 20 seeds at
-  # 4e4 trials the sampler was above it by 0.0022 (SD 0.0026); at the 3e4
-  # drawn here the SD is about 0.0030, so the bound is 4.6 SD above that mean
-  # and the nearest other reading 6 SD beyond it.
-  half <- lapses(3e4, 0.5)
-  expect_lt(abs(mean(half$response) - accuracy_with_sv(0.5, 1.5, 0.75)), 0.016)
+  # A quarter of the evidence, of a drift of 3 spread by 3 at a bound of 2, is
+  # a drift of 0.75 with a standard deviation of 0.75: expected accuracy
+  # .7457, against .6670 if the spread were scaled by the root of lapse_prop,
+  # .5947 if it stayed at 3, .8176 if the redraw had none and .8309 if
+  # nothing were scaled. Over 20 seeds the sampler was above it by 0.0015 (SD
+  # 0.0024); the binomial SD of the 27000 lapses is 0.0027, so the bound is 5
+  # SD above that mean and the nearest other reading 23 SD beyond it.
+  quarter <- lapses(3e4, 0.25, sv = 3, par = list(drift = 3, bound = 2))
+  expect_lt(
+    abs(mean(quarter$response) - accuracy_with_sv(0.75, 2, 0.75)), 0.015
+  )
 
   # full evidence is the clean process, variability included: .7013, against
   # .8176 for a redraw without it (20 seeds at 4e4: +0.0020, SD 0.0020)
@@ -1221,6 +1264,17 @@ test_that("a lapse scales the spread of the drift with the drift", {
   none <- lapses(1e4, 0)
   expect_lt(abs(mean(none$response) - 0.5), 0.03)
   expect_lt(abs(mean(none$rt) - (0.30 + 1.5^2 / 4)), 0.05)
+
+  # nor does a lapse without evidence lose the range. At a drift of 0 the
+  # accuracy is zr whatever the range, and the mean decision time is
+  # bound^2 * (zr * (1 - zr) - szr^2 / 12), here 0.4106 s against the 0.5625
+  # s of a fixed start point. 20 seeds at 1e4 gave a mean time above it by
+  # 0.0208 s (SD 0.0043), the step bias again.
+  none_ranged <- lapses(1e4, 0, szr = 0.9)
+  expect_lt(abs(mean(none_ranged$response) - 0.5), 0.03)
+  expect_lt(
+    abs(mean(none_ranged$rt) - (0.30 + 1.5^2 * (0.25 - 0.9^2 / 12))), 0.05
+  )
 
   # the start point is not evidence: a lapse keeps its range. Expected .7395
   # at full evidence, against .8176 for a redraw from a fixed start point;
