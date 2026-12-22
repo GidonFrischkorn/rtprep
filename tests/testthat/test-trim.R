@@ -512,3 +512,17 @@ test_that("a subset of a result is the plain table", {
   expect_identical(nrow(rows), 3L)
   expect_s3_class(out, "rtprep_trim")
 })
+
+test_that("a rule built from a model on the correct trials can be reported", {
+  d <- rt_example
+  d$log_rt <- log(d$rt)
+  correct <- d$response == 1
+  fit <- lm(log_rt ~ condition + id, data = d[correct, ])
+  out <- rt_trim(
+    d, rule_residual(fit, 2.5, keep = correct),
+    .by = "id", accuracy = "response"
+  )
+  text <- as.character(report_screening(out))
+  expect_match(text, "A further 108 of 800 trials")
+  expect_match(text, "removed [0-9]+ of the 692 trials")
+})
