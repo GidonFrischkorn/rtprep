@@ -498,24 +498,25 @@
 #' # Across-trial variability in drift and start point
 #'
 #' Published values are estimates from fitted models, some of them from fits
-#' with constraints, pooled over studies; they are not observations of the
-#' true variability. Matzke and Wagenmakers (2009, Table 3) report, from a
-#' survey of 23 applications of the diffusion model at a diffusion coefficient
-#' of 0.1, drift variability from 0 to 0.329 and a start-point range from 0 to
-#' 0.169, up to 0.90 of the boundary separation. Tran et al. (2021, Table 1)
-#' report, rescaled to a diffusion coefficient of 1, estimates of drift
-#' variability from 0 to 3.45 and of the start-point range from 0.01 to 0.85
-#' of the boundary separation. `sv` is on the scale of a diffusion coefficient
-#' of 1, so a value printed at 0.1 is multiplied by 10; `szr` is a proportion
-#' of the boundary separation: an absolute range, such as the survey's 0 to
-#' 0.169, is divided by the boundary separation reported with it, and a
-#' proportion needs no conversion.
+#' with constraints, pooled over studies; they are not observations of the true
+#' variability. Matzke and Wagenmakers (2009, Table 3) report, from a survey of
+#' 23 applications of the diffusion model at a diffusion coefficient of 0.1,
+#' drift variability from 0 to 0.329, a start-point range from 0 to 0.169 and,
+#' in a row of its own, a start-point range of up to 0.90 of the boundary
+#' separation. Tran et al. (2021, Table 1) report, rescaled to a diffusion
+#' coefficient of 1, estimates of drift variability from 0 to 3.45 and of the
+#' start-point range from 0.01 to 0.85 of the boundary separation. `sv` is on
+#' the scale of a diffusion coefficient of 1, so a value printed at 0.1 is
+#' multiplied by 10; `szr` is a proportion of the boundary separation: an
+#' absolute range, such as the survey's 0 to 0.169, is divided by the boundary
+#' separation of the same fit, which the survey's table does not give, and a
+#' proportion, such as its 0 to 0.90, needs no conversion.
 #'
-#' Both parameters are poorly estimated from data: recovery studies find them
+#' Both parameters are poorly estimated from data: a recovery study finds them
 #' considerably less accurately estimated than the other parameters of the
 #' model (Ratcliff & Tuerlinckx, 2002), and an expert comparison calls them
-#' notoriously difficult to estimate (Boehm et al., 2018). Variability in
-#' drift across trials leads to errors slower than correct responses, whereas
+#' notoriously difficult to estimate (Boehm et al., 2018). Variability in drift
+#' across trials leads to errors slower than correct responses, whereas
 #' variability in the start point leads to faster errors (Ratcliff, 2008).
 #'
 #' The matching of the two generators on observables, and the parameters
