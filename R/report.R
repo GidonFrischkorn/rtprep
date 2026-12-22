@@ -864,7 +864,8 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
         ") ",
         .plural(errors_excluded, "was an error trial", "were error trials"),
         " and ", .plural(errors_excluded, "was", "were"), " excluded before ",
-        "screening, so the criteria never saw ",
+        "screening, so the criteri",
+        if (length(.leaf_rules(rule)) > 1L) "a" else "on", " never saw ",
         .plural(errors_excluded, "it", "them"), "."
       )
     }
