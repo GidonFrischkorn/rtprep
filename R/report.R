@@ -314,7 +314,9 @@ report_screening.rtprep_screen <- function(x, rule = NULL, groups = NULL,
     participants = participants, table_by = table_by, counts = counts,
     trial_keys = if (indexed && !is.null(keys)) keys[cell_id, , drop = FALSE],
     # a screen grouped by an unnamed vector has no names but was grouped
-    grouped = !is.null(groups) || !is.null(attr(x, "group_names"))
+    grouped = !is.null(groups) || !is.null(attr(x, "group_names")),
+    errors_excluded = attr(x, "errors_excluded"),
+    rule_rows = attr(x, "rule_rows") %||% length(x$.keep)
   )
   rep["counts"] <- list(counts)
   if (!indexed) {
@@ -502,7 +504,8 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
                          policy, threshold, max_words, staged,
                          citations = "text", id = NULL, participants = NULL,
                          table_by = NULL, counts = NULL, trial_keys = NULL,
-                         grouped = !is.null(groups)) {
+                         grouped = !is.null(groups), errors_excluded = NULL,
+                         rule_rows = length(keep)) {
   .check_count(max_words, "max_words")
   rule <- .refresh_rule(rule)
   .stop_if_planned(rule)
@@ -510,10 +513,10 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   # another screen's trials it would be reported as that screen's
   for (r in .residual_leaves(rule)) {
     .stopif(
-      length(r$z) != length(keep),
+      length(r$z) != rule_rows,
       paste0(
         "This rule carries values for ", length(r$z), " trials but the ",
-        "screen has ", length(keep), ". It is not the rule the screen was ",
+        "screen has ", rule_rows, ". It is not the rule the screen was ",
         "made with."
       )
     )
@@ -595,7 +598,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   }
   clauses <- .report_clauses(
     rule, num, groups, prob, policy, threshold, fits, entries, staged,
-    citations, people, grouped
+    citations, people, grouped, errors_excluded, rule_rows
   )
   clauses <- .report_assemble(
     clauses,
@@ -829,7 +832,8 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
 
 .report_clauses <- function(rule, num, groups, prob, policy, threshold,
                             fits, entries, staged, citations = "text",
-                            people = NULL, grouped = length(groups) > 0L) {
+                            people = NULL, grouped = length(groups) > 0L,
+                            errors_excluded = NULL, n_rows = NULL) {
   cells <- num$cells
   has_grouping <- .estimates_per_group(rule) && cells$n > 1L
   scoped <- .fitted_outside(rule)
@@ -846,6 +850,24 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   )
   if (has_grouping && scoped) {
     out$grouping <- .grouping_sentence(rule, groups, cells$n)
+  }
+
+  # error trials removed before the screen replace the sentence that says they
+  # passed through it
+  errors_clause <- if (!is.null(errors_excluded)) {
+    if (errors_excluded == 0L) {
+      "The data held no error trials to exclude before screening."
+    } else {
+      paste0(
+        "A further ", errors_excluded, " of ", n_rows, " ",
+        .plural(n_rows, "trial"), " (", .fmt_pct(errors_excluded / n_rows),
+        ") ",
+        .plural(errors_excluded, "was an error trial", "were error trials"),
+        " and ", .plural(errors_excluded, "was", "were"), " excluded before ",
+        "screening, so the criteria never saw ",
+        .plural(errors_excluded, "it", "them"), "."
+      )
+    }
   }
 
   # what the paragraph says of the participants and of what remained comes
@@ -866,6 +888,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     if (num$n_missing > 0L) {
       out$missing <- .missing_clause(num, rule, grouped)
     }
+    out$accuracy <- errors_clause
     return(closing(out))
   }
 
@@ -910,6 +933,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
     )
     label <- c(
       .builtin_reasons,
+      list(error = c("error trials", "an error trial")),
       list(not_fitted = if (!any(from_values)) {
         c(
           "trials the model was not fitted to",
@@ -964,7 +988,7 @@ report_screening.data.frame <- function(x, rule, groups = NULL,
   }
 
   out <- closing(out)
-  out$accuracy <- .accuracy_clause(rule, "past")
+  out$accuracy <- errors_clause %||% .accuracy_clause(rule, "past")
 
   # A deterministic rule at the default threshold has nothing to say about the
   # policy: the probabilities are 0 and 1 and any cut between them gives the

@@ -14,9 +14,9 @@ screen_fits(
 )
 }
 \arguments{
-\item{rt}{Numeric vector of response times \strong{in seconds}. \code{NA} is allowed;
-non-positive and infinite values are an error, and a median above 10 warns
-that the times may be in milliseconds; see "Units".}
+\item{rt}{Response times in seconds, as in \code{\link[=rt_screen]{rt_screen()}}. The result of
+\code{\link[=rt_trim]{rt_trim()}} is accepted here instead, alone: its per-cell table comes back
+as the screen made it.}
 
 \item{rule}{A rule object; see \link{rules}.}
 
