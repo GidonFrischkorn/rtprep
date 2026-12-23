@@ -44,7 +44,9 @@ for \code{"rdm"}. A parameter left out takes the default of
 \item{...}{Further arguments of \code{\link[=r_contaminated]{r_contaminated()}}, by name, the same for
 every cell: \code{process}, \code{st0}, \code{anticipation_anchor}, \code{anticipation_depth},
 \code{delay_min}, \code{delay_max}, \code{lapse_prop}, \code{mix}, \code{dt}, \code{guess_mean},
-\code{guess_sd} and \code{guess_accuracy}.}
+\code{guess_sd}, \code{guess_accuracy}, \code{sv} and \code{szr}. The across-trial
+variability in drift and start point, \code{sv} and \code{szr}, is the same for
+every cell, and no column of the result records it.}
 }
 \value{
 A \code{data.frame} with one row per trial, ordered by participant, then
@@ -147,6 +149,15 @@ from_pilot <- r_contaminated_simulation(
   n_participants = 4, n_trials = 50, rate = 0,
   par = list(drift = pilot$drift, bound = pilot$bound, ndt = pilot$ndt)
 )
+
+# a drift and a start point that vary from trial to trial, with the same
+# spread in every cell; the values are illustrative, not typical
+set.seed(1)
+varied <- r_contaminated_simulation(
+  n_participants = 4, n_trials = 50, rate = 0,
+  sv = 1, szr = 0.3
+)
+head(varied)
 
 }
 \seealso{

@@ -271,7 +271,8 @@ test_that("a cell that cannot draw fast guesses is named", {
 test_that("the study generator's messages list the arguments it passes on", {
   passed <- paste0(
     "process, st0, anticipation_anchor, anticipation_depth, delay_min, ",
-    "delay_max, lapse_prop, mix, dt, guess_mean, guess_sd, guess_accuracy"
+    "delay_max, lapse_prop, mix, dt, guess_mean, guess_sd, guess_accuracy, ",
+    "sv, szr"
   )
   expect_error(
     R(3, 5, foo = 1),
@@ -526,4 +527,106 @@ test_that("a bound or non-decision-time shift reaches the generated trials", {
   # over 40 seeds the median moved by 0.462 to 0.537
   med <- tapply(sim$rt, sim$condition, median)
   expect_equal(med[["b"]] - med[["a"]], 0.5, tolerance = 0.1)
+})
+
+# ---- across-trial variability in drift and start point ----------------------
+
+test_that("the study generator hands sv and szr on, the same for every cell", {
+  withr::local_seed(22)
+  plain <- R(4, 2500, rate = 0, par = list(drift = 1, bound = 1.5), dt = 5e-4)
+  varied <- R(4, 2500,
+    rate = 0, par = list(drift = 1, bound = 1.5), sv = 1.5, dt = 5e-4
+  )
+  # the accuracy of a drift of 1 with a standard deviation of 1.5 at a bound
+  # of 1.5, averaged over the normal drift: .7013, against .8176 without the
+  # spread. Over 20 seeded studies of this size the accuracy was above the
+  # expected one by 0.0021 on average (the sampler's step bias), SD 0.0043, so
+  # the bound is 5 SD above that mean; a study without the spread was never
+  # less than 0.11 more accurate.
+  expected <- stats::integrate(
+    function(x) stats::plogis(1.5 * x) * stats::dnorm(x, 1, 1.5), -Inf, Inf
+  )$value
+  expect_lt(abs(mean(varied$response) - expected), 0.025)
+  expect_gt(mean(plain$response) - mean(varied$response), 0.08)
+  # no column records them
+  expect_identical(names(varied), names(plain))
+
+  # A varying start point makes errors faster than correct responses. Over
+  # 42 seeded cells of 8000 trials the mean error time minus the mean correct
+  # time was -0.044 s (SD 0.0075) with szr = 0.6 and +0.001 s (SD 0.0087)
+  # without; over the three cells pooled here the SD is about 0.0045, so the
+  # threshold is more than 4 SD from both.
+  ranged <- R(3, 8000, rate = 0, szr = 0.6)
+  gap <- mean(ranged$rt[ranged$response == 0L]) -
+    mean(ranged$rt[ranged$response == 1L])
+  expect_lt(gap, -0.02)
+})
+
+test_that("sv and szr at 0 leave a study as it is, for both generators", {
+  for (generator in c("ddm", "rdm")) {
+    withr::local_seed(23)
+    without <- R(3, 40,
+      conditions = list(short = list(), long = list(ndt = 0.1)),
+      generator = generator, rate = 0.2, process = "mixed", st0 = 0.1
+    )
+    withr::local_seed(23)
+    at_zero <- R(3, 40,
+      conditions = list(short = list(), long = list(ndt = 0.1)),
+      generator = generator, rate = 0.2, process = "mixed", st0 = 0.1,
+      sv = 0, szr = 0
+    )
+    expect_identical(at_zero, without)
+  }
+})
+
+test_that("a start-point range reaching a bound in a cell stops the study", {
+  withr::local_seed(24)
+  before <- .Random.seed
+  expect_error(
+    R(3, 5, par = list(zr = c(0.5, 0.3, 0.5)), szr = 0.7),
+    paste0(
+      "Parameters outside what the ddm generator accepts for 1 of 3 cells; ",
+      "the first is participant p2. 'szr' (0.7) must leave the start point ",
+      "between the bounds: with 'par$zr' (0.3) the range must be below 0.6, ",
+      "twice the distance from 'par$zr' to the nearer bound, because the ",
+      "per-trial start point is uniform on zr +/- szr / 2 of the bound and ",
+      "would reach a bound on some trials. The values of that cell: ",
+      "drift = 1.5, bound = 1.2, ndt = 0.3, zr = 0.3."
+    ),
+    fixed = TRUE
+  )
+  # a condition's shift of zr counts: the range fits the baseline of 0.5 and
+  # not the shifted 0.8
+  expect_error(
+    R(2, 5, conditions = list(a = list(), b = list(zr = 0.3)), szr = 0.9),
+    "2 of 4 cells; the first is participant p1 in condition b. 'szr' (0.9)",
+    fixed = TRUE
+  )
+  expect_identical(.Random.seed, before)
+  expect_no_error(
+    R(3, 5, rate = 0, par = list(zr = c(0.5, 0.3, 0.5)), szr = 0.6 - 1e-9)
+  )
+})
+
+test_that("sv and szr are checked once for the study, not cell by cell", {
+  refusal <- paste0(
+    "Across-trial variability in drift and start point is available for the ",
+    "ddm generator only; for the rdm generator 'sv' and 'szr' must be 0."
+  )
+  message_of <- function(expr) {
+    tryCatch(expr, error = function(e) conditionMessage(e))
+  }
+  withr::local_seed(25)
+  before <- .Random.seed
+  expect_identical(message_of(R(2, 5, generator = "rdm", sv = 1)), refusal)
+  expect_identical(message_of(R(2, 5, generator = "rdm", szr = 0.2)), refusal)
+  expect_identical(
+    message_of(R(2, 5, sv = -1)),
+    "'sv' must be a single number in [0, Inf)."
+  )
+  expect_identical(
+    message_of(R(2, 5, szr = c(0.1, 0.2))),
+    "'szr' must be a single number in [0, 1)."
+  )
+  expect_identical(.Random.seed, before)
 })

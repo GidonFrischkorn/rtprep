@@ -6,9 +6,10 @@
 # accumulator Wald race -- and both are matched on the observables (mean RT,
 # RT variance, accuracy) rather than on parameters, because observables are
 # what a researcher can see. (mean_rt, var_rt, accuracy) are exactly the EZ
-# sufficient statistics, so on clean data the two matched generators yield
-# identical EZ parameters by construction, and any downstream difference is
-# attributable to preprocessing interacting with distributional shape.
+# sufficient statistics, so on clean data without across-trial variability in
+# drift and start point the two matched generators yield identical EZ
+# parameters by construction, and any downstream difference is attributable to
+# preprocessing interacting with distributional shape.
 
 # The processes a mixed draw chooses between, in the order an unnamed `mix`
 # weights them. The default draw samples exactly this set, in this order; a
@@ -21,8 +22,20 @@
 # U(ndt - st0/2, ndt + st0/2), the centred (Ratcliff) parameterization, so the
 # mean RT is invariant in st0 and only the leading edge smears.
 .r_ddm <- function(n, drift, bound, ndt, zr = 0.5, st0 = 0,
-                   dt = 0.001, max_steps = ceiling(20 / dt)) {
-  x <- rep(zr * bound, n)
+                   dt = 0.001, max_steps = ceiling(20 / dt),
+                   sv = 0, szr = 0) {
+  # A per-trial drift is normal around `drift` with standard deviation `sv`; a
+  # per-trial start point is uniform around `zr` with full width `szr`, `zr`
+  # and `szr` being proportions of the bound. A spread of 0 takes the branch
+  # that draws nothing, so that a call without them consumes the random
+  # numbers it always did.
+  per_trial_drift <- sv > 0
+  if (per_trial_drift) drift <- stats::rnorm(n, drift, sv)
+  x <- if (szr > 0) {
+    bound * (zr + szr * (stats::runif(n) - 0.5))
+  } else {
+    rep(zr * bound, n)
+  }
   dec <- numeric(n)
   upper <- logical(n)
   alive <- seq_len(n)
@@ -32,7 +45,8 @@
   step <- 0L
   while (length(alive) > 0L && step < max_steps) {
     step <- step + 1L
-    x[alive] <- x[alive] + drift * dt +
+    x[alive] <- x[alive] +
+      (if (per_trial_drift) drift[alive] else drift) * dt +
       stats::rnorm(length(alive), 0, sd_step)
     hit_up <- x[alive] >= bound
     done <- hit_up | x[alive] <= 0
@@ -79,11 +93,11 @@
 
 # One entry point for both generators, so the contaminant machinery does not
 # carry a switch() at every call site.
-.r_core <- function(n, generator, par, st0, dt) {
+.r_core <- function(n, generator, par, st0, dt, sv = 0, szr = 0) {
   switch(generator,
     ddm = .r_ddm(
       n, par$drift, par$bound, par$ndt,
-      zr = par$zr, st0 = st0, dt = dt
+      zr = par$zr, st0 = st0, dt = dt, sv = sv, szr = szr
     ),
     rdm = .r_rdm(n, par$drift, par$bound, par$ndt, st0 = st0)
   )
@@ -310,6 +324,31 @@
   ))
 }
 
+# Across-trial variability in drift and in start point exists for the
+# diffusion core only: the racing core has no counterpart, so a value above 0
+# is refused there rather than ignored.
+.check_variability <- function(sv, szr, generator) {
+  .check_scalar(sv, "sv", lower = 0)
+  .check_scalar(szr, "szr", lower = 0, upper = 1, incl_upper = FALSE)
+  .stopif(generator == "rdm" && (sv > 0 || szr > 0), paste0(
+    "Across-trial variability in drift and start point is available for the ",
+    "ddm generator only; for the rdm generator 'sv' and 'szr' must be 0."
+  ))
+}
+
+# The per-trial start point is uniform on zr +/- szr / 2 of the bound, so a
+# wider range starts some trials on or outside a bound. Both ends are tested:
+# szr >= 2 * min(zr, 1 - zr) misses an end that is exactly 1 in floating point.
+.check_szr <- function(szr, zr) {
+  .stopif(szr > 0 && (zr - szr / 2 <= 0 || zr + szr / 2 >= 1), paste0(
+    "'szr' (", szr, ") must leave the start point between the bounds: with ",
+    "'par$zr' (", zr, ") the range must be below ", 2 * min(zr, 1 - zr),
+    ", twice the distance from 'par$zr' to the nearer bound, because the ",
+    "per-trial start point is uniform on zr +/- szr / 2 of the bound and ",
+    "would reach a bound on some trials."
+  ))
+}
+
 #' Generate response time data with contaminants of known type
 #'
 #' @description
@@ -397,6 +436,21 @@
 #'   The default is chance, `0.5`. `response` is 1 for a correct response under
 #'   the generator's reading (see Value); with a negative `"ddm"` drift, 1 is
 #'   not the correct response.
+#' @param sv Standard deviation of the drift across trials, for the `"ddm"`
+#'   generator, on the scale of `par$drift`. The drift of every trial is drawn
+#'   from a normal distribution with mean `par$drift` and this standard
+#'   deviation, so a trial can have a drift of the other sign when `sv` is
+#'   large. `0`, the default, draws nothing and gives a diffusion in which
+#'   every trial has the drift `par$drift`. It must be `0` for `"rdm"`. For
+#'   `process = "informationless"` the redrawn trials have the standard
+#'   deviation `lapse_prop * sv`, scaled like the drift; `szr` is not scaled.
+#' @param szr Range of the start point across trials, for the `"ddm"`
+#'   generator, as a proportion of the bound. The start point of every trial
+#'   is uniform on `par$zr - szr / 2` to `par$zr + szr / 2`, in proportions of
+#'   the bound, so `szr` is the full width and `par$zr` the centre. It must
+#'   leave the start point between the bounds, that is `par$zr - szr / 2`
+#'   above 0 and `par$zr + szr / 2` below 1. `0`, the default, draws nothing.
+#'   It must be `0` for `"rdm"`.
 #'
 #' @return A `data.frame` with `n` rows:
 #'
@@ -441,6 +495,37 @@
 #' speed stress, which a normal distribution cannot hold (Ratcliff & Kang,
 #' 2021).
 #'
+#' # Across-trial variability in drift and start point
+#'
+#' Published values are estimates from fitted models, some of them from fits
+#' with constraints, pooled over studies; they are not observations of the true
+#' variability. Matzke and Wagenmakers (2009, Table 3) report, from a survey of
+#' 23 applications of the diffusion model at a diffusion coefficient of 0.1,
+#' drift variability from 0 to 0.329, a start-point range from 0 to 0.169 and,
+#' in a row of its own, a start-point range of up to 0.90 of the boundary
+#' separation. Tran et al. (2021, Table 1) report, rescaled to a diffusion
+#' coefficient of 1, estimates of drift variability from 0 to 3.45 and of the
+#' start-point range from 0.01 to 0.85 of the boundary separation. `sv` is on
+#' the scale of a diffusion coefficient of 1, so a value printed at 0.1 is
+#' multiplied by 10; `szr` is a proportion of the boundary separation: an
+#' absolute range, such as the survey's 0 to 0.169, is divided by the boundary
+#' separation of the same fit, which the survey's table does not give, and a
+#' proportion, such as its 0 to 0.90, needs no conversion.
+#'
+#' Both parameters are poorly estimated from data: a recovery study finds them
+#' considerably less accurately estimated than the other parameters of the
+#' model (Ratcliff & Tuerlinckx, 2002), and an expert comparison calls them
+#' notoriously difficult to estimate (Boehm et al., 2018). Variability in drift
+#' across trials leads to errors slower than correct responses, whereas
+#' variability in the start point leads to faster errors (Ratcliff, 2008).
+#'
+#' The matching of the two generators on observables, and the parameters
+#' [ez_ddm()] returns from three observables, assume no variability in drift
+#' and start point: data drawn with `sv` or `szr` above 0 in general do not
+#' have the observables those parameters were obtained from. Ratcliff (2008)
+#' found biased and imprecise EZ estimates in data simulated with across-trial
+#' variability.
+#'
 #' @references
 #' Ratcliff, R. (1993). Methods for dealing with reaction time outliers.
 #' *Psychological Bulletin*, *114*(3), 510–532.
@@ -460,6 +545,28 @@
 #' effects can be explained by a diffusion/fast-guess mixture model.
 #' *Scientific Reports*, *11*(1), 15169.
 #' \doi{10.1038/s41598-021-94451-7}
+#'
+#' Matzke, D., & Wagenmakers, E.-J. (2009). Psychological interpretation of
+#' the ex-Gaussian and shifted Wald parameters: A diffusion model analysis.
+#' *Psychonomic Bulletin & Review*, *16*(5), 798–817.
+#' \doi{10.3758/pbr.16.5.798}
+#'
+#' Tran, N.-H., van Maanen, L., Heathcote, A., & Matzke, D. (2021). Systematic
+#' parameter reviews in cognitive modeling: Towards a robust and cumulative
+#' characterization of psychological processes in the diffusion decision
+#' model. *Frontiers in Psychology*, *11*, Article 608287.
+#' \doi{10.3389/fpsyg.2020.608287}
+#'
+#' Boehm, U., Annis, J., Frank, M. J., Hawkins, G. E., Heathcote, A., Kellen,
+#' D., Krypotos, A.-M., Lerche, V., Logan, G. D., Palmeri, T. J., van
+#' Ravenzwaaij, D., Servant, M., Singmann, H., Starns, J. J., Voss, A.,
+#' Wiecki, T. V., Matzke, D., & Wagenmakers, E.-J. (2018). Estimating
+#' across-trial variability parameters of the diffusion decision model: Expert
+#' advice and recommendations. *Journal of Mathematical Psychology*, *87*,
+#' 46–75. \doi{10.1016/j.jmp.2018.09.004}
+#'
+#' Ratcliff, R. (2008). The EZ diffusion method: Too EZ? *Psychonomic Bulletin &
+#' Review*, *15*(6), 1218–1228. \doi{10.3758/pbr.15.6.1218}
 #'
 #' @section Units:
 #' Every time is in seconds. See "Units" in [rt_screen()] for what is checked
@@ -493,6 +600,16 @@
 #' tapply(d$rt, d$process, quantile, probs = c(0, .5, 1))
 #' tapply(d$response, d$process, mean)
 #'
+#' # a drift and a start point that vary from trial to trial; the values are
+#' # illustrative, not typical
+#' set.seed(1)
+#' d <- r_contaminated(
+#'   300,
+#'   generator = "ddm", process = "delay", rate = 0.1,
+#'   sv = 1, szr = 0.3
+#' )
+#' head(d)
+#'
 #' @export
 r_contaminated <- function(n, generator = c("ddm", "rdm"),
                            process = c(
@@ -510,7 +627,8 @@ r_contaminated <- function(n, generator = c("ddm", "rdm"),
                            ) / 3,
                            dt = 0.001,
                            guess_mean = NULL, guess_sd = NULL,
-                           guess_accuracy = 0.5) {
+                           guess_accuracy = 0.5,
+                           sv = 0, szr = 0) {
   generator <- match.arg(generator)
   process <- .match_choice(process)
   anticipation_anchor <- match.arg(anticipation_anchor)
@@ -578,10 +696,12 @@ r_contaminated <- function(n, generator = c("ddm", "rdm"),
       "fast_guess, or when 'mix' gives fast_guess a weight above 0."
     )
   )
+  .check_variability(sv, szr, generator)
   par <- .check_generator_par(par, generator)
   .check_st0(st0, par$ndt)
+  .check_szr(szr, par$zr)
 
-  core <- .r_core(n, generator, par, st0, dt)
+  core <- .r_core(n, generator, par, st0, dt, sv = sv, szr = szr)
   rt <- core$rt
   response <- core$response
 
@@ -631,8 +751,12 @@ r_contaminated <- function(n, generator = c("ddm", "rdm"),
     is_lapse <- proc == "informationless"
     if (any(is_lapse)) {
       k <- sum(is_lapse)
+      # the spread of the drift is evidence too and is scaled with it, so
+      # that 0 is still a drift of exactly 0 and 1 still the clean process;
+      # the start point is not evidence and keeps its range
       redraw <- .r_core(
-        k, generator, .lapse_pars(par, generator, lapse_prop), st0, dt
+        k, generator, .lapse_pars(par, generator, lapse_prop), st0, dt,
+        sv = lapse_prop * sv, szr = szr
       )
       rt[is_lapse] <- redraw$rt
       response[is_lapse] <- redraw$response
