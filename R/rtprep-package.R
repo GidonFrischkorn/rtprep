@@ -12,7 +12,7 @@
 #' return one row per trial with the same four columns, so swapping one for
 #' another is a one-word change and the difference between them can be measured.
 #'
-#' @section The four layers:
+#' @section The five layers:
 #' \describe{
 #'   \item{Screening}{[rt_screen()] applies a rule and returns the keep
 #'     decision, the probability behind it, and the reason. [rt_keep()] gives
@@ -26,14 +26,19 @@
 #'     into parameters; [adjust_accuracy()] corrects the counts.
 #'     [rt_describe()] gives the descriptive table a classical analysis needs
 #'     instead: counts, accuracy, and the mean, median and standard deviation
-#'     of correct and error response times per cell.}
+#'     of correct and error response times per cell. [rt_trim()] goes from a
+#'     data frame to trimmed cell summaries in one call.}
 #'   \item{Comparison}{[screen_compare()] applies several rules at once and
 #'     reports how much each removed and how far they disagree.
 #'     [check_guessing()] asks whether the fast trials a rule removed were
-#'     really guesses.}
+#'     really guesses. [accuracy_by_rt()] tabulates accuracy by response time
+#'     bin; the table describes and names no cutoff.}
 #'   \item{Ground truth}{[r_contaminated()] generates response times with
 #'     contaminants labelled, and [rule_oracle()] removes exactly those, which
-#'     is the ceiling every real rule is read against.}
+#'     is the ceiling every real rule is read against. [screen_score()] counts
+#'     what a screen removed against the truth labels.}
+#'   \item{Reporting}{[report_screening()] writes the Methods paragraph from a
+#'     screen.}
 #' }
 #'
 #' @section Two things that hold everywhere:

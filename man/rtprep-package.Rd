@@ -17,7 +17,7 @@ published implementation returns something different. Here they all
 return one row per trial with the same four columns, so swapping one for
 another is a one-word change and the difference between them can be measured.
 }
-\section{The four layers}{
+\section{The five layers}{
 
 \describe{
 \item{Screening}{\code{\link[=rt_screen]{rt_screen()}} applies a rule and returns the keep
@@ -32,14 +32,19 @@ robust moments, trimming, or a fitted mixture. \code{\link[=ez_ddm]{ez_ddm()}} i
 into parameters; \code{\link[=adjust_accuracy]{adjust_accuracy()}} corrects the counts.
 \code{\link[=rt_describe]{rt_describe()}} gives the descriptive table a classical analysis needs
 instead: counts, accuracy, and the mean, median and standard deviation
-of correct and error response times per cell.}
+of correct and error response times per cell. \code{\link[=rt_trim]{rt_trim()}} goes from a
+data frame to trimmed cell summaries in one call.}
 \item{Comparison}{\code{\link[=screen_compare]{screen_compare()}} applies several rules at once and
 reports how much each removed and how far they disagree.
 \code{\link[=check_guessing]{check_guessing()}} asks whether the fast trials a rule removed were
-really guesses.}
+really guesses. \code{\link[=accuracy_by_rt]{accuracy_by_rt()}} tabulates accuracy by response time
+bin; the table describes and names no cutoff.}
 \item{Ground truth}{\code{\link[=r_contaminated]{r_contaminated()}} generates response times with
 contaminants labelled, and \code{\link[=rule_oracle]{rule_oracle()}} removes exactly those, which
-is the ceiling every real rule is read against.}
+is the ceiling every real rule is read against. \code{\link[=screen_score]{screen_score()}} counts
+what a screen removed against the truth labels.}
+\item{Reporting}{\code{\link[=report_screening]{report_screening()}} writes the Methods paragraph from a
+screen.}
 }
 }
 
