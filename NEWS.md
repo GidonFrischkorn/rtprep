@@ -2,6 +2,15 @@
 
 ## New features
 
+* New `rt_trim()` goes from a data frame of trials to trimmed cell summaries in
+  one call: name the rule, the cells (`.by`) and, if you have it, the accuracy
+  column. It returns one row per cell with the statistics of the trials that
+  remain, the EZ-diffusion inputs and parameters (`output = "ez"`), or your data
+  with the screen's columns (`output = "data"`). Error trials are excluded
+  before screening by default and carry the reason `"error"`. `report_screening()`
+  and `screen_fits()` work on the result, and the report states how many error
+  trials were removed first.
+
 * `r_contaminated()` has a new process, `process = "fast_guess"`: responses made
   without processing the stimulus, at a time drawn from a normal distribution
   whose mean and SD you give (`guess_mean`, `guess_sd`), with a settable

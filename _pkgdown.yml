@@ -59,6 +59,7 @@ reference:
     contents:
       - rt_describe
       - rt_summary
+      - rt_trim
       - adjust_accuracy
       - ez_ddm
   - title: Comparison and diagnostics

@@ -438,6 +438,11 @@ rt_keep <- function(rt, rule, response = NULL, .by = NULL,
 #' of reach inside a pipeline.
 #'
 #' @inheritParams rt_screen
+#' @param rt Numeric vector of response times **in seconds**, as in
+#'   [rt_screen()]: `NA` is allowed, non-positive and infinite values are an
+#'   error, and a median above 10 warns that the times may be in milliseconds.
+#'   Alone, the result of [rt_trim()] is accepted here instead, and its
+#'   per-cell table comes back as the screen made it.
 #'
 #' @return A `data.frame` with one row per group, in group order: `.group`,
 #'   `n_trials`, `n_dropped`, `prop_dropped`, then the rule's own columns
@@ -464,6 +469,24 @@ rt_keep <- function(rt, rule, response = NULL, .by = NULL,
 screen_fits <- function(rt, rule, response = NULL, .by = NULL,
                         policy = c("threshold", "probabilistic"),
                         threshold = 0.5) {
+  if (inherits(rt, "rtprep_trim")) {
+    .stopif(
+      nargs() > 1L,
+      paste0(
+        "screen_fits() takes the result of rt_trim() alone: its fits are ",
+        "stored with it. Drop the other arguments."
+      )
+    )
+    fits <- attr(attr(rt, "screen"), "fits")
+    .stopif(
+      is.null(fits),
+      paste0(
+        "This result no longer carries its screen. Call screen_fits() on the ",
+        "result of rt_trim() before changing it."
+      )
+    )
+    return(fits)
+  }
   scr <- rt_screen(
     rt, rule, response,
     .by = .by, policy = policy, threshold = threshold
