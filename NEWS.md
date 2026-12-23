@@ -18,7 +18,17 @@
   passed through `r_contaminated_simulation()`. A `mix` that names `fast_guess`
   has to name all four processes. The messages for an invalid `process`, for
   `mix` and for an unknown argument of `r_contaminated_simulation()` now list
-  the new names. No existing call changes.
+  the new names. No existing call changes unless it abbreviated `generator`
+  to `g`, which R can no longer tell from the new arguments.
+
+* `r_contaminated()` can now draw the drift and the start point of the diffusion
+  generator anew on every trial: `sv` is the standard deviation of the drift,
+  `szr` the range of the start point as a proportion of the bound. Both are 0 by
+  default, and no existing call changes unless it abbreviated `st0` to `s`,
+  which R can no longer tell from the new names. The racing generator refuses
+  values above 0. `r_contaminated_simulation()` passes both on, the same for
+  every cell, and the message that lists the arguments it passes on now names
+  them.
 
 * New `accuracy_by_rt()` returns the number of correct and error responses and the
   accuracy in each of several response time bins, for every cell in one call. The

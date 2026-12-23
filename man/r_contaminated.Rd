@@ -20,7 +20,9 @@ r_contaminated(
   dt = 0.001,
   guess_mean = NULL,
   guess_sd = NULL,
-  guess_accuracy = 0.5
+  guess_accuracy = 0.5,
+  sv = 0,
+  szr = 0
 )
 }
 \arguments{
@@ -116,6 +118,23 @@ them when the normal has mass below zero.}
 The default is chance, \code{0.5}. \code{response} is 1 for a correct response under
 the generator's reading (see Value); with a negative \code{"ddm"} drift, 1 is
 not the correct response.}
+
+\item{sv}{Standard deviation of the drift across trials, for the \code{"ddm"}
+generator, on the scale of \code{par$drift}. The drift of every trial is drawn
+from a normal distribution with mean \code{par$drift} and this standard
+deviation, so a trial can have a drift of the other sign when \code{sv} is
+large. \code{0}, the default, draws nothing and gives a diffusion in which
+every trial has the drift \code{par$drift}. It must be \code{0} for \code{"rdm"}. For
+\code{process = "informationless"} the redrawn trials have the standard
+deviation \code{lapse_prop * sv}, scaled like the drift; \code{szr} is not scaled.}
+
+\item{szr}{Range of the start point across trials, for the \code{"ddm"}
+generator, as a proportion of the bound. The start point of every trial
+is uniform on \code{par$zr - szr / 2} to \code{par$zr + szr / 2}, in proportions of
+the bound, so \code{szr} is the full width and \code{par$zr} the centre. It must
+leave the start point between the bounds, that is \code{par$zr - szr / 2}
+above 0 and \code{par$zr + szr / 2} below 1. \code{0}, the default, draws nothing.
+It must be \code{0} for \code{"rdm"}.}
 }
 \value{
 A \code{data.frame} with \code{n} rows:
@@ -168,6 +187,37 @@ speed stress, which a normal distribution cannot hold (Ratcliff & Kang,
 2021).
 }
 
+\section{Across-trial variability in drift and start point}{
+Published values are estimates from fitted models, some of them from fits
+with constraints, pooled over studies; they are not observations of the true
+variability. Matzke and Wagenmakers (2009, Table 3) report, from a survey of
+23 applications of the diffusion model at a diffusion coefficient of 0.1,
+drift variability from 0 to 0.329, a start-point range from 0 to 0.169 and,
+in a row of its own, a start-point range of up to 0.90 of the boundary
+separation. Tran et al. (2021, Table 1) report, rescaled to a diffusion
+coefficient of 1, estimates of drift variability from 0 to 3.45 and of the
+start-point range from 0.01 to 0.85 of the boundary separation. \code{sv} is on
+the scale of a diffusion coefficient of 1, so a value printed at 0.1 is
+multiplied by 10; \code{szr} is a proportion of the boundary separation: an
+absolute range, such as the survey's 0 to 0.169, is divided by the boundary
+separation of the same fit, which the survey's table does not give, and a
+proportion, such as its 0 to 0.90, needs no conversion.
+
+Both parameters are poorly estimated from data: a recovery study finds them
+considerably less accurately estimated than the other parameters of the
+model (Ratcliff & Tuerlinckx, 2002), and an expert comparison calls them
+notoriously difficult to estimate (Boehm et al., 2018). Variability in drift
+across trials leads to errors slower than correct responses, whereas
+variability in the start point leads to faster errors (Ratcliff, 2008).
+
+The matching of the two generators on observables, and the parameters
+\code{\link[=ez_ddm]{ez_ddm()}} returns from three observables, assume no variability in drift
+and start point: data drawn with \code{sv} or \code{szr} above 0 in general do not
+have the observables those parameters were obtained from. Ratcliff (2008)
+found biased and imprecise EZ estimates in data simulated with across-trial
+variability.
+}
+
 \section{Units}{
 
 Every time is in seconds. See "Units" in \code{\link[=rt_screen]{rt_screen()}} for what is checked
@@ -197,6 +247,16 @@ table(d$process)
 tapply(d$rt, d$process, quantile, probs = c(0, .5, 1))
 tapply(d$response, d$process, mean)
 
+# a drift and a start point that vary from trial to trial; the values are
+# illustrative, not typical
+set.seed(1)
+d <- r_contaminated(
+  300,
+  generator = "ddm", process = "delay", rate = 0.1,
+  sv = 1, szr = 0.3
+)
+head(d)
+
 }
 \references{
 Ratcliff, R. (1993). Methods for dealing with reaction time outliers.
@@ -217,6 +277,28 @@ Ratcliff, R., & Kang, I. (2021). Qualitative speed-accuracy tradeoff
 effects can be explained by a diffusion/fast-guess mixture model.
 \emph{Scientific Reports}, \emph{11}(1), 15169.
 \doi{10.1038/s41598-021-94451-7}
+
+Matzke, D., & Wagenmakers, E.-J. (2009). Psychological interpretation of
+the ex-Gaussian and shifted Wald parameters: A diffusion model analysis.
+\emph{Psychonomic Bulletin & Review}, \emph{16}(5), 798–817.
+\doi{10.3758/pbr.16.5.798}
+
+Tran, N.-H., van Maanen, L., Heathcote, A., & Matzke, D. (2021). Systematic
+parameter reviews in cognitive modeling: Towards a robust and cumulative
+characterization of psychological processes in the diffusion decision
+model. \emph{Frontiers in Psychology}, \emph{11}, Article 608287.
+\doi{10.3389/fpsyg.2020.608287}
+
+Boehm, U., Annis, J., Frank, M. J., Hawkins, G. E., Heathcote, A., Kellen,
+D., Krypotos, A.-M., Lerche, V., Logan, G. D., Palmeri, T. J., van
+Ravenzwaaij, D., Servant, M., Singmann, H., Starns, J. J., Voss, A.,
+Wiecki, T. V., Matzke, D., & Wagenmakers, E.-J. (2018). Estimating
+across-trial variability parameters of the diffusion decision model: Expert
+advice and recommendations. \emph{Journal of Mathematical Psychology}, \emph{87},
+46–75. \doi{10.1016/j.jmp.2018.09.004}
+
+Ratcliff, R. (2008). The EZ diffusion method: Too EZ? \emph{Psychonomic Bulletin &
+Review}, \emph{15}(6), 1218–1228. \doi{10.3758/pbr.15.6.1218}
 }
 \seealso{
 \code{\link[=r_contaminated_simulation]{r_contaminated_simulation()}} for a whole study of participants

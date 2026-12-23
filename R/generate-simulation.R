@@ -33,7 +33,9 @@
 #' @param ... Further arguments of [r_contaminated()], by name, the same for
 #'   every cell: `process`, `st0`, `anticipation_anchor`, `anticipation_depth`,
 #'   `delay_min`, `delay_max`, `lapse_prop`, `mix`, `dt`, `guess_mean`,
-#'   `guess_sd` and `guess_accuracy`.
+#'   `guess_sd`, `guess_accuracy`, `sv` and `szr`. The across-trial
+#'   variability in drift and start point, `sv` and `szr`, is the same for
+#'   every cell, and no column of the result records it.
 #'
 #' @section Values per participant:
 #' `rate`, each component of `par` and each shift in `conditions` is one
@@ -124,6 +126,15 @@
 #'   par = list(drift = pilot$drift, bound = pilot$bound, ndt = pilot$ndt)
 #' )
 #'
+#' # a drift and a start point that vary from trial to trial, with the same
+#' # spread in every cell; the values are illustrative, not typical
+#' set.seed(1)
+#' varied <- r_contaminated_simulation(
+#'   n_participants = 4, n_trials = 50, rate = 0,
+#'   sv = 1, szr = 0.3
+#' )
+#' head(varied)
+#'
 #' @export
 r_contaminated_simulation <- function(n_participants, n_trials,
                                       conditions = NULL, rate = 0.05,
@@ -192,6 +203,9 @@ r_contaminated_simulation <- function(n_participants, n_trials,
   }
   st0 <- if ("st0" %in% names(dots)) dots[["st0"]] else 0
   .check_scalar(st0, "st0", lower = 0)
+  sv <- if ("sv" %in% names(dots)) dots[["sv"]] else 0
+  szr <- if ("szr" %in% names(dots)) dots[["szr"]] else 0
+  .check_variability(sv, szr, generator)
 
   ids <- paste0("p", formatC(
     seq_len(n),
@@ -260,6 +274,7 @@ r_contaminated_simulation <- function(n_participants, n_trials,
     .try_msg({
       par_i <- .check_generator_par(par_i, generator)
       .check_st0(st0, par_i$ndt)
+      .check_szr(szr, par_i$zr)
     })
   }, character(1))
   if (!all(is.na(cell_msg))) {
