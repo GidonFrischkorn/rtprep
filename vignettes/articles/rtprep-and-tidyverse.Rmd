@@ -249,7 +249,7 @@ cells |>
 `accuracy = "response"` names the column that says whether a response was
 correct, and `errors = "screen"` sends the error trials through the screen with
 the correct ones, as the table above does. The default, `errors = "exclude"`,
-removes them before screening, which changes every count. `.by` takes the
+removes them before screening, which changes the counts. `.by` takes the
 column names as strings.
 
 ```{r trim}
