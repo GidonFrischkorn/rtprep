@@ -113,9 +113,14 @@ seconds. `rule_all(a, b)` removes what either rule removes, and
 |---|---|
 | `absoluteRT(minRT =, maxRT =)` | `rule_cutoff(min = minRT, max = maxRT)` |
 | `sdTrim(minRT =, sd =)` | `rule_then(rule_cutoff(min = minRT), rule_sd(sd))` |
+| `sdTrim(minRT =, sd =)` | `rt_trim(data, rule_then(rule_cutoff(min = minRT), rule_sd(sd)), ...)` |
 | `nonRecursive(minRT =)` | `rule_then(rule_cutoff(min = minRT), rule_recursive("moving"))` |
 | `modifiedRecursive(minRT =)` | `rule_then(rule_cutoff(min = minRT), rule_recursive("modified"))` |
 | `hybridRecursive(minRT =)` | no per-trial equivalent, out of scope here |
+
+The second `sdTrim()` row returns the cell means as well. Its means equal
+`trimr`'s only where no response time equals a bound, which the differences
+below show; `?rt_trim` says the same.
 
 `rule_recursive()` implements van Selst and Jolicoeur's (1994) criteria
 (doi:10.1080/14640749408401131), in which the multiplier of the standard
@@ -427,7 +432,8 @@ tibble(
   error trials before it trims anything, so that its default call keeps
   `r maybe(has_trimr, nrow(with_errors))` of `r nrow(study)`. `rtprep` screens on response
   times and reads accuracy only when you pass `response` to a rule that uses
-  it; filtering errors is a step of its own.
+  it; `rt_trim()` excludes error trials before screening when you name the
+  accuracy column (`errors = "exclude"`).
 * `rtprep`'s bounds are inclusive and `trimr`'s are strict (its
   `absoluteRT()` keeps a trial when `rt > minRT` and `rt < maxRT`; print
   `trimr::absoluteRT` to see it), so a trial sitting exactly on `minRT` is

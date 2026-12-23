@@ -243,6 +243,21 @@ cells |>
   slice(1:3)
 ```
 
+`rt_trim()` does the screening and this table in one call; it adds
+`n_screened` and `n_removed`.
+
+```{r trim}
+rt_trim(
+  d, rule, .by = c("id", "condition"),
+  accuracy = "response", errors = "screen"
+) |>
+  select(
+    id, condition, n_screened, n_removed, n_trials, accuracy,
+    mean_rt_correct, sd_rt_correct
+  ) |>
+  slice(1:3)
+```
+
 `rt_summary()` is a different table, the inputs of the EZ-diffusion model for a
 model fit; see `?rt_summary`.
 
