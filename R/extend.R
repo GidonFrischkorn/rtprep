@@ -88,6 +88,18 @@
 #' pools information across participants, say. The engine then calls it once,
 #' with all groups, and hands it `idx_by_group`.
 #'
+#' @section A rule that reads a flag you recorded:
+#' A flag recorded trial by trial, such as the trials an experimenter marked
+#' during the session, reaches the function as a per-trial argument. The
+#' function returns which trials to keep, so for a flag `lost` it returns
+#' `!lost`, and `per_trial = "lost"` says that `lost` holds one value per
+#' trial. Name the per-trial argument `lost`, not `f`: R reads `f` as `fun`,
+#' and the call stops.
+#'
+#' An `NA` in the flag is an error, because a rule that cannot evaluate a
+#' trial has to keep it. Decide what a missing flag means, for instance
+#' `!(lost %in% TRUE)` keeps it. The example below shows both.
+#'
 #' @section If you are writing a package:
 #' A package shipping a family of rules can write a method for the
 #' [apply_rule()] generic instead of carrying a function on the object. The two
@@ -260,6 +272,36 @@
 #'   "apply_rule", "rtprep_rule_bounded", apply_rule.rtprep_rule_bounded
 #' )
 #' screen_fits(rt_example$rt, rule_bounded(), .by = rt_example$id)
+#'
+#' # a rule that reads a flag recorded trial by trial, here a made-up flag
+#' set.seed(1)
+#' lost <- runif(nrow(rt_example)) < 0.05
+#' rule_flagged <- rule_custom(
+#'   "flagged",
+#'   function(rt, lost) !lost,
+#'   lost = lost,
+#'   per_trial = "lost",
+#'   reason = "flagged during recording",
+#'   phrase = "trials flagged by the experimenter at the time of recording"
+#' )
+#' scr <- rt_screen(rt_example$rt, rule_flagged)
+#' table(kept = scr$.keep, flagged = lost)
+#' report_screening(scr)$text
+#'
+#' # an NA in the flag stops the screen, with a message that says why
+#' lost_na <- lost
+#' lost_na[2] <- NA
+#' rule_na <- rule_custom(
+#'   "flagged", function(rt, lost) !lost, lost = lost_na, per_trial = "lost"
+#' )
+#' try(rt_screen(rt_example$rt, rule_na))
+#'
+#' # deciding what a missing flag means: here it keeps the trial
+#' rule_na_kept <- rule_custom(
+#'   "flagged", function(rt, lost) !(lost %in% TRUE), lost = lost_na,
+#'   per_trial = "lost"
+#' )
+#' table(rt_screen(rt_example$rt, rule_na_kept)$.keep)
 #'
 #' @seealso [rule_custom()] for a rule in one call, [rules] for the families
 #'   `rtprep` ships.
