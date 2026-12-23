@@ -39,13 +39,19 @@ and how far two defensible choices disagree on your own data.
 - **Screening** under one return type: absolute cutoffs, standard
   deviation and median absolute deviation criteria, recursive moving
   criteria, and model-based mixture flagging
+- **Exclusion and description**: participants excluded on criteria you
+  name (`screen_participants()`), per-cell counts, accuracy and response
+  time statistics of correct and error trials (`rt_describe()`), and one
+  call from a data frame to trimmed cell summaries (`rt_trim()`)
 - **Aggregation** into EZ-diffusion summary statistics, with mixture
   down-weighting and accuracy adjustment
 - **Diagnostics** reporting what each rule removed, per cell, and where
   rules disagree
+- **Reporting**: the Methods paragraph, written from the screen itself
+  (`report_screening()`)
 - **Generators** for response time data with contaminants of known type,
   so a chosen pipeline can be tested against ground truth on data shaped
-  like yours
+  like yours, and scored against it (`screen_score()`)
 
 That last one matters most. Contamination is invisible in your own data;
 simulating it is the only way to check whether your pipeline did what
@@ -122,8 +128,8 @@ Each article starts from the tool you already use:
   pipeline](https://www.gfrischkorn.org/rtprep/articles/rtprep-and-tidyverse.html):
   screening within participant and condition, counting what was removed,
   summarising and excluding participants;
-- [Before a mixed
-  model](https://www.gfrischkorn.org/rtprep/articles/rtprep-and-mixed-models.html):
+- [Before a mixed model with `lme4` or
+  `brms`](https://www.gfrischkorn.org/rtprep/articles/rtprep-and-mixed-models.html):
   screening on the scale a model uses, and the same model under several
   rules;
 - [`rtprep` next to easystats and
