@@ -55,6 +55,25 @@
 #' what the generator accepts stops the call with the participant (and
 #' condition) named.
 #'
+#' @section A rate that differs between conditions:
+#' In the one reanalysis that reports fitted values, the share of fast guesses
+#' was .735, .201, 0, 0 and 0 in five speed-stress conditions (Ratcliff &
+#' Kang, 2021, Table 1), so a design can call for fast guesses in some
+#' conditions only.
+#'
+#' A condition changes parameters only, never the rate, and one call has one
+#' rate. A study whose conditions differ in the rate is two calls, one per
+#' condition, bound with `rbind()`.
+#'
+#' Give every parameter as one value per participant, not as a function: a
+#' function is called again in each call and draws other participants (the true
+#' drifts of the same ids differed by up to 0.68 in a run of six). Use the same
+#' `n_participants`, name another condition in each call, and set the seed
+#' once, before the first call.
+#'
+#' `contam_rate` is 0 in the call without contaminants; `process` is `"clean"`
+#' there.
+#'
 #' @section Reproducibility:
 #' The function sets no seed. The same seed gives the same data within one
 #' version of rtprep; the order of draws may change between versions.
@@ -88,6 +107,12 @@
 #'
 #'   The table of truths per cell is
 #'   `unique(sim[c("id", "condition", "true_drift", "contam_rate")])`.
+#'
+#' @references
+#' Ratcliff, R., & Kang, I. (2021). Qualitative speed-accuracy tradeoff
+#' effects can be explained by a diffusion/fast-guess mixture model.
+#' *Scientific Reports*, *11*(1), 15169.
+#' \doi{10.1038/s41598-021-94451-7}
 #'
 #' @seealso [r_contaminated()] for one stream of trials, [rt_screen()] and
 #'   [rule_oracle()] to screen a generated study and score it against
@@ -134,6 +159,30 @@
 #'   sv = 1, szr = 0.3
 #' )
 #' head(varied)
+#'
+#' # fast guesses in one condition only: one call per condition, with the
+#' # parameters given once per participant so that both calls describe the same
+#' # people, and the seed set once before the first call
+#' set.seed(1)
+#' n <- 6
+#' people <- list(
+#'   drift = rnorm(n, 1.5, 0.3),
+#'   bound = runif(n, 1.0, 1.4),
+#'   ndt = runif(n, 0.25, 0.35)
+#' )
+#' careful <- r_contaminated_simulation(
+#'   n, 100, conditions = list(accuracy = list()), rate = 0, par = people
+#' )
+#' speeded <- r_contaminated_simulation(
+#'   n, 100, conditions = list(speed = list()), rate = 0.15, par = people,
+#'   process = "fast_guess", guess_mean = 0.262, guess_sd = 0.051
+#' )
+#' both <- rbind(careful, speeded)
+#'
+#' # the participants agree across the halves: no true drift differs by id
+#' tapply(both$true_drift, both$id, function(x) diff(range(x)))
+#' table(both$condition, both$process)
+#' unique(both[c("condition", "contam_rate")])
 #'
 #' @export
 r_contaminated_simulation <- function(n_participants, n_trials,
