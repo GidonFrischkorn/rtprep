@@ -9,7 +9,7 @@
   with the screen's columns (`output = "data"`). Error trials are excluded
   before screening by default and carry the reason `"error"`. `report_screening()`
   and `screen_fits()` work on the result, and the report states how many error
-  trials were removed first. No existing call changes.
+  trials were removed first.
 
 * `r_contaminated()` has a new process, `process = "fast_guess"`: responses made
   without processing the stimulus, at a time drawn from a normal distribution

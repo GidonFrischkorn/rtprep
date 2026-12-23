@@ -7,7 +7,7 @@
 #' remain, the inputs and parameters of the EZ-diffusion model, or the data
 #' itself with the screen's columns added. It is the one-call form of what
 #' [rt_screen()], [rt_describe()] and [rt_summary()] do in steps, and it calls
-#' them; nothing is computed that they do not compute.
+#' them; no estimate is computed that they do not compute.
 #'
 #' The result carries the screen it was made from, so that
 #' [report_screening()] and [screen_fits()] work on it directly, and the
@@ -82,10 +82,12 @@
 #' the unit warning of [rt_screen()]. A rule that reads accuracy, such as
 #' [rule_ewma()], needs `accuracy` and `errors = "screen"`.
 #'
-#' Cell results of `rt_trim()` equal the steps it replaces. For a translation
-#' of `trimr`'s `sdTrim()` the trials, and therefore the means, are the same
-#' only where no response time equals a bound, because `trimr` removes trials
-#' beyond a bound and the cutoffs of this package keep trials on it.
+#' The statistics of a cell are those that [rt_describe()] and [rt_summary()]
+#' return for the trials the screen keeps. `trimr` removes trials beyond a
+#' bound and the cutoffs of this package keep trials on it, so a translation of
+#' `sdTrim()`, `absoluteRT()` or `nonRecursive()` gives the same means only
+#' for bounds that no response time equals; this was checked on the example
+#' data of `trimr`.
 #'
 #' @seealso [rt_screen()] for the screen, [rt_describe()] and [rt_summary()]
 #'   for the statistics, [ez_ddm()] for the parameters, [report_screening()]
@@ -104,7 +106,8 @@
 #' # the methods paragraph, from the result alone
 #' report_screening(trimmed)
 #'
-#' # the same call as trimr::sdTrim(data, minRT = 150, sd = 2.5)
+#' # a translation of trimr::sdTrim(data, minRT = 150, sd = 2.5), with the
+#' # response times in seconds
 #' rt_trim(
 #'   rt_example,
 #'   rule_then(rule_cutoff(0.15), rule_sd(2.5)),
@@ -233,6 +236,24 @@ rt_trim <- function(data, rule, .by, rt = "rt", accuracy = NULL,
       " was given."
     )
   )
+  given <- names(dots) %||% rep("", length(dots))
+  known <- c(
+    setdiff(
+      names(formals(rt_summary)), c("rt", "response", "weights", ".by", "...")
+    ),
+    "s", "bound", "init", "max_prop", "maxit", "tol"
+  )
+  unknown <- given[!given %in% known]
+  .stopif(
+    length(unknown) > 0L,
+    paste0(
+      "'...' holds an argument that rt_trim() does not know: ",
+      paste0("'", ifelse(nzchar(unknown), unknown, "unnamed"), "'",
+        collapse = ", "
+      ),
+      ". Give the full name of an argument of rt_summary(), or 's'."
+    )
+  )
 
   cells <- if (length(.by) > 0L) {
     stats::setNames(lapply(.by, function(b) data[[b]]), .by)
@@ -250,6 +271,18 @@ rt_trim <- function(data, rule, .by, rt = "rt", accuracy = NULL,
   hidden <- unscored | (errors == "exclude" & is_error)
   rt_seen <- rt_all
   rt_seen[hidden] <- NA
+  for (r in .residual_leaves(rule)) {
+    n_hidden <- sum(!is.na(r$z) & hidden & !is.na(rt_all))
+    .stopif(
+      n_hidden > 0L,
+      paste0(
+        "The rule '", r$label, "' carries values for ", n_hidden,
+        " trials that rt_trim() does not screen: error trials under ",
+        "errors = \"exclude\", or trials without accuracy. Fit the model ",
+        "to the other trials, or set errors = \"screen\"."
+      )
+    )
+  }
 
   scr <- rt_screen(
     rt_seen, rule,
@@ -267,6 +300,7 @@ rt_trim <- function(data, rule, .by, rt = "rt", accuracy = NULL,
   )
   finish <- function(table) {
     attr(table, "screen") <- scr
+    info$n_rows <- nrow(table)
     attr(table, "trim") <- info
     class(table) <- c("rtprep_trim", class(table))
     table
@@ -343,23 +377,10 @@ rt_trim <- function(data, rule, .by, rt = "rt", accuracy = NULL,
 #' @export
 plot.rtprep_trim <- function(x, y, ...) {
   stop(
-    "plot() does not draw the result of rt_trim(), which holds no response ",
-    "times. Draw a screen with plot(rt_screen(...), rt).",
+    "plot() does not draw the result of rt_trim(). Draw a screen with ",
+    "plot(rt_screen(...), rt).",
     call. = FALSE
   )
-}
-
-#' @rdname rt_trim
-#' @param i,j Rows and columns, as for a data frame. Subsetting returns the
-#'   plain table: the screen and the trimming settings describe every row, and
-#'   would not describe the rows left.
-#' @export
-`[.rtprep_trim` <- function(x, i, j, ...) {
-  out <- NextMethod()
-  class(out) <- setdiff(class(out), "rtprep_trim")
-  attr(out, "screen") <- NULL
-  attr(out, "trim") <- NULL
-  out
 }
 
 #' @rdname rt_trim
@@ -367,20 +388,22 @@ plot.rtprep_trim <- function(x, y, ...) {
 print.rtprep_trim <- function(x, ...) {
   info <- attr(x, "trim")
   scr <- attr(x, "screen")
-  saw <- is.na(scr$.reason) | !scr$.reason %in% c("missing", "error")
-  n_seen <- sum(saw)
-  n_removed <- sum(saw & !scr$.keep)
-  cat(
-    "rt_trim: ", scr$.rule[1L], "; ", n_removed, " of ", n_seen,
-    " trials removed",
-    if (info$n_errors_excluded > 0L) {
-      paste0(", ", info$n_errors_excluded, " error ", .plural(
-        info$n_errors_excluded, "trial"
-      ), " excluded first")
-    },
-    "\n",
-    sep = ""
-  )
+  # subsetting or filtering keeps the class and the attributes of a data
+  # frame, so the rows are compared with what the screen was made for
+  if (!is.null(info) && !is.null(scr) && nrow(x) == info$n_rows) {
+    saw <- is.na(scr$.reason) | !scr$.reason %in% c("missing", "error")
+    cat(
+      "rt_trim: ", scr$.rule[1L], "; ", sum(saw & !scr$.keep), " of ",
+      sum(saw), " trials removed",
+      if (info$n_errors_excluded > 0L) {
+        paste0(", ", info$n_errors_excluded, " error ", .plural(
+          info$n_errors_excluded, "trial"
+        ), " excluded first")
+      },
+      "\n",
+      sep = ""
+    )
+  }
   y <- x
   class(y) <- setdiff(class(y), "rtprep_trim")
   attr(y, "screen") <- NULL
@@ -395,11 +418,11 @@ report_screening.rtprep_trim <- function(x, ...) {
   scr <- attr(x, "screen")
   info <- attr(x, "trim")
   .stopif(
-    is.null(scr) || is.null(info),
+    is.null(scr) || is.null(info) || nrow(x) != info$n_rows,
     paste0(
-      "This result lost its screen, which row subsetting or a column added ",
-      "with mutate() removes. Report the result of rt_trim() before changing ",
-      "it."
+      "This result no longer matches the screen it carries: it was subset ",
+      "or filtered after rt_trim(). Report the result of rt_trim() before ",
+      "subsetting it."
     )
   )
   # The paragraph describes the trials the rule saw, so the error trials taken

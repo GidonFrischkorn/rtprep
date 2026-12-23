@@ -42,12 +42,15 @@ trimr_data <- function() {
   ex
 }
 
+trimr_rule <- rule_then(rule_cutoff(0.4005), rule_sd(2.5))
+
 # Every bound of the trimr rows must be a value that no response time has,
 # because trimr's bounds are strict and rtprep's inclusive.
 test_that("the bounds of the trimr rows are values no response time has", {
   skip_without_trimr()
   rt <- trimr::exampleData$rt
-  expect_false(any(rt == 150))
+  expect_false(any(rt == 400.5))
+  expect_true(any(rt < 400.5))
   expect_false(any(rt == 1998.5))
 })
 
@@ -67,29 +70,29 @@ test_that("rt_trim() gives the 64 cell means of trimr's sdTrim()", {
   skip_without_trimr()
   theirs <- trimr::sdTrim(
     trimr::exampleData,
-    minRT = 150, sd = 2.5, digits = 12
+    minRT = 400.5, sd = 2.5, digits = 12
   )
-  compare_trimr(trim_rule, trimr_long(theirs))
+  compare_trimr(trimr_rule, trimr_long(theirs))
 })
 
 test_that("rt_trim() gives the cell means of trimr's absoluteRT()", {
   skip_without_trimr()
   theirs <- trimr::absoluteRT(
     trimr::exampleData,
-    minRT = 150, maxRT = 1998.5, digits = 12
+    minRT = 400.5, maxRT = 1998.5, digits = 12
   )
-  compare_trimr(rule_cutoff(0.15, 1.9985), trimr_long(theirs))
+  compare_trimr(rule_cutoff(0.4005, 1.9985), trimr_long(theirs))
 })
 
 # trimr's mean path removes the extreme trial by value and so drops every tied
 # copy, where its raw path and rtprep remove one trial (see test-equivalence.R).
 # exampleData has integer milliseconds, and one cell (participant 4, Repeat)
 # has such a tie, so the means are those of trimr's raw trials.
-test_that("rt_trim() gives the means of trimr's modifiedRecursive() trials", {
+test_that("rt_trim() keeps the trials of trimr's modifiedRecursive(), raw", {
   skip_without_trimr()
   raw <- trimr::modifiedRecursive(
     trimr::exampleData,
-    minRT = 150, returnType = "raw"
+    minRT = 400.5, returnType = "raw"
   )
   by_cell <- aggregate(rt ~ participant + condition, raw, mean)
   theirs <- data.frame(
@@ -98,7 +101,7 @@ test_that("rt_trim() gives the means of trimr's modifiedRecursive() trials", {
     theirs = by_cell$rt / 1000
   )
   compare_trimr(
-    rule_then(rule_cutoff(0.15), rule_recursive("modified")), theirs
+    rule_then(rule_cutoff(0.4005), rule_recursive("modified")), theirs
   )
 })
 
@@ -106,10 +109,10 @@ test_that("rt_trim() gives the cell means of trimr's nonRecursive()", {
   skip_without_trimr()
   theirs <- trimr::nonRecursive(
     trimr::exampleData,
-    minRT = 150, digits = 12
+    minRT = 400.5, digits = 12
   )
   compare_trimr(
-    rule_then(rule_cutoff(0.15), rule_recursive("moving")),
+    rule_then(rule_cutoff(0.4005), rule_recursive("moving")),
     trimr_long(theirs)
   )
 })
@@ -118,19 +121,19 @@ test_that("rt_trim() gives the cell medians of trimr's returnType = 'median'", {
   skip_without_trimr()
   theirs <- trimr::sdTrim(
     trimr::exampleData,
-    minRT = 150, sd = 2.5, returnType = "median", digits = 12
+    minRT = 400.5, sd = 2.5, returnType = "median", digits = 12
   )
-  compare_trimr(trim_rule, trimr_long(theirs), stat = "median_rt")
+  compare_trimr(trimr_rule, trimr_long(theirs), stat = "median_rt")
 })
 
 test_that("output = 'data' keeps every row and trimr's raw rows", {
   ex <- trimr_data()
   raw <- trimr::sdTrim(
     trimr::exampleData,
-    minRT = 150, sd = 2.5, returnType = "raw"
+    minRT = 400.5, sd = 2.5, returnType = "raw"
   )
   out <- rt_trim(
-    ex, trim_rule,
+    ex, trimr_rule,
     .by = c("participant", "condition"), accuracy = "accuracy",
     output = "data"
   )
@@ -502,17 +505,6 @@ test_that("the table prints a header and the table", {
   expect_match(printed[2], "n_screened")
 })
 
-test_that("a subset of a result is the plain table", {
-  out <- rt_trim(rt_example, trim_rule, .by = trim_by, accuracy = "response")
-  part <- out[1:3, c("id", "n_removed")]
-  expect_false(inherits(part, "rtprep_trim"))
-  expect_null(attr(part, "screen"))
-  rows <- out[1:3, ]
-  expect_false(inherits(rows, "rtprep_trim"))
-  expect_identical(nrow(rows), 3L)
-  expect_s3_class(out, "rtprep_trim")
-})
-
 test_that("a rule built from a model on the correct trials can be reported", {
   d <- rt_example
   d$log_rt <- log(d$rt)
@@ -525,4 +517,193 @@ test_that("a rule built from a model on the correct trials can be reported", {
   text <- as.character(report_screening(out))
   expect_match(text, "A further 108 of 800 trials")
   expect_match(text, "removed [0-9]+ of the 692 trials")
+})
+
+errors_data <- function(n_error) {
+  data.frame(
+    g = "a",
+    rt = c(seq(0.40, 0.49, by = 0.01), 3.0, rep(0.5, n_error)),
+    acc = c(rep(1, 11), rep(0, n_error))
+  )
+}
+
+test_that("the report words the error trials at none, one and several", {
+  text <- function(n_error, rule = rule_cutoff(0.15, 2)) {
+    out <- rt_trim(errors_data(n_error), rule, .by = "g", accuracy = "acc")
+    as.character(report_screening(out))
+  }
+  expect_match(
+    text(0), "The data held no error trials to exclude before screening.",
+    fixed = TRUE
+  )
+  expect_match(
+    text(1),
+    paste0(
+      "A further 1 of 12 trials (8.3%) was an error trial and was excluded ",
+      "before screening, so the criterion never saw it."
+    ),
+    fixed = TRUE
+  )
+  expect_match(
+    text(2),
+    paste0(
+      "A further 2 of 13 trials (15.4%) were error trials and were excluded ",
+      "before screening, so the criterion never saw them."
+    ),
+    fixed = TRUE
+  )
+  staged <- rule_then(rule_cutoff(0.15), rule_cutoff(0, 2))
+  expect_match(text(2, staged), "so the criteria never saw them.", fixed = TRUE)
+})
+
+test_that("the attributes and the header count the error trials", {
+  out <- rt_trim(errors_data(2), rule_cutoff(0.15, 2), .by = "g",
+    accuracy = "acc"
+  )
+  expect_identical(attr(out, "trim")$n_errors_excluded, 2L)
+  expect_identical(
+    capture.output(print(out))[1],
+    paste0(
+      "rt_trim: cutoff(0.15, 2); 1 of 11 trials removed, ",
+      "2 error trials excluded first"
+    )
+  )
+  one <- rt_trim(errors_data(1), rule_cutoff(0.15, 2), .by = "g",
+    accuracy = "acc"
+  )
+  expect_match(capture.output(print(one))[1], ", 1 error trial excluded first$")
+  none <- rt_trim(errors_data(0), rule_cutoff(0.15, 2), .by = "g",
+    accuracy = "acc"
+  )
+  expect_identical(
+    capture.output(print(none))[1],
+    "rt_trim: cutoff(0.15, 2); 1 of 11 trials removed"
+  )
+})
+
+test_that("a subset of a result prints without header and is not reported", {
+  out <- rt_trim(rt_example, trim_rule, .by = trim_by, accuracy = "response")
+  part <- out[out$n_removed > 3, ]
+  expect_lt(nrow(part), nrow(out))
+  expect_false(any(grepl("^rt_trim: ", capture.output(print(part)))))
+  expect_error(report_screening(part), "subset or filtered")
+  expect_match(capture.output(print(out))[1], "^rt_trim: ")
+  expect_no_error(report_screening(out))
+
+  rows <- rt_trim(
+    rt_example, rule_mad(2.5), .by = trim_by, accuracy = "response",
+    output = "data"
+  )
+  expect_error(report_screening(rows[rows$.keep, ]), "subset or filtered")
+  skip_if_not_installed("dplyr")
+  filtered <- dplyr::filter(out, .data$id == "p1")
+  expect_error(report_screening(filtered), "subset or filtered")
+})
+
+test_that("a result without its screen is not reported", {
+  out <- rt_trim(rt_example, trim_rule, .by = trim_by, accuracy = "response")
+  attr(out, "screen") <- NULL
+  expect_error(report_screening(out), "subset or filtered")
+  expect_error(screen_fits(out), "no longer carries")
+})
+
+test_that("a data.table input keeps working with output = 'data'", {
+  skip_if_not_installed("data.table")
+  dt <- data.table::as.data.table(rt_example)
+  out <- rt_trim(
+    dt, rule_mad(2.5), .by = trim_by, accuracy = "response", output = "data"
+  )
+  expect_s3_class(out, "data.table")
+  aware <- asNamespace("data.table")
+  kept <- eval(quote(out[.keep == TRUE]), list(out = out), aware)
+  expect_identical(nrow(kept), sum(out$.keep))
+  counted <- eval(quote(out[, .N, by = .reason]), list(out = out), aware)
+  expect_identical(sum(counted$N), nrow(rt_example))
+})
+
+test_that("a grouped tibble is grouped by .by alone", {
+  skip_if_not_installed("dplyr")
+  grouped <- dplyr::group_by(dplyr::as_tibble(rt_example), trial)
+  out <- rt_trim(grouped, rule_mad(2.5), .by = trim_by)
+  expect_identical(nrow(out), 8L)
+})
+
+test_that("screen_fits() of a result takes nothing else", {
+  out <- rt_trim(rt_example, trim_rule, .by = trim_by, accuracy = "response")
+  expect_error(screen_fits(out, rule_sd(1)), "alone")
+  expect_error(screen_fits(out, .by = "id"), "alone")
+})
+
+test_that("a name in ... that rt_summary() does not know is refused", {
+  expect_error(
+    rt_trim(
+      rt_example, rule_mad(2.5), .by = trim_by, accuracy = "response",
+      errors = "screen", output = "ez", vers = "4par"
+    ),
+    "'vers'"
+  )
+  expect_error(
+    rt_trim(
+      rt_example, rule_mad(2.5), trim_by, "rt", "response", "screen", "ez", 0.1
+    ),
+    "unnamed"
+  )
+})
+
+test_that("a rule fitted to the error trials too is refused under 'exclude'", {
+  d <- rt_example
+  d$log_rt <- log(d$rt)
+  fit <- lm(log_rt ~ condition + id, data = d)
+  rule <- rule_residual(fit, 2.5)
+  expect_error(
+    rt_trim(d, rule, .by = "id", accuracy = "response"),
+    "errors = \"exclude\""
+  )
+  expect_no_error(rt_trim(
+    d, rule, .by = "id", accuracy = "response", errors = "screen"
+  ))
+})
+
+test_that("a missing key gives a row with nothing screened", {
+  d <- trim_cells()
+  d$g[1:3] <- NA
+  out <- rt_trim(d, rule_cutoff(0.15, 2), .by = "g")
+  row <- out[is.na(out$g), ]
+  expect_identical(nrow(row), 1L)
+  expect_identical(row$n_screened, 0L)
+})
+
+test_that("a screen is random only through the seed", {
+  go <- function(seed) {
+    withr::local_seed(seed)
+    rt_trim(
+      rt_example, rule_mixture("lognormal"), .by = "condition",
+      policy = "probabilistic", output = "data"
+    )$.keep
+  }
+  expect_false(identical(go(1), go(2)))
+})
+
+test_that("the arguments are checked in order", {
+  d <- trim_cells()
+  expect_error(rt_trim(d[0, ], rule_sd(2.5), .by = "g"), "'data'")
+  expect_error(rt_trim(list(1), rule_sd(2.5), .by = "g"), "'data'")
+  expect_error(rt_trim(d, "sd", .by = "g"), "'rule'")
+})
+
+test_that("accuracy may be logical or text", {
+  d <- errors_data(2)
+  by_number <- rt_trim(d, rule_cutoff(0.15, 2), .by = "g", accuracy = "acc",
+    errors = "screen"
+  )
+  d$acc <- d$acc == 1
+  by_logical <- rt_trim(d, rule_cutoff(0.15, 2), .by = "g", accuracy = "acc",
+    errors = "screen"
+  )
+  d$acc <- ifelse(d$acc, "correct", "error")
+  by_text <- rt_trim(d, rule_cutoff(0.15, 2), .by = "g", accuracy = "acc",
+    errors = "screen"
+  )
+  expect_equal(by_logical[], by_number[], ignore_attr = TRUE)
+  expect_equal(by_text[], by_number[], ignore_attr = TRUE)
 })

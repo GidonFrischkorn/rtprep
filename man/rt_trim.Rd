@@ -3,7 +3,6 @@
 \name{rt_trim}
 \alias{rt_trim}
 \alias{plot.rtprep_trim}
-\alias{[.rtprep_trim}
 \alias{print.rtprep_trim}
 \title{Trim a data frame and summarise what is left, in one call}
 \usage{
@@ -22,8 +21,6 @@ rt_trim(
 )
 
 \method{plot}{rtprep_trim}(x, y, ...)
-
-\method{[}{rtprep_trim}(x, i, j, ...)
 
 \method{print}{rtprep_trim}(x, ...)
 }
@@ -77,10 +74,6 @@ of \code{"mean"}, \code{"median"} and \code{"sd"}, as in \code{\link[=rt_describ
 \item{x}{A result of \code{rt_trim()}.}
 
 \item{y}{Not used.}
-
-\item{i, j}{Rows and columns, as for a data frame. Subsetting returns the
-plain table: the screen and the trimming settings describe every row, and
-would not describe the rows left.}
 }
 \value{
 One of three objects, each of class \code{rtprep_trim} before the class
@@ -114,7 +107,7 @@ flags, and returns one row per cell: the statistics of the trials that
 remain, the inputs and parameters of the EZ-diffusion model, or the data
 itself with the screen's columns added. It is the one-call form of what
 \code{\link[=rt_screen]{rt_screen()}}, \code{\link[=rt_describe]{rt_describe()}} and \code{\link[=rt_summary]{rt_summary()}} do in steps, and it calls
-them; nothing is computed that they do not compute.
+them; no estimate is computed that they do not compute.
 
 The result carries the screen it was made from, so that
 \code{\link[=report_screening]{report_screening()}} and \code{\link[=screen_fits]{screen_fits()}} work on it directly, and the
@@ -129,10 +122,12 @@ not part of \code{n_screened}. Response times that look like milliseconds raise
 the unit warning of \code{\link[=rt_screen]{rt_screen()}}. A rule that reads accuracy, such as
 \code{\link[=rule_ewma]{rule_ewma()}}, needs \code{accuracy} and \code{errors = "screen"}.
 
-Cell results of \code{rt_trim()} equal the steps it replaces. For a translation
-of \code{trimr}'s \code{sdTrim()} the trials, and therefore the means, are the same
-only where no response time equals a bound, because \code{trimr} removes trials
-beyond a bound and the cutoffs of this package keep trials on it.
+The statistics of a cell are those that \code{\link[=rt_describe]{rt_describe()}} and \code{\link[=rt_summary]{rt_summary()}}
+return for the trials the screen keeps. \code{trimr} removes trials beyond a
+bound and the cutoffs of this package keep trials on it, so a translation of
+\code{sdTrim()}, \code{absoluteRT()} or \code{nonRecursive()} gives the same means only
+for bounds that no response time equals; this was checked on the example
+data of \code{trimr}.
 }
 \examples{
 # minimum response time, then 2.5 SDs, within each person and condition;
@@ -147,7 +142,8 @@ trimmed
 # the methods paragraph, from the result alone
 report_screening(trimmed)
 
-# the same call as trimr::sdTrim(data, minRT = 150, sd = 2.5)
+# a translation of trimr::sdTrim(data, minRT = 150, sd = 2.5), with the
+# response times in seconds
 rt_trim(
   rt_example,
   rule_then(rule_cutoff(0.15), rule_sd(2.5)),
