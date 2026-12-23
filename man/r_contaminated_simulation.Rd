@@ -104,19 +104,17 @@ condition) named.
 
 \section{A rate that differs between conditions}{
 
-In the one reanalysis that reports fitted values, the share of fast guesses
-was .735, .201, 0, 0 and 0 in five speed-stress conditions (Ratcliff &
-Kang, 2021, Table 1), so a design can call for fast guesses in some
-conditions only.
+In one reanalysis of one experiment, the share of fast guesses was .735,
+.201, 0, 0 and 0 in five speed-stress conditions (Ratcliff & Kang, 2021,
+Table 1), so a design can call for fast guesses in some conditions only.
 
 A condition changes parameters only, never the rate, and one call has one
 rate. A study whose conditions differ in the rate is two calls, one per
 condition, bound with \code{rbind()}.
 
 Give every parameter as one value per participant, not as a function: a
-function is called again in each call and draws other participants (the true
-drifts of the same ids differed by up to 0.68 in a run of six). Use the same
-\code{n_participants}, name another condition in each call, and set the seed
+function is called again in each call and draws other participants. Use the
+same \code{n_participants}, name another condition in each call, and set the seed
 once, before the first call.
 
 \code{contam_rate} is 0 in the call without contaminants; \code{process} is \code{"clean"}

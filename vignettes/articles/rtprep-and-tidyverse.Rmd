@@ -246,6 +246,12 @@ cells |>
 `rt_trim()` does the screening and this table in one call; it adds
 `n_screened` and `n_removed`.
 
+`accuracy = "response"` names the column that says whether a response was
+correct, and `errors = "screen"` sends the error trials through the screen with
+the correct ones, as the table above does. The default, `errors = "exclude"`,
+removes them before screening, which changes every count. `.by` takes the
+column names as strings.
+
 ```{r trim}
 rt_trim(
   d, rule, .by = c("id", "condition"),

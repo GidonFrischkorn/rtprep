@@ -102,7 +102,8 @@ nrow(clean)
 The per-cell diagnostics, which `mutate()` would strip from the attribute,
 come from `screen_fits()`. The section [What `mutate()` keeps, and two ways to
 count](https://www.gfrischkorn.org/rtprep/articles/rtprep-and-tidyverse.html#what-mutate-keeps-and-two-ways-to-count)
-of the tidyverse article says what survives each verb:
+of the tidyverse article says what `mutate()` keeps and gives two ways to
+count what a screen removed:
 
 ```{r fits}
 rt_example |>

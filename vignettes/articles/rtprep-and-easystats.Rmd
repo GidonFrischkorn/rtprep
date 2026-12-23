@@ -113,14 +113,15 @@ seconds. `rule_all(a, b)` removes what either rule removes, and
 |---|---|
 | `absoluteRT(minRT =, maxRT =)` | `rule_cutoff(min = minRT, max = maxRT)` |
 | `sdTrim(minRT =, sd =)` | `rule_then(rule_cutoff(min = minRT), rule_sd(sd))` |
-| `sdTrim(minRT =, sd =)` | `rt_trim(data, rule_then(rule_cutoff(min = minRT), rule_sd(sd)), ...)` |
+| `sdTrim(minRT =, sd =)` | `rt_trim(data, rule_then(rule_cutoff(min = minRT), rule_sd(sd)), .by = c("id", "condition"), accuracy = "response")` |
 | `nonRecursive(minRT =)` | `rule_then(rule_cutoff(min = minRT), rule_recursive("moving"))` |
 | `modifiedRecursive(minRT =)` | `rule_then(rule_cutoff(min = minRT), rule_recursive("modified"))` |
 | `hybridRecursive(minRT =)` | no per-trial equivalent, out of scope here |
 
-The second `sdTrim()` row returns the cell means as well. Its means equal
-`trimr`'s only where no response time equals a bound, which the differences
-below show; `?rt_trim` says the same.
+The second `sdTrim()` row returns the cell means, as `sdTrim()` does with
+`returnType = "mean"`. Naming the accuracy column matches `trimr`'s default
+`omitErrors = TRUE`. Its means equal `trimr`'s only where no response time
+equals a bound; `?rt_trim` says the same.
 
 `rule_recursive()` implements van Selst and Jolicoeur's (1994) criteria
 (doi:10.1080/14640749408401131), in which the multiplier of the standard

@@ -388,7 +388,7 @@ removals contained.
 `accuracy_by_rt()` cuts the response times of each cell into quantile bins and
 counts correct and error responses in each. The table describes; the package
 does not say which bin to use as a cutoff. Here the cell is the whole of
-`rt_example`; `.by` gives one table per participant and condition:
+`rt_example`; `.by` gives the bins of each participant and condition in one table:
 
 ```{r accuracy-by-rt}
 accuracy_by_rt(rt_example$rt, rt_example$response, bins = 5)
