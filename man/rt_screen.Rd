@@ -28,14 +28,20 @@ an error. The labels \code{"upper"} and \code{"lower"} are accepted as synonyms 
 as the boundary reached, so a column that codes the boundary is right only
 when the upper boundary is the correct response. A missing value marks a
 trial without a response. Required by \code{\link[=rule_ewma]{rule_ewma()}} and by
-\code{\link[=rule_mixture]{rule_mixture()}} with \code{use_accuracy = TRUE}.}
+\code{\link[=rule_mixture]{rule_mixture()}} with \code{use_accuracy = TRUE}. A rule that does not read it
+ignores it, but a value that cannot be read as accuracy is still reported,
+with a warning, and the screen is unchanged.}
 
 \item{.by}{Optional grouping of the same length as \code{rt}: a vector, factor,
 list of vectors, or data frame. Rules are fitted separately within each
 group. \code{NULL} treats all trials as one group. Several columns go in as a
 list or a data frame, which is what \code{dplyr::pick(id, condition)} returns
 inside a dplyr verb; \code{c(id, condition)} joins them into one vector twice
-as long and is an error.}
+as long and is an error. The \code{.group} label of a group in the fits table
+joins its values with a dot. Two groups whose values join into the same
+label, \code{"a.b"} with \code{"c"} and \code{"a"} with \code{"b.c"}, are told apart: the
+first keeps the label and the later ones get a number, \code{"a.b.c #1"}. To
+join on a group, use the key columns, not the label.}
 
 \item{policy}{Exclusion policy. \code{"threshold"} keeps a trial when its
 probability of validity exceeds \code{threshold}. \code{"probabilistic"} keeps it
@@ -124,7 +130,9 @@ Inside a grouped pipeline the function is called once per cell, so the
 warning is shown once for calls less than
 \code{getOption("rtprep.unit_warning_interval")} seconds apart (5 by default).
 A call that is quiet for that reason is not evidence that the units are
-right, and a warning you suppressed also restarts the period.
+right, and a warning you suppressed also restarts the period. \code{\link[=ez_ddm]{ez_ddm()}}
+keeps a period of its own, so a unit warning of one function does not
+silence the other.
 \code{options(rtprep.unit_warning_interval = 0)} shows every one and \code{Inf} shows
 one per session. To silence it for one
 call, \code{suppressWarnings(rt_screen(...), classes = "rtprep_unit_warning")};

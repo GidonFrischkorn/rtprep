@@ -577,7 +577,6 @@ test_that("rbind() of screens gives a plain data frame, says if rules differ", {
 
 test_that("dplyr::bind_rows() keeps the first screen's rule, as documented", {
   skip_if_not_installed("dplyr")
-  skip_on_cran()
   d <- rt_example[1:80, ]
   by_sd <- rt_screen(d$rt, rule_sd(2.5))
   by_mad <- rt_screen(d$rt, rule_mad(2.5))
@@ -697,4 +696,129 @@ test_that("screens that describe their rows are still reported with their own co
     }
     expect_match(rep$text, spread, fixed = TRUE, info = nm)
   }
+})
+
+test_that("an unreadable response warns for a rule that ignores it", {
+  d <- rt_example
+  plain <- rt_screen(d$rt, rule_mad())
+  warned <- character(0)
+  scr <- withCallingHandlers(
+    rt_screen(d$rt, rule_mad(), response = rep("banana", nrow(d))),
+    warning = function(w) {
+      warned <<- c(warned, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_equal(
+    warned,
+    paste0(
+      "Unrecognized response values: banana. Expected values like 'upper', ",
+      "'lower', 'correct', 'error', 1, 0, TRUE, or FALSE. The rule '",
+      rule_mad()$label, "' does not read 'response', so the screen is not ",
+      "affected."
+    )
+  )
+  expect_equal(scr$.keep, plain$.keep)
+  expect_equal(scr$.prob, plain$.prob)
+  expect_equal(scr$.reason, plain$.reason)
+
+  expect_warning(
+    rt_screen(d$rt, rule_mad(), response = rep(c(1, 2), length.out = nrow(d))),
+    "Numeric 'response' must be coded 0/1. Found: 2. The rule",
+    fixed = TRUE
+  )
+})
+
+test_that("a valid response is silent and a reading rule still stops", {
+  d <- rt_example
+  n <- nrow(d)
+  expect_no_warning(rt_screen(
+    d$rt, rule_mad(), response = rep(c("correct", "error"), length.out = n)
+  ))
+  expect_no_warning(
+    rt_screen(d$rt, rule_mad(), response = rep(c(1, 0), length.out = n))
+  )
+  expect_error(
+    rt_screen(d$rt, rule_ewma(), response = rep("banana", nrow(d))),
+    "Unrecognized response values: banana"
+  )
+  expect_error(
+    rt_screen(d$rt, rule_mad(), response = "correct"),
+    "'response' must have the same length as 'rt'."
+  )
+})
+
+test_that("a missing rule is named", {
+  want <- "'rule' is required: pass a rule object, e.g. from rule_sd()."
+  expect_error(rt_screen(rt_example$rt), want, fixed = TRUE)
+  expect_error(rt_keep(rt_example$rt), want, fixed = TRUE)
+  expect_error(screen_fits(rt_example$rt), want, fixed = TRUE)
+  # naming the rule is not enough to trip it
+  expect_s3_class(
+    rt_screen(rt_example$rt, rule = rule_sd(2.5)), "rtprep_screen"
+  )
+})
+
+test_that("the non-convergence warning counts groups, not fits", {
+  d <- rt_example
+  count_text <- function(rule) {
+    msgs <- character(0)
+    withCallingHandlers(
+      rt_screen(d$rt, rule, .by = d$id),
+      warning = function(w) {
+        msgs <<- c(msgs, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      }
+    )
+    grep("did not converge", msgs, value = TRUE)
+  }
+  both <- count_text(rule_all(
+    rule_mixture("exgaussian", maxit = 2), rule_mixture("lognormal", maxit = 2)
+  ))
+  expect_equal(
+    both,
+    paste0(
+      "The model fit did not converge for 4 of 4 fitted group(s); those ",
+      "trials were all kept. See attr(x, \"fits\") for which."
+    )
+  )
+  # one component failing in some groups of four counts those groups once
+  one <- count_text(rule_all(
+    rule_mixture("lognormal", maxit = 2), rule_sd(2.5)
+  ))
+  expect_match(one, "for [0-4] of 4 fitted group\\(s\\)")
+  fits <- suppressWarnings(screen_fits(
+    d$rt, rule_all(rule_mixture("lognormal", maxit = 2), rule_sd(2.5)),
+    .by = d$id
+  ))
+  failed <- sum(!fits$r1_converged, na.rm = TRUE)
+  expect_match(one, paste0("for ", failed, " of 4 fitted"), fixed = TRUE)
+})
+
+test_that("a group counts once when components fail in different groups", {
+  withr::local_seed(11)
+  rt <- c(runif(60, 0.4, 0.9), runif(60, 1.5, 2.5), runif(60, 0.5, 2.0))
+  by <- rep(1:3, each = 60)
+  rule <- rule_all(
+    rule_mixture("lognormal", bound = c(1.2, 3)),
+    rule_mixture("lognormal", bound = c(0.2, 1))
+  )
+  fits <- suppressWarnings(screen_fits(rt, rule, .by = by))
+  expect_equal(fits$r1_converged, c(FALSE, TRUE, TRUE))
+  expect_equal(fits$r2_converged, c(TRUE, FALSE, TRUE))
+  msgs <- character(0)
+  withCallingHandlers(
+    rt_screen(rt, rule, .by = by),
+    warning = function(w) {
+      msgs <<- c(msgs, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_equal(
+    grep("did not converge", msgs, value = TRUE),
+    paste0(
+      "The model fit did not converge for 2 of 3 fitted group(s); those ",
+      "trials were all kept. See attr(x, \"fits\") for which."
+    )
+  )
 })

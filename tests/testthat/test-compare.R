@@ -4,7 +4,7 @@
 # layer must not be a second implementation.
 
 compare_fixture <- function(seed = 201) {
-  set.seed(seed)
+  withr::local_seed(seed, .local_envir = parent.frame())
   c(
     runif(15, 0.08, 0.16), # fast contaminants
     .rexgauss(160, 0.45, 0.05, 0.15),
@@ -361,4 +361,47 @@ test_that("no trial seen by both rules gives no agreement", {
   expect_true(is.na(cmp$agreement$agree))
   expect_true(is.na(cmp$agreement$jaccard))
   expect_identical(cmp$agreement$n_both, 0L)
+})
+
+test_that("screen_compare() names the rule a warning comes from", {
+  d <- rt_example
+  msgs <- character(0)
+  withCallingHandlers(
+    screen_compare(
+      d$rt,
+      list(
+        a = rule_mixture("lognormal", maxit = 2),
+        b = rule_mixture("exgaussian", maxit = 2),
+        c = rule_sd(2.5)
+      ),
+      .by = d$id
+    ),
+    warning = function(w) {
+      msgs <<- c(msgs, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_equal(
+    msgs,
+    paste0(
+      "Rule '", c("a", "b"), "': The model fit did not converge for 4 of 4 ",
+      "fitted group(s); those trials were all kept. ",
+      "See attr(x, \"fits\") for which."
+    )
+  )
+  # a call that warns about nothing stays silent
+  expect_no_warning(screen_compare(d$rt, list(c = rule_sd(2.5)), .by = d$id))
+})
+
+test_that("the unit warning of screen_compare() is not prefixed with a rule", {
+  rt_ms <- rt_example$rt * 1000
+  msgs <- character(0)
+  withCallingHandlers(
+    screen_compare(rt_ms, list(a = rule_sd(2.5), b = rule_mad(2.5))),
+    warning = function(w) {
+      msgs <<- c(msgs, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_false(any(grepl("^Rule '", msgs)))
 })

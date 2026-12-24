@@ -31,8 +31,8 @@ reference:
       - rtprep_screen
   - title: Combining rules
     desc: >
-      No single conventional rule reaches both the slow tail and the leading
-      edge; these put two together.
+      These put two or more rules together, so that one screen reads what each
+      of them reads.
     contents:
       - rules_compose
       - rule_hierarchical
@@ -59,6 +59,7 @@ reference:
     contents:
       - rt_describe
       - rt_summary
+      - rt_trim
       - adjust_accuracy
       - ez_ddm
   - title: Comparison and diagnostics
@@ -68,6 +69,7 @@ reference:
     contents:
       - screen_compare
       - check_guessing
+      - accuracy_by_rt
   - title: Ground truth
     desc: >
       Generate data whose contaminants are labelled, and remove exactly those,
@@ -76,6 +78,7 @@ reference:
       - r_contaminated
       - r_contaminated_simulation
       - rule_oracle
+      - screen_score
   - title: Extending rtprep
     desc: Adding a screening rule of your own, from a function or from a method.
     contents:

@@ -32,7 +32,10 @@
 #'   [r_contaminated()].
 #' @param ... Further arguments of [r_contaminated()], by name, the same for
 #'   every cell: `process`, `st0`, `anticipation_anchor`, `anticipation_depth`,
-#'   `delay_min`, `delay_max`, `lapse_prop`, `mix` and `dt`.
+#'   `delay_min`, `delay_max`, `lapse_prop`, `mix`, `dt`, `guess_mean`,
+#'   `guess_sd`, `guess_accuracy`, `sv` and `szr`. The across-trial
+#'   variability in drift and start point, `sv` and `szr`, is the same for
+#'   every cell, and no column of the result records it.
 #'
 #' @section Values per participant:
 #' `rate`, each component of `par` and each shift in `conditions` is one
@@ -52,6 +55,23 @@
 #' what the generator accepts stops the call with the participant (and
 #' condition) named.
 #'
+#' @section A rate that differs between conditions:
+#' In one reanalysis of one experiment, the share of fast guesses was .735,
+#' .201, 0, 0 and 0 in five speed-stress conditions (Ratcliff & Kang, 2021,
+#' Table 1), so a design can call for fast guesses in some conditions only.
+#'
+#' A condition changes parameters only, never the rate, and one call has one
+#' rate. A study whose conditions differ in the rate is two calls, one per
+#' condition, bound with `rbind()`.
+#'
+#' Give every parameter as one value per participant, not as a function: a
+#' function is called again in each call and draws other participants. Use the
+#' same `n_participants`, name another condition in each call, and set the seed
+#' once, before the first call.
+#'
+#' `contam_rate` is 0 in the call without contaminants; `process` is `"clean"`
+#' there.
+#'
 #' @section Reproducibility:
 #' The function sets no seed. The same seed gives the same data within one
 #' version of rtprep; the order of draws may change between versions.
@@ -62,7 +82,7 @@
 #' participant's trials over all conditions. A cell in which every trial comes
 #' out a contaminant has nothing to anchor that band on and stops the call.
 #' With very few trials per cell, use `rate = 0` or a process without
-#' leading-edge anticipations.
+#' leading-edge anticipations, such as `process = "fast_guess"`.
 #'
 #' @return A `data.frame` with one row per trial, ordered by participant, then
 #'   condition (in the order given), then trial:
@@ -85,6 +105,12 @@
 #'
 #'   The table of truths per cell is
 #'   `unique(sim[c("id", "condition", "true_drift", "contam_rate")])`.
+#'
+#' @references
+#' Ratcliff, R., & Kang, I. (2021). Qualitative speed-accuracy tradeoff
+#' effects can be explained by a diffusion/fast-guess mixture model.
+#' *Scientific Reports*, *11*(1), 15169.
+#' \doi{10.1038/s41598-021-94451-7}
 #'
 #' @seealso [r_contaminated()] for one stream of trials, [rt_screen()] and
 #'   [rule_oracle()] to screen a generated study and score it against
@@ -122,6 +148,39 @@
 #'   n_participants = 4, n_trials = 50, rate = 0,
 #'   par = list(drift = pilot$drift, bound = pilot$bound, ndt = pilot$ndt)
 #' )
+#'
+#' # a drift and a start point that vary from trial to trial, with the same
+#' # spread in every cell; the values are illustrative, not typical
+#' set.seed(1)
+#' varied <- r_contaminated_simulation(
+#'   n_participants = 4, n_trials = 50, rate = 0,
+#'   sv = 1, szr = 0.3
+#' )
+#' head(varied)
+#'
+#' # fast guesses in one condition only: one call per condition, with the
+#' # parameters given once per participant so that both calls describe the same
+#' # people, and the seed set once before the first call
+#' set.seed(1)
+#' n <- 6
+#' people <- list(
+#'   drift = rnorm(n, 1.5, 0.3),
+#'   bound = runif(n, 1.0, 1.4),
+#'   ndt = runif(n, 0.25, 0.35)
+#' )
+#' careful <- r_contaminated_simulation(
+#'   n, 100, conditions = list(accuracy = list()), rate = 0, par = people
+#' )
+#' speeded <- r_contaminated_simulation(
+#'   n, 100, conditions = list(speed = list()), rate = 0.15, par = people,
+#'   process = "fast_guess", guess_mean = 0.262, guess_sd = 0.051
+#' )
+#' both <- rbind(careful, speeded)
+#'
+#' # the participants agree across the halves: no true drift differs by id
+#' tapply(both$true_drift, both$id, function(x) diff(range(x)))
+#' table(both$condition, both$process)
+#' unique(both[c("condition", "contam_rate")])
 #'
 #' @export
 r_contaminated_simulation <- function(n_participants, n_trials,
@@ -191,6 +250,9 @@ r_contaminated_simulation <- function(n_participants, n_trials,
   }
   st0 <- if ("st0" %in% names(dots)) dots[["st0"]] else 0
   .check_scalar(st0, "st0", lower = 0)
+  sv <- if ("sv" %in% names(dots)) dots[["sv"]] else 0
+  szr <- if ("szr" %in% names(dots)) dots[["szr"]] else 0
+  .check_variability(sv, szr, generator)
 
   ids <- paste0("p", formatC(
     seq_len(n),
@@ -259,6 +321,7 @@ r_contaminated_simulation <- function(n_participants, n_trials,
     .try_msg({
       par_i <- .check_generator_par(par_i, generator)
       .check_st0(st0, par_i$ndt)
+      .check_szr(szr, par_i$zr)
     })
   }, character(1))
   if (!all(is.na(cell_msg))) {
@@ -425,5 +488,5 @@ r_contaminated_simulation <- function(n_participants, n_trials,
     subject, " has a missing or non-finite value for participant ",
     ids[bad[1, 1]], "."
   ))
-  unname(x)
+  matrix(as.double(x), nrow = nrow(x), ncol = ncol(x))
 }

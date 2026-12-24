@@ -184,6 +184,11 @@ When the mixture fit fails the moments fall back to \code{"robust"} with a
 warning, as in \code{bmm}. \code{\link[=rt_screen]{rt_screen()}} resolves the analogous failure the other
 way and keeps every trial (see \link{extending}). The two layers differ because a
 screen can decline to act, and a summary still has to return a number.
+
+A summary has no per-cell fits table. With the ex-Gaussian core, a cell whose
+fitted \code{sigma} sits at the floor of the starting values still returns its
+moments; \code{\link[=screen_fits]{screen_fits()}} with the same \code{\link[=rule_mixture]{rule_mixture()}} on the cell shows
+this as \code{sigma_collapsed}.
 }
 
 \section{Units}{
@@ -224,7 +229,7 @@ Wagenmakers, E.-J., van der Maas, H. L. J., Dolan, C. V., & Grasman, R. P. P.
 P. (2008). EZ does it! Extensions of the EZ-diffusion model. \emph{Psychonomic
 Bulletin & Review}, \emph{15}(6), 1229–1235. \doi{10.3758/pbr.15.6.1229}
 
-Chávez De La Peña, A. F., Shin, E., & Vandekerckhove, J. (2026). Robust
+Chávez De la Peña, A. F., Shin, E., & Vandekerckhove, J. (2026). Robust
 Bayesian hypothesis testing with the hierarchical EZ-DDM. \emph{Behavior Research
 Methods}, \emph{58}(7), 177. \doi{10.3758/s13428-026-03066-1}
 }

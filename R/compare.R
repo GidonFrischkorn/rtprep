@@ -81,7 +81,8 @@
 #' `glance()` of a comparison.
 #'
 #' @seealso [rt_screen()] for a single rule, [r_contaminated()] to score the
-#'   comparison against known ground truth.
+#'   comparison against known ground truth, [screen_score()] to score one
+#'   screen against it.
 #'
 #' @examples
 #' set.seed(2)
@@ -148,10 +149,22 @@ screen_compare <- function(rt, rules, response = NULL, .by = NULL,
     ))
   }
   screens <- withCallingHandlers(
-    lapply(rules, function(rule) {
-      rt_screen(
-        rt, rule, response,
-        .by = .by, policy = policy, threshold = threshold
+    lapply(seq_along(rules), function(i) {
+      # the screens are run in turn, so a warning is told apart by its rule
+      withCallingHandlers(
+        rt_screen(
+          rt, rules[[i]], response,
+          .by = .by, policy = policy, threshold = threshold
+        ),
+        warning = function(w) {
+          if (inherits(w, "rtprep_unit_warning")) {
+            return()
+          }
+          warning(
+            "Rule '", labels[i], "': ", conditionMessage(w), call. = FALSE
+          )
+          invokeRestart("muffleWarning")
+        }
       )
     }),
     rtprep_unit_warning = function(w) invokeRestart("muffleWarning")

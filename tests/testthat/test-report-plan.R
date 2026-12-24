@@ -65,7 +65,10 @@ test_that("a plan for combinations is worded for the future in every part", {
   )
   expect_match(
     report_screening(then_rule, groups = groups)$text,
-    "each stage estimated on the trials the previous stages leave",
+    paste0(
+      "with every criterion that is estimated computed on the trials the ",
+      "previous stages leave"
+    ),
     fixed = TRUE
   )
   for (rule in list(all_rule, any_rule, then_rule)) {
@@ -295,7 +298,10 @@ test_that("a key that pandoc cannot read is an error that names it", {
   scr <- rt_screen(rt_example$rt, own)
   expect_error(report_screening(scr, citations = "pandoc"), "'my key'")
   expect_match(report_screening(own)$text, "Doe (2020)", fixed = TRUE)
-  expect_error(report_screening(own, citations = "bibtex"), "should be one of")
+  expect_error(
+    report_screening(own, citations = "bibtex"),
+    "'citations' must be one of \"text\", \"pandoc\".", fixed = TRUE
+  )
 })
 
 test_that("a dropped citations clause takes its keys with it", {
@@ -435,7 +441,7 @@ test_that("report() of a plan returns its text", {
   expect_identical(as.character(report::report(rep)), rep$text)
 })
 
-test_that("a call without the new arguments gives the text 0.1.1 gave", {
+test_that("a call without the new arguments gives the 0.1.1 text", {
   # typed from the output of 0.1.1 on rt_example; the harness of the 0.1.0
   # calls covers the same ground against the frozen fixtures
   d <- rt_example
@@ -502,8 +508,9 @@ test_that("a call without the new arguments gives the text 0.1.1 gave", {
       text = paste0(
         "Response times were screened in two stages: an absolute lower ",
         "cutoff at 0.2 seconds, then a criterion of 3 median absolute ",
-        "deviations around the median, each stage estimated on the ",
-        "trials the previous stages left, computed separately within ",
+        "deviations around the median, with every criterion that is ",
+        "estimated computed on the trials the previous stages left, ",
+        "computed separately within ",
         "each combination of participant and condition (8 cells). The ",
         "first stage flagged 0 of the 800 trials it saw and the second ",
         "stage flagged 69 of the 800 trials it saw. This removed 69 of ",
@@ -521,8 +528,9 @@ test_that("a call without the new arguments gives the text 0.1.1 gave", {
         "Response times were screened in three stages: absolute cutoffs ",
         "at 0.3 and 3 seconds, then a criterion of 2.5 standard ",
         "deviations around the mean, then a criterion of 3 median ",
-        "absolute deviations around the median, each stage estimated on ",
-        "the trials the previous stages left, computed separately ",
+        "absolute deviations around the median, with every criterion ",
+        "that is estimated computed on the trials the previous stages ",
+        "left, computed separately ",
         "within each combination of participant and condition (8 ",
         "cells). The first stage flagged 4 of the 800 trials it saw, ",
         "the second stage flagged 26 of the 796 trials it saw, and the ",

@@ -186,7 +186,7 @@ test_that("a screen whose cell labels collide keeps its counts", {
   a <- c("a.b", "a.b", "a", "a", "a.b", "a")
   b <- c("c", "c", "b.c", "b.c", "c", "b.c")
   scr <- rt_screen(rt2, rule, .by = list(a, b))
-  expect_identical(anyDuplicated(attr(scr, "fits")$.group), 2L)
+  expect_identical(attr(scr, "fits")$.group, c("a.b.c", "a.b.c #1"))
   rep <- report_screening(scr)
   expect_identical(nrow(rep$counts), 2L)
   expect_identical(rep$counts$n_trials, c(3L, 3L))

@@ -5,7 +5,9 @@
 # a group whose trials are all missing, missing grouping keys, and a group of
 # one trial (degenerate for every spread-based rule).
 .engine_data <- function() {
-  set.seed(20260905)
+  # scoped to the caller: a block that draws after the call continues the
+  # stream
+  withr::local_seed(20260905, .local_envir = parent.frame())
   n_groups <- 40L
   n_trials <- 60L
 

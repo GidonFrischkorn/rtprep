@@ -163,5 +163,6 @@ if (requireNamespace("ggplot2", quietly = TRUE)) {
 }
 \seealso{
 \code{\link[=rt_screen]{rt_screen()}} for a single rule, \code{\link[=r_contaminated]{r_contaminated()}} to score the
-comparison against known ground truth.
+comparison against known ground truth, \code{\link[=screen_score]{screen_score()}} to score one
+screen against it.
 }

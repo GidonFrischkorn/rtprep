@@ -44,6 +44,15 @@ apply_rule.rtprep_rule_mixture <- function(rule, rt, response = NULL) {
   par <- fit$par %||%
     stats::setNames(rep(NA_real_, length(lower)), names(lower))
   for (nm in names(par)) fit_row[[paste0("par_", nm)]] <- unname(par[[nm]])
+  if (rule$distribution == "exgaussian") {
+    # NA, not FALSE, where there is no fit to judge; the slack covers a start
+    # value returned after a rounding step
+    fit_row$sigma_collapsed <- if (fit$converged) {
+      par[["sigma"]] <= .EXG_SIGMA_FLOOR * (1 + 1e-6)
+    } else {
+      NA
+    }
+  }
 
   if (!fit$converged) {
     # A rule that cannot be evaluated must not remove data. bmm returns NA here,

@@ -87,15 +87,209 @@ test_that("the missing-data clause names what the screen could not use", {
     rt_screen(rt, rule_cutoff(0.2, 5), .by = rep(1:3, 100))
   )
   expect_match(report_screening(unnamed)$text,
-    "had a missing response time or grouping key and were",
+    "had a missing response time or grouping key and was",
     fixed = TRUE
   )
 
   only_rt <- suppressWarnings(rt_screen(rt, rule_cutoff(0.2, 5)))
   expect_match(report_screening(only_rt)$text,
-    "had a missing response time and were excluded",
+    "had a missing response time and was excluded",
     fixed = TRUE
   )
+})
+
+test_that("a report and a plan list their fields in the documented order", {
+  shared <- c(
+    "rule", "rule_label", "group_names", "needs_response", "grouped",
+    "policy", "threshold", "references", "bibliography", "words", "notes",
+    "tense"
+  )
+  plan <- report_screening(rule_cutoff(0.2, 3))
+  expect_identical(names(plan), c("text", shared))
+  past <- report_screening(rt_screen(rt_example$rt, rule_cutoff(0.2, 3)))
+  expect_identical(
+    names(past),
+    c(
+      "text", "n_trials", "n_missing", "n_screened", "n_excluded",
+      "prop_excluded", "reasons", "cells", "fits", shared, "counts"
+    )
+  )
+})
+
+test_that("the missing-data sentence agrees with one missing trial", {
+  one <- report_screening(
+    rt_screen(c(rep(c(0.4, 0.5, 0.6, 0.7), 25), NA), rule_cutoff(0.2, 3))
+  )$text
+  expect_match(
+    one,
+    "A further 1 of 101 trials (1.0%) had a missing response time and was ",
+    fixed = TRUE
+  )
+  expect_false(grepl("and were excluded", one, fixed = TRUE))
+
+  two <- report_screening(
+    rt_screen(c(rep(c(0.4, 0.5, 0.6, 0.7), 25), NA, NA), rule_cutoff(0.2, 3))
+  )$text
+  expect_match(
+    two,
+    "A further 2 of 102 trials (2.0%) had a missing response time and were ",
+    fixed = TRUE
+  )
+})
+
+test_that("the sentence on nothing removed agrees with one trial", {
+  one <- report_screening(rt_screen(0.5, rule_cutoff(0.2, 3)))$text
+  expect_match(one, "It removed none of the 1 trial it screened.", fixed = TRUE)
+  expect_false(grepl("1 trials", one, fixed = TRUE))
+
+  two <- report_screening(rt_screen(c(0.5, 0.6), rule_cutoff(0.2, 3)))$text
+  expect_match(two, "It removed none of the 2 trials it screened.",
+    fixed = TRUE
+  )
+})
+
+test_that("the sentence on the reasons agrees with a count of one", {
+  rt <- c(0.05, rep(0.5, 60), 4, 5)
+  one <- report_screening(rt_screen(rt, rule_cutoff(0.2, 3)))$text
+  expect_match(one, "2 were slow trials and 1 was a fast trial.", fixed = TRUE)
+  expect_false(grepl("1 were fast trials", one, fixed = TRUE))
+
+  many <- report_screening(
+    rt_screen(c(0.05, 0.06, rt[-1]), rule_cutoff(0.2, 3))
+  )$text
+  expect_match(many, "2 were fast trials and 2 were slow trials.", fixed = TRUE)
+})
+
+# a screen whose rule gives the same reason to the first `n` trials
+reasoned <- function(code, n, total = 200) {
+  rt <- seq(0.1, 1.2, length.out = total)
+  hit <- seq_len(total) <= n
+  rule <- rule_custom("hits", function(rt) {
+    list(prob = as.numeric(!hit), reason = ifelse(hit, code, NA), fit = NULL)
+  })
+  report_screening(rt_screen(rt, rule))$text
+}
+
+test_that("every built-in reason has a singular phrase for a count of one", {
+  mixed <- function(code) {
+    rt <- seq(0.1, 1.2, length.out = 200)
+    rule <- rule_custom("hits", function(rt) {
+      list(
+        prob = as.numeric(!seq_along(rt) %in% 1:3),
+        reason = ifelse(seq_along(rt) == 1, code,
+                        ifelse(seq_along(rt) %in% 2:3, "too_fast", NA)),
+        fit = NULL
+      )
+    })
+    report_screening(rt_screen(rt, rule))$text
+  }
+  expect_match(mixed("too_slow"), "2 were fast trials and 1 was a slow trial.",
+    fixed = TRUE
+  )
+  expect_match(
+    mixed("contaminant"),
+    "2 were fast trials and 1 was a trial flagged as a contaminant.",
+    fixed = TRUE
+  )
+  expect_match(
+    mixed("not_fitted"),
+    "2 were fast trials and 1 was a trial the model was not fitted to.",
+    fixed = TRUE
+  )
+
+  d <- rt_example
+  d$log_rt <- log(d$rt)
+  some <- rep(TRUE, nrow(d))
+  some[7] <- FALSE
+  fit <- stats::lm(log_rt ~ id, data = d[some, ])
+  values <- stats::residuals(stats::lm(log_rt ~ id, data = d))[some]
+  from_values <- rule_residual(values, keep = some, source = "values")
+  from_model <- rule_residual(fit, keep = some)
+  expect_match(
+    report_screening(rt_screen(d$rt, from_values))$text,
+    "1 was a trial without a value.",
+    fixed = TRUE
+  )
+  expect_match(
+    report_screening(rt_screen(d$rt, rule_all(from_model, from_values)))$text,
+    "1 was a trial without a residual or a value.",
+    fixed = TRUE
+  )
+})
+
+test_that("one exclusion under a built-in reason reads in the singular", {
+  expect_match(reasoned("too_slow", 1), "The exclusion was a slow trial.",
+    fixed = TRUE
+  )
+  expect_match(reasoned("too_slow", 2), "All the exclusions were slow trials.",
+    fixed = TRUE
+  )
+})
+
+test_that("a reason with no singular phrase keeps its text at one trial", {
+  expect_match(reasoned("lapse", 1), "All the exclusions were lapse.",
+    fixed = TRUE
+  )
+  expect_match(reasoned("outliers", 1), "All the exclusions were outliers.",
+    fixed = TRUE
+  )
+  rule <- rule_custom("hits", function(rt) {
+    list(
+      prob = as.numeric(!seq_along(rt) %in% 1:4),
+      reason = ifelse(seq_along(rt) == 1, "lapse",
+                      ifelse(seq_along(rt) == 2, "outliers",
+                             ifelse(seq_along(rt) %in% 3:4, "too_fast", NA))),
+      fit = NULL
+    )
+  })
+  rt <- seq(0.1, 1.2, length.out = 200)
+  text <- report_screening(rt_screen(rt, rule))$text
+  expect_match(
+    text, "2 were fast trials, 1 were lapse, and 1 were outliers.",
+    fixed = TRUE
+  )
+})
+
+test_that("a stage, a first sentence and a count agree with one trial", {
+  stages <- report_screening(
+    rt_screen(0.5, rule_then(rule_cutoff(0.2, 3), rule_cutoff(0.3, 2)))
+  )$text
+  expect_match(stages, "flagged 0 of the 1 trial it saw and the second stage",
+    fixed = TRUE
+  )
+  expect_match(stages, "second stage flagged 0 of the 1 trial it saw.",
+    fixed = TRUE
+  )
+  expect_false(grepl("1 trials", stages, fixed = TRUE))
+  two <- report_screening(
+    rt_screen(c(0.5, 0.6), rule_then(rule_cutoff(0.2, 3), rule_cutoff(0.3, 2)))
+  )$text
+  expect_match(two, "flagged 0 of the 2 trials it saw", fixed = TRUE)
+
+  all_gone <- report_screening(rt_screen(0.1, rule_cutoff(0.2, 3)))$text
+  expect_match(all_gone, "This removed 1 of the 1 trial it screened (100.0%).",
+    fixed = TRUE
+  )
+  expect_false(grepl("1 trials", all_gone, fixed = TRUE))
+  lone <- report_screening(rt_screen(NA_real_, rule_cutoff(0.2, 3)))$text
+  expect_match(
+    lone,
+    "The 1 trial had no usable response time and grouping key, so the ",
+    fixed = TRUE
+  )
+  both_missing <- rt_screen(c(NA_real_, NA_real_), rule_cutoff(0.2, 3))
+  several <- report_screening(both_missing)$text
+  expect_match(
+    several,
+    "None of the 2 trials had a usable response time and grouping key",
+    fixed = TRUE
+  )
+  none_rule <- report_screening(rt_screen(NA_real_, rule_none()))$text
+  expect_match(none_rule, "A further 1 of 1 trial (100.0%) had a missing",
+    fixed = TRUE
+  )
+  other <- report_screening(rt_screen(c(NA, 0.5, 0.6), rule_none()))$text
+  expect_match(other, "A further 1 of 3 trials (33.3%)", fixed = TRUE)
 })
 
 test_that("an unknown key is an error rather than a silent gap", {
@@ -182,7 +376,15 @@ test_that("the composites each get their own prose shape", {
     rule_then(rule_cutoff(0.2), rule_sd(2.5))
   ))
   expect_match(staged$text, "screened in two stages")
-  expect_match(staged$text, "each stage estimated on the trials")
+  expect_match(
+    staged$text,
+    paste0(
+      "with every criterion that is estimated computed on the trials the ",
+      "previous stages left"
+    ),
+    fixed = TRUE
+  )
+  expect_no_match(staged$text, "each stage estimated")
 
   union <- report_screening(screened(rule_all(rule_cutoff(0.2), rule_sd(2.5))))
   expect_match(union$text, "excluded when either of them flagged it")
@@ -194,7 +396,10 @@ test_that("the composites each get their own prose shape", {
     rule_all(rule_then(rule_cutoff(0.2), rule_sd(2.5)), rule_iqr(1.5))
   ))
   expect_match(nested$text, "followed by")
-  expect_match(nested$text, "estimated on the survivors")
+  expect_match(
+    nested$text, "with its estimated criteria computed on the survivors",
+    fixed = TRUE
+  )
 })
 
 test_that("a rule nested more than two deep falls back to its label", {
@@ -525,7 +730,7 @@ test_that("format() wraps the paragraph, never narrower than 40 characters", {
   expect_identical(paste(narrow, collapse = " "), as.character(rpt))
 })
 
-test_that("the accuracy-informed mixture is reported with Ratcliff and Tuerlinckx alone", {
+test_that("the accuracy-informed ex-Gaussian mixture cites Wagenmakers et al. alone", {
   withr::local_seed(11)
   sim <- r_contaminated(300, rate = 0.1)
   rule <- rule_mixture(use_accuracy = TRUE)
@@ -536,12 +741,250 @@ test_that("the accuracy-informed mixture is reported with Ratcliff and Tuerlinck
     )
   )
   for (rep in reports) {
-    expect_match(rep$text, "Ratcliff and Tuerlinckx (2002)", fixed = TRUE)
+    expect_match(rep$text, "Wagenmakers et al. (2008)", fixed = TRUE)
+    expect_false(grepl("Tuerlinckx", rep$text, fixed = TRUE))
     expect_false(grepl("Liu", rep$text, fixed = TRUE))
-    expect_identical(rep$references, "ratcliff2002")
+    expect_identical(rep$references, "wagenmakers2008")
     bib <- paste(as.character(utils::toBibtex(rep)), collapse = "\n")
     expect_false(grepl("Liu", bib, fixed = TRUE))
   }
   keyed <- report_screening(rule, citations = "pandoc")
   expect_false(grepl("liu2020", keyed$text, fixed = TRUE))
+})
+
+test_that("the hybrid is reported as a per-trial combination of two criteria", {
+  # the paper describes the two criteria; the combination per trial is the
+  # package's, so the phrase must not credit it to the paper
+  hybrid <- rule_recursive("hybrid")
+  reports <- list(
+    plan = report_screening(hybrid),
+    screen = report_screening(screened(hybrid))
+  )
+  for (rep in reports) {
+    expect_match(
+      rep$text,
+      paste0(
+        "screened with a per-trial combination of the moving and modified ",
+        "recursive criteria of Van Selst and Jolicoeur"
+      ),
+      fixed = TRUE
+    )
+    expect_no_match(rep$text, "hybrid")
+    expect_identical(rep$references, c("vanselst1994", "cousineau2010"))
+  }
+  expect_identical(
+    utils::capture.output(print(hybrid))[2],
+    paste0(
+      " Van Selst & Jolicoeur (1994) moving and modified recursive criteria, ",
+      "combined per trial."
+    )
+  )
+  # the other two types read as they did
+  expect_match(
+    report_screening(rule_recursive("moving"))$text,
+    "screened with the moving criterion of Van Selst and Jolicoeur",
+    fixed = TRUE
+  )
+  expect_match(
+    report_screening(rule_recursive("modified"))$text,
+    "screened with the modified recursive criterion of Van Selst and Jolicoeur",
+    fixed = TRUE
+  )
+})
+
+test_that("the ex-Gaussian mixture cites the paper that describes it", {
+  # Ratcliff and Tuerlinckx (2002) put a uniform contaminant into a fit of the
+  # diffusion model; the uniform and ex-Gaussian mixture is Wagenmakers et al.
+  rule <- rule_mixture("exgaussian")
+  reports <- list(
+    plan = report_screening(rule),
+    screen = report_screening(screened(rule))
+  )
+  for (rep in reports) {
+    expect_match(
+      rep$text, "The criterion is described by Wagenmakers et al. (2008).",
+      fixed = TRUE
+    )
+    expect_no_match(rep$text, "Tuerlinckx")
+    expect_identical(rep$references, "wagenmakers2008")
+    bib <- paste(as.character(utils::toBibtex(rep)), collapse = "\n")
+    expect_match(bib, "@Article{wagenmakers2008,", fixed = TRUE)
+    expect_match(bib, "EZ does it! Extensions of the EZ-diffusion model",
+      fixed = TRUE
+    )
+    expect_match(bib, "doi = {10.3758/pbr.15.6.1229}", fixed = TRUE)
+    expect_no_match(bib, "Tuerlinckx")
+  }
+  keyed <- report_screening(rule, citations = "pandoc")
+  expect_match(keyed$text, "described by @wagenmakers2008.", fixed = TRUE)
+})
+
+test_that("the lognormal and inverse Gaussian mixtures keep their citation", {
+  for (core in c("lognormal", "invgaussian")) {
+    rep <- report_screening(rule_mixture(core))
+    expect_match(
+      rep$text,
+      "The criterion is described by Ratcliff and Tuerlinckx (2002).",
+      fixed = TRUE, info = core
+    )
+    expect_identical(rep$references, "ratcliff2002", info = core)
+  }
+  expect_identical(
+    report_screening(rule_mixture("lognormal", use_accuracy = TRUE))$references,
+    "ratcliff2002"
+  )
+})
+
+test_that("the staged sentence claims estimation only where one occurred", {
+  d <- rt_example
+  past <- function(rule) {
+    report_screening(rt_screen(d$rt, rule, .by = d$id))$text
+  }
+  clause <- paste0(
+    "with every criterion that is estimated computed on the trials the ",
+    "previous stages"
+  )
+
+  expect_match(
+    past(rule_then(rule_cutoff(0.2, 3), rule_sd(2.5))),
+    paste0(
+      "Response times were screened in two stages: absolute cutoffs at 0.2 ",
+      "and 3 seconds, then a criterion of 2.5 standard deviations around ",
+      "the mean, ", clause, " left"
+    ),
+    fixed = TRUE
+  )
+  expect_match(
+    report_screening(
+      rule_then(rule_cutoff(0.2, 3), rule_sd(2.5)), groups = "participant"
+    )$text,
+    paste0(clause, " leave"),
+    fixed = TRUE
+  )
+  expect_match(
+    past(rule_then(rule_cutoff(0.2), rule_sd(2.5), rule_mad(3))),
+    clause, fixed = TRUE
+  )
+
+  # nothing after the first stage estimates anything
+  expect_no_match(
+    past(rule_then(rule_cutoff(0.2), rule_cutoff(0.1, 3))), "estimated"
+  )
+  expect_no_match(
+    past(rule_then(rule_sd(2.5), rule_cutoff(0.2, 3))), "estimated"
+  )
+  expect_no_match(
+    report_screening(
+      rule_then(rule_cutoff(0.2), rule_cutoff(0.1, 3)), groups = "participant"
+    )$text,
+    "estimated"
+  )
+})
+
+test_that("a staged rule nested in a combination words its criteria", {
+  d <- rt_example
+  text <- function(rule) {
+    report_screening(rt_screen(d$rt, rule, .by = d$id))$text
+  }
+  expect_match(
+    text(rule_all(rule_then(rule_cutoff(0.2), rule_sd(2.5)), rule_iqr(1.5))),
+    ", with its estimated criteria computed on the survivors", fixed = TRUE
+  )
+  expect_no_match(
+    text(rule_all(
+      rule_then(rule_cutoff(0.2), rule_cutoff(0.1, 3)), rule_iqr(1.5)
+    )),
+    "estimated criteria"
+  )
+})
+
+test_that("the printed description of a staged rule says what stages see", {
+  expect_output(
+    print(rule_then(rule_cutoff(0.2, 3), rule_sd(2.5))),
+    paste0(
+      "Apply in order, each stage seeing the trials the last one left ",
+      "(stage threshold 0.5):"
+    ),
+    fixed = TRUE
+  )
+  expect_output(
+    print(rule_then(rule_cutoff(0.2), rule_cutoff(0.1, 3))),
+    "each stage seeing the trials the last one left", fixed = TRUE
+  )
+})
+
+test_that("the report names the cause of missing diagnostics or columns", {
+  skip_if_not_installed("dplyr")
+  scr <- rt_screen(rt_example$rt, rule_sd(2.5), .by = rt_example$id)
+
+  mutated <- dplyr::mutate(scr, z = 1)
+  expect_error(
+    report_screening(mutated),
+    paste0(
+      "This screen lost its per-group diagnostics to row subsetting or to a ",
+      "column added with mutate(), so the counts would describe rows that ",
+      "are no longer here. Report the screen and filter or add columns ",
+      "afterwards: report_screening(scr), then scr[scr$.keep, ]."
+    ),
+    fixed = TRUE
+  )
+
+  renamed <- dplyr::rename(scr, why = .reason)
+  missing_reason <- paste0(
+    "'x' is missing the screening column '.reason'. It should be a result ",
+    "of rt_screen(), or a data frame those columns were added to."
+  )
+  expect_error(report_screening(renamed), missing_reason, fixed = TRUE)
+  expect_error(summary(renamed), missing_reason, fixed = TRUE)
+  # a screen that still has its columns is not turned away
+  expect_s3_class(report_screening(scr), "rtprep_report")
+  expect_s3_class(summary(scr), "summary.rtprep_screen")
+})
+
+test_that("report_screening() says what it takes when given something else", {
+  expect_error(
+    report_screening(1:3),
+    paste0(
+      "report_screening() takes a screen from rt_screen(), a data frame with ",
+      "the columns .keep, .prob, .rule and .reason and a rule, a rule alone ",
+      "to describe a plan, or a table of participants; got an object of ",
+      "class 'integer'."
+    ),
+    fixed = TRUE
+  )
+  # the class named is the first of several
+  expect_error(
+    report_screening(structure(list(), class = c("outer", "inner"))),
+    "got an object of class 'outer'.", fixed = TRUE
+  )
+  expect_error(
+    report_screening(matrix(1:4, 2)), "got an object of class 'matrix'.",
+    fixed = TRUE
+  )
+  expect_error(
+    report_screening("text"), "got an object of class 'character'.",
+    fixed = TRUE
+  )
+  scr <- rt_screen(rt_example$rt, rule_sd(2.5), .by = rt_example$id)
+  expect_s3_class(report_screening(scr), "rtprep_report")
+})
+
+test_that("the staged clause appears when some later stages estimate", {
+  d <- rt_example
+  text <- function(rule) {
+    report_screening(rt_screen(d$rt, rule, .by = d$id))$text
+  }
+  clause <- "with every criterion that is estimated computed on the trials"
+  expect_match(
+    text(rule_then(rule_sd(2.5), rule_cutoff(0.2, 3), rule_mad(3))),
+    clause, fixed = TRUE
+  )
+  expect_match(
+    text(rule_then(rule_cutoff(0.2), rule_mad(3), rule_cutoff(0.1, 3))),
+    clause, fixed = TRUE
+  )
+  expect_no_match(
+    text(rule_then(rule_sd(2.5), rule_cutoff(0.1, 3), rule_cutoff(0.2))),
+    "estimated"
+  )
 })

@@ -1,0 +1,34 @@
+cff-version: 1.2.0
+message: "If you use rtprep, please cite it using the metadata below."
+type: software
+title: "rtprep: Screening, Trimming, and Aggregating Response Time Data"
+abstract: >-
+  A uniform interface to common response time preprocessing decisions that
+  precede analysing aggregated response times or fitting an evidence
+  accumulation model. Screening rules (absolute cutoffs, standard deviation
+  and median absolute deviation criteria, recursive moving criteria, and
+  model-based mixture flagging) all return the same per-trial object, so that
+  the consequences of a preprocessing choice can be compared rather than
+  assumed. The package also aggregates into EZ-diffusion summary statistics,
+  reports what each rule removed and where rules disagree, and generates
+  response time data with contaminants of known type, so that a pipeline can
+  be tested against ground truth.
+authors:
+  - family-names: Frischkorn
+    given-names: Gidon T.
+    orcid: "https://orcid.org/0000-0002-5055-9764"
+    affiliation: University of Zurich
+version: 0.2.0
+date-released: "2026-12-16"
+license: GPL-2.0-or-later
+repository-code: "https://github.com/GidonFrischkorn/rtprep"
+repository-artifact: "https://CRAN.R-project.org/package=rtprep"
+url: "https://www.gfrischkorn.org/rtprep/"
+keywords:
+  - R
+  - response times
+  - preprocessing
+  - outlier detection
+  - evidence accumulation models
+  - diffusion model
+  - EZ-diffusion

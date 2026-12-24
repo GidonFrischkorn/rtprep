@@ -31,9 +31,7 @@ whichever rule produced them.
   change in its source is a finding. `DESCRIPTION` pins
   `Config/roxygen2/version`; a diff that rewrites unrelated `.Rd` files, or
   replaces that field with `RoxygenNote`, means `document()` ran under another
-  roxygen2 version. The pin moves from 8.1.0 to 8.1.2 with the first change
-  that runs `document()` (the 0.1.1 hotfix); that one-line change to the field,
-  with no other `.Rd` or `NAMESPACE` difference, is expected.
+  roxygen2 version.
 - Exported functions have roxygen documentation with a runnable `@examples`
   block. A new screening rule cites the published algorithm it implements,
   with the DOI in its roxygen block.
@@ -45,8 +43,12 @@ whichever rule produced them.
 - A helper function in `R/` has two callers or is a dispatch target (an S3
   method, a name looked up with `do.call()` or `get()`); one of four lines or
   fewer needs three callers. A numerical or parsing unit that tests call
-  directly may have one caller whatever its length. A single-use helper is a
-  finding: it is inlined.
+  directly, and a validation or preparation stage (a function that checks or
+  prepares the input of its caller and raises errors with messages of its own),
+  may have one caller whatever their length. A builder of messages or
+  sentences, a formatting helper, a check that only returns a value and a
+  computation with one caller are not such a stage. Any other single-use helper
+  is a finding: it is inlined.
 - Comments say why. A banner block, a comment that narrates the next line, and
   a comment carrying history or provenance (dates, milestones, decision
   numbers, who measured what, a pointer to a file outside the repository) are
@@ -81,6 +83,12 @@ whichever rule produced them.
 - `tests/testthat/fixtures/screen-engine-reference.rds` freezes the engine's
   answers at the current defaults. Regenerating it is legitimate only together
   with a documented change of those defaults.
+- `tests/testthat/fixtures/generator-reference.rds` and `report-reference.rds`
+  freeze seeded generator output and whole report paragraphs: an entry moves
+  only with a declared change of what it must return or say, rebuilt by the
+  `make-*.R` script beside it and listed entry by entry in the pull request,
+  and a feature that needs frozen output of its own adds a fixture, a script
+  and a test beside them and no entry to these two.
 - A test of a substantive claim has to be able to fail. Comparing two code
   paths that share the helper under test, or asserting on a value the test
   itself computed the same way, proves nothing.

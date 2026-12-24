@@ -22,7 +22,15 @@ combination stops with an error. Screen it separately and combine the
 \item{threshold}{Probability above which a trial survives a stage and is
 passed to the next. Only \code{rule_then()} takes this: which trials the later
 stages see is part of the rule, not part of the exclusion policy applied
-afterwards by \code{\link[=rt_screen]{rt_screen()}}.}
+afterwards by \code{\link[=rt_screen]{rt_screen()}}. A trial a stage withholds from the later
+stages is kept unless the \code{threshold} of \code{\link[=rt_screen]{rt_screen()}} excludes it as well;
+give the two the same value to exclude it. \code{\link[=rt_screen]{rt_screen()}} warns when a
+\code{rule_then()} at the top level of a call returns a probability at or below
+the rule's threshold for trials that the lower \code{threshold} of
+\code{\link[=rt_screen]{rt_screen()}} keeps; one nested in another composite is not checked,
+because its probability is combined with the other components'. \code{.reason}
+is the rule's, set at the rule's own threshold, so a trial excluded that
+way can have none.}
 }
 \value{
 An object of class \code{c("rtprep_rule_<name>", "rtprep_rule")} holding
@@ -36,7 +44,7 @@ A composite is a rule, so it goes wherever a rule goes: \code{\link[=rt_screen]{
 \code{rule_all()} keeps a trial only when every component keeps it, so the trials
 it removes are the \emph{union} of what the components remove. \code{rule_any()} keeps
 a trial that any component keeps, so it removes only the \emph{intersection}.
-\code{rule_then()} runs the components in order, each estimated on the trials the
+\code{rule_then()} runs the components in order, each stage seeing the trials the
 previous ones left.
 }
 \section{Which one you want}{
@@ -46,8 +54,9 @@ and spread criteria and the recursive criteria read the slow tail; on
 anticipations at the leading edge of a right-skewed distribution they remove
 nothing, because those trials sit well inside a criterion built around the
 mean. \code{rule_ewma()} reads accuracy and finds the leading edge, and is blind
-to the slow tail. Combining one of each with \code{rule_all()} covers both,
-which no single conventional rule does.
+to the slow tail. Combining one of each with \code{rule_all()} removes a trial
+when either flags it: the one reads response time, the other accuracy among
+the fastest trials.
 
 \code{rule_then()} is the other idiom, and it is what a two-stage description like
 "trials below 200 ms were discarded, then trials more than 2.5 SD from each
@@ -93,7 +102,8 @@ did, which is the number a staged pipeline usually wants and rarely reports.
 }
 
 \examples{
-# the slow tail and the leading edge, which no single rule covers
+# a response time criterion and the accuracy chart: a trial goes when either
+# flags it
 rule_all(rule_mad(2.5), rule_ewma())
 
 # a floor, then a criterion estimated on what the floor left
@@ -101,6 +111,18 @@ staged <- rule_then(rule_cutoff(0.2), rule_sd(2.5))
 staged
 
 screen_fits(rt_example$rt, staged, .by = rt_example$id)
+
+# trials a stage withholds from the later stages stay in the screen unless
+# its own threshold excludes them too: the same value in both does
+careful <- rule_then(
+  rule_mixture("lognormal"), rule_sd(2.5),
+  threshold = 0.95
+)
+scr <- rt_screen(
+  rt_example$rt, careful,
+  .by = rt_example$id, threshold = 0.95
+)
+table(scr$.keep)
 
 }
 \seealso{

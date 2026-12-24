@@ -1,3 +1,147 @@
+# rtprep 0.3.0
+
+## New features
+
+* New `rt_trim()` goes from a data frame of trials to trimmed cell summaries in
+  one call: name the rule, the cells (`.by`) and, if you have it, the accuracy
+  column. It returns one row per cell with the statistics of the trials that
+  remain, the EZ-diffusion inputs and parameters (`output = "ez"`), or your data
+  with the screen's columns (`output = "data"`). Error trials are excluded
+  before screening by default and carry the reason `"error"`. `report_screening()`
+  and `screen_fits()` work on the result, and the report states how many error
+  trials were removed first.
+
+* `r_contaminated()` has a new process, `process = "fast_guess"`: responses made
+  without processing the stimulus, at a time drawn from a normal distribution
+  whose mean and SD you give (`guess_mean`, `guess_sd`), with a settable
+  accuracy (`guess_accuracy`, chance by default). It can be named in `mix` and
+  passed through `r_contaminated_simulation()`. A `mix` that names `fast_guess`
+  has to name all four processes. The messages for an invalid `process`, for
+  `mix` and for an unknown argument of `r_contaminated_simulation()` now list
+  the new names. No existing call changes unless it abbreviated `generator`
+  to `g`, which R can no longer tell from the new arguments.
+
+* `r_contaminated()` can now draw the drift and the start point of the diffusion
+  generator anew on every trial: `sv` is the standard deviation of the drift,
+  `szr` the range of the start point as a proportion of the bound. Both are 0 by
+  default, and no existing call changes unless it abbreviated `st0` to `s`,
+  which R can no longer tell from the new names. The racing generator refuses
+  values above 0. `r_contaminated_simulation()` passes both on, the same for
+  every cell, and the message that lists the arguments it passes on now names
+  them.
+
+* New `accuracy_by_rt()` returns the number of correct and error responses and the
+  accuracy in each of several response time bins, for every cell in one call. The
+  bins are quantile bins cut within each cell, so every trial with a response time
+  falls into exactly one, the fastest and the slowest included. `rt_describe()` and
+  the other functions are unchanged.
+
+* New `screen_score()` scores a screen against known truth. For each cell it
+  returns how many contaminants and clean trials the screen dropped and kept,
+  the sensitivity, the specificity, their combination J, and the drop rate. It
+  takes the `.keep` and `.reason` columns, so it works after `dplyr::mutate()`
+  and inside `dplyr::reframe()`, and with a process label it scores each
+  contaminant process on its own. It needs generated data, because real data
+  carries no labels.
+
+## Changes you may notice
+
+* A `mix` whose names are not the three process names, that names one process
+  twice, or that names only some of its weights is now an error, whichever
+  `process` you choose, so a call that passed such a `mix` with another
+  process and returned data now stops. A `mix` without names is read in the
+  order leading_edge, delay, informationless, as before.
+
+* The columns `true_drift_correct` and `true_drift_error` of
+  `r_contaminated_simulation(generator = "rdm")` were integer when the drifts
+  were given as integers. They are now double, like the other truth columns.
+
+* `screen_fits()` and `rt_screen()` report `sigma_collapsed` for the ex-Gaussian
+  mixture: `TRUE` when the fitted `sigma` is at or below 0.01 seconds, the floor
+  of the starting values, which a cell of identical response times returns. The
+  column reports; no decision, probability or default changes, and the
+  lognormal and inverse Gaussian tables are as before.
+
+* `rt_screen()` now warns when `rule_then()` returns a probability of validity
+  at or below its threshold for trials that the screen keeps, because the
+  screen's `threshold` is lower than the rule's. Results are unchanged; pass
+  the same `threshold` to `rt_screen()` to exclude them.
+
+* `rt_screen()` now warns when `response` holds values that cannot be read as
+  accuracy, also for a rule that does not read it. The screen itself is
+  unchanged.
+
+## Fixes
+
+* `report_screening()` now agrees in number when a count is 1: "was excluded"
+  for one missing trial, "the 1 trial it screened" and "the 1 trial it saw" for
+  a screen or a stage of one trial, "The 1 trial had no usable response time",
+  "1 of 1 trial", and "1 was a fast trial" or "The exclusion was a fast trial"
+  for a built-in reason. A custom reason or
+  `outliers`, and every paragraph with other counts, read as before. If you
+  pasted a paragraph with a count of 1 into a manuscript, check those sentences.
+
+* The paragraph `report_screening()` writes for `rule_recursive("hybrid")`,
+  alone or in a combination of rules, said the screen used "the hybrid of the
+  moving and modified recursive criteria of Van Selst and Jolicoeur". The paper
+  describes the two criteria; combining them trial by trial is rtprep's own.
+  The paragraph now says "a per-trial combination of the moving and modified
+  recursive criteria of Van Selst and Jolicoeur", and the rule's printed
+  description follows, also for a screen saved by an earlier version. If you
+  pasted the earlier paragraph into a manuscript, check that sentence.
+
+* The paragraph for `rule_mixture()` with an ex-Gaussian core, the default,
+  alone or in a combination of rules, cited Ratcliff and Tuerlinckx (2002). It
+  now cites Wagenmakers et al. (2008), who describe the mixture of a uniform and
+  an ex-Gaussian distribution. The lognormal and inverse Gaussian cores keep
+  their citation. If you pasted the earlier paragraph or its reference into a
+  manuscript, check the sentence and your reference list.
+
+* The reference list of a report now gives the issue of Ratcliff and Kang
+  (2021) and the full title of Miller (1991), which begins "Short Report:".
+  If you copied either entry into a manuscript, check it.
+
+* `r_contaminated()` and `r_contaminated_simulation()` read a `mix` with names
+  by position, so a call such as `mix = c(delay = 1, leading_edge = 0,
+  informationless = 0)` gave the weights to the wrong processes without a
+  message. The names now decide. If you generated data with a named `mix`
+  whose names were not in the order leading_edge, delay, informationless,
+  generate them again.
+
+* `report_screening()` on the table from `screen_participants()` now stops when
+  the table lists a participant more than once with the row count unchanged, as
+  after `rbind(tab[1:2, ], tab[1:2, ])` on four participants, where it wrote a
+  paragraph with the wrong counts. Report first, then combine or subset.
+
+* A table from `screen_participants()` that was subset, combined or otherwise
+  changed after it was made now says so when printed: "N rows (changed after
+  screen_participants(); counts describe the rows held)". It no longer shows
+  "0 criteria", a stray colon line, or a doubled number of participants.
+
+* `ez_ddm()` and `rt_screen()` now each warn about milliseconds even within a few
+  seconds of a unit warning from the other; before, the second mistake was
+  silent. Repeating a call of the same function still warns once per period.
+
+* Groups whose values joined into the same label, as `a.b` with `c` and `a` with
+  `b.c`, now get distinct labels (`a.b.c` and `a.b.c #1`) in the fits table,
+  `screen_compare()` and the report. Labels of calls without such a collision are
+  unchanged.
+
+* `report_screening()` no longer says that a cutoff in `rule_then()` is
+  estimated on the trials earlier stages left; it says so only for criteria that
+  are estimated, and `print()` of the rule follows. Numbers in a report are
+  unchanged.
+
+* `rule_custom()` now says what went wrong when a per-trial argument called `f`
+  or `fu` is mistaken for the function: R matches the abbreviation to `fun`.
+  Name `fun` or choose another argument name. Calls that work are unchanged.
+
+* Several error and warning messages now name the argument and say what to pass:
+  an invalid `transform`, `citations` or `process`, a missing `rule` or `reason`,
+  an object `report_screening()` cannot report, and a `rename()`d or `mutate()`d
+  screen. The non-convergence warning counts groups, not fits, and
+  `screen_compare()` names the rule it comes from.
+
 # rtprep 0.2.0
 
 ## New features

@@ -3,7 +3,7 @@
 # The two limit tests are the rule's characterising properties.
 
 grouped_data <- function(seed = 21) {
-  set.seed(seed)
+  withr::local_seed(seed, .local_envir = parent.frame())
   do.call(rbind, lapply(1:12, function(i) {
     x <- r_contaminated(
       sample(c(30, 80, 200), 1),
@@ -149,4 +149,47 @@ test_that("rule_hierarchical() checks its arguments", {
   expect_error(rule_hierarchical(center = "mode"), "should be one of")
   expect_error(rule_hierarchical(scale = "iqr"), "should be one of")
   expect_no_error(rule_hierarchical(n0 = Inf))
+})
+
+collision_by <- function() {
+  list(c("a.b", "a", "a.b", "a"), c("c", "b.c", "c", "b.c"))
+}
+
+test_that("two groups whose values join into one label get distinct labels", {
+  x <- rt_screen(c(0.4, 0.5, 0.45, 0.55), rule_none(), .by = collision_by())
+  fits <- attr(x, "fits")
+  expect_equal(fits$.group, c("a.b.c", "a.b.c #1"))
+  expect_equal(fits$n_trials, c(2L, 2L))
+
+  cmp <- screen_compare(
+    c(0.4, 0.5, 0.45, 0.55), list(none = rule_none()), .by = collision_by()
+  )
+  expect_equal(cmp$fits$.group, c("a.b.c", "a.b.c #1"))
+})
+
+test_that("labels of a call without a collision are the ones 0.2.0 gives", {
+  dots <- rt_screen(
+    c(0.4, 0.5, 0.45, 0.55), rule_none(), .by = c("a.b", "a", "a.b", "a")
+  )
+  expect_equal(attr(dots, "fits")$.group, c("a", "a.b"))
+  two <- rt_screen(
+    c(0.4, 0.5, 0.45, 0.55), rule_none(),
+    .by = list(c("a", "a", "b", "b"), c("x", "y", "x", "y"))
+  )
+  expect_equal(attr(two, "fits")$.group, c("a.x", "a.y", "b.x", "b.y"))
+})
+
+test_that("a value that already reads like a suffix is not reused", {
+  taken <- rt_screen(
+    c(0.4, 0.5, 0.45), rule_none(),
+    .by = list(c("a.b", "a", "a"), c("c", "b.c", "b.c #1"))
+  )
+  expect_equal(anyDuplicated(attr(taken, "fits")$.group), 0L)
+  expect_length(attr(taken, "fits")$.group, 3L)
+})
+
+test_that("the report lists both groups whose labels would have collided", {
+  x <- rt_screen(c(0.4, 0.5, 0.45, 0.55), rule_none(), .by = collision_by())
+  rep <- report_screening(x, groups = c("first", "second"))
+  expect_equal(rep$fits$.group, c("a.b.c", "a.b.c #1"))
 })

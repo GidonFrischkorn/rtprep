@@ -71,7 +71,7 @@ test_that("group cells stay apart when labels contain the separator", {
   key <- .group_key(list(c("a.b", "a"), c("c", "b.c")), 2)
   expect_length(unique(key$id), 2L)
   expect_length(key$labels, 2L)
-  expect_setequal(key$labels, c("a.b.c", "a.b.c"))
+  expect_setequal(key$labels, c("a.b.c", "a.b.c #1"))
 })
 
 test_that("numeric group keys are ordered numerically", {

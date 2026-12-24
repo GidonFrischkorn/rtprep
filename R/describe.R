@@ -124,7 +124,8 @@
 #'
 #' @seealso [rt_summary()] for the EZ-diffusion inputs, [rt_screen()] and
 #'   [rt_keep()] to decide which trials get here, [screen_compare()] for how
-#'   rules differ in what they drop.
+#'   rules differ in what they drop, [accuracy_by_rt()] for accuracy across
+#'   the response time distribution.
 #'
 #' @examples
 #' # one row per participant and condition
@@ -314,4 +315,178 @@ rt_describe <- function(rt, response = NULL, .by = NULL, weights = NULL,
   names(columns) <- col_names
   columns <- c(keys, columns)
   structure(columns, class = "data.frame", row.names = seq_len(nrow(rows)))
+}
+
+#' Accuracy by response time bin
+#'
+#' @description
+#' Cuts the response times of each cell into `bins` quantile bins and returns,
+#' for each bin, the numbers of correct and error responses and the accuracy.
+#' It shows in one call how accuracy changes from the fastest to the slowest
+#' responses of a cell. The table describes; it decides nothing, and the
+#' package makes no statement about which bin, if any, to use as a cutoff.
+#'
+#' @inheritParams rt_describe
+#' @param response Response coding of the same length as `rt`, in any form
+#'   [rt_screen()] accepts, read as accuracy as in [rt_describe()]: 1 is a
+#'   correct response and 0 an error. A missing response marks a trial that is
+#'   neither. There is no default, because accuracy is what the table is
+#'   about.
+#' @param bins The number of quantile bins to cut within each cell: a single
+#'   whole number from 2 to 100. There is no default, because a default would
+#'   become a convention.
+#' @param .by Optional grouping: a vector, a factor, a list of vectors or a
+#'   data frame, each component the length of `rt`. Without it all trials form
+#'   one cell. Each cell is cut on its own response times, so the edges differ
+#'   between cells; the call also works inside `dplyr::reframe(.by = )`.
+#'
+#' @return A plain `data.frame` with one row per cell and bin. With `.by` the
+#'   rows are preceded by the key columns, named, typed and ordered as in
+#'   [rt_describe()], with the trials that have a missing key in a last block
+#'   with `NA` in every key column; a key named like a column below is an
+#'   error. Within a cell the bins are in ascending order. The columns never
+#'   depend on the data.
+#'
+#'   * `bin`: the number of the bin within its cell, from 1 (integer); `NA` for
+#'     a cell without any response time.
+#'   * `lower`, `upper`: the edges of the bin in seconds (double).
+#'   * `n_trials`: trials of the bin that have a response time (integer).
+#'   * `n_correct`, `n_error`: of those, the trials with a correct and with an
+#'     error response (integer). `n_trials - n_correct - n_error` is the number
+#'     of trials whose response is missing.
+#'   * `accuracy`: `n_correct / (n_correct + n_error)`, `NA` for a bin without
+#'     a response.
+#'   * `median_rt`: the median response time of the bin's trials, whatever
+#'     their response; `NA` for an empty bin.
+#'
+#'   For each cell the `n_trials` of its bins add up to the `n_trials` that
+#'   [rt_describe()] gives for it.
+#'
+#' @details
+#' # How the bins are cut
+#'
+#' The edges are the quantiles of the cell's own response times,
+#' `stats::quantile(rt, (0:bins) / bins, type = 7)`, the type [rt_describe()]
+#' uses. A trial belongs to the bin with `lower <= rt < upper`, and the
+#' slowest trial of a cell to its last bin, so every trial with a response time
+#' is in exactly one bin, the fastest and the slowest included.
+#'
+#' Response times that are tied stay together. Where tied times make quantile
+#' edges repeat, the repeated edges are merged: a cell with ties has fewer bins
+#' than `bins`, of unequal size, and the same table whatever the order of its
+#' trials. A cell whose response times are all equal, or that has a single
+#' trial, has one bin with `lower` equal to `upper`.
+#'
+#' # Small cells
+#'
+#' A bin without a trial is a row with counts of 0 and `NA` for `accuracy` and
+#' `median_rt`; its edges are real. A cell with fewer trials than `bins` has
+#' such rows. There is no minimum number of trials and nothing is dropped or
+#' signalled: the counts are in every row, and the number of rows of a cell
+#' says how many bins it has. A cell without any response time has one row
+#' with `NA` in `bin`, `lower` and `upper`.
+#'
+#' # Missing values, weights and edges you choose
+#'
+#' A trial without a response time is in no bin and in no count. A trial with a
+#' missing response is counted in `n_trials` only.
+#'
+#' There are no weights: the quantiles have no agreed weighted form, as for
+#' [rt_describe()]. After a screen, subset the trials it kept first.
+#'
+#' For edges you choose, cut the response times and pass the result to `.by`
+#' of [rt_describe()], as in the last example. Use `right = FALSE` to close
+#' each bin on the left as here; trials outside the breaks form the missing-key
+#' row of that table.
+#'
+#' @seealso [rt_describe()] for one row per cell, [check_guessing()] for a test
+#'   of one threshold, [rule_ewma()] for a rule that screens on accuracy.
+#'
+#' @examples
+#' # accuracy in four response time bins, per condition, for one participant
+#' p1 <- rt_example[rt_example$id == "p1", ]
+#' accuracy_by_rt(p1$rt, p1$response, bins = 4, .by = p1["condition"])
+#'
+#' # bins at edges you choose: cut(), then rt_describe()
+#' edges <- c(0, 0.4, 0.5, 0.7, Inf)
+#' rt_describe(p1$rt, p1$response,
+#'   .by = list(bin = cut(p1$rt, edges, right = FALSE)), stats = NULL
+#' )
+#' @export
+accuracy_by_rt <- function(rt, response, bins, .by = NULL) {
+  .check_rt(rt)
+  n <- length(rt)
+  .stopif(
+    missing(response) || is.null(response),
+    "'response' is required, with the same length as 'rt'."
+  )
+  .stopif(
+    length(response) != n,
+    "'response' must have the same length as 'rt'."
+  )
+  is_correct <- .as_upper(response)
+  .stopif(
+    missing(bins) || !is.numeric(bins) || length(bins) != 1L || is.na(bins) ||
+      bins != round(bins) || bins < 2 || bins > 100,
+    "'bins' must be a whole number from 2 to 100."
+  )
+
+  columns <- c(
+    "bin", "lower", "upper", "n_trials", "n_correct", "n_error", "accuracy",
+    "median_rt"
+  )
+  index <- .cell_index(.by, n, columns)
+
+  # Edges are cut within the cell. findInterval() closes each bin on the left
+  # and, with rightmost.closed, the last one on the right; quantile() returns
+  # an observed time exactly where tied times meet, so repeats merge cleanly.
+  cell_rows <- function(idx) {
+    idx <- idx[!is.na(rt[idx])]
+    x <- rt[idx]
+    if (length(x) == 0L) {
+      return(c(NA, NA, NA, 0, 0, 0, NA, NA))
+    }
+    edges <- unique(
+      stats::quantile(x, (0:bins) / bins, type = 7, names = FALSE)
+    )
+    if (length(edges) == 1L) {
+      edges <- rep(edges, 2L)
+      which_bin <- rep(1L, length(x))
+    } else {
+      which_bin <- findInterval(x, edges, rightmost.closed = TRUE)
+    }
+    k <- length(edges) - 1L
+    resp <- is_correct[idx]
+    n_correct <- tabulate(which_bin[!is.na(resp) & resp], k)
+    n_error <- tabulate(which_bin[!is.na(resp) & !resp], k)
+    median_rt <- vapply(seq_len(k), function(b) {
+      if (any(which_bin == b)) stats::median(x[which_bin == b]) else NA_real_
+    }, numeric(1))
+    cbind(
+      seq_len(k), edges[-(k + 1L)], edges[-1L],
+      tabulate(which_bin, k), n_correct, n_error,
+      ifelse(n_correct + n_error > 0L, n_correct / (n_correct + n_error), NA),
+      median_rt
+    )
+  }
+
+  blocks <- lapply(unname(index$cells), function(idx) {
+    matrix(cell_rows(idx), ncol = length(columns))
+  })
+  rows <- do.call(rbind, blocks)
+  out <- lapply(seq_along(columns), function(j) {
+    if (columns[j] %in% c("bin", "n_trials", "n_correct", "n_error")) {
+      as.integer(rows[, j])
+    } else {
+      as.double(rows[, j])
+    }
+  })
+  names(out) <- columns
+  n_rows <- vapply(blocks, nrow, integer(1))
+  cell_of_row <- rep(seq_along(blocks), times = n_rows)
+  keys <- lapply(index$keys, function(key) key[cell_of_row])
+  structure(
+    c(keys, out),
+    class = "data.frame", row.names = seq_len(nrow(rows))
+  )
 }

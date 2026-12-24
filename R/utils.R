@@ -7,6 +7,10 @@
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
 
+# The word for a count: `one` at exactly 1, else `many`, for the sentences that
+# the report and the print methods build.
+.plural <- function(n, one, many = paste0(one, "s")) if (n == 1L) one else many
+
 # An error that report_screening() tells apart from other failures of
 # screen_counts().
 .stop_name_clash <- function(msg) {
@@ -19,6 +23,28 @@
 .stopif <- function(cond, msg) {
   if (isTRUE(cond)) stop(msg, call. = FALSE)
   invisible(NULL)
+}
+
+# match.arg() with this package's wording for a closed set. The choices are
+# read from the formal of the calling function, as match.arg() does, so a value
+# added to that formal appears in the message without an edit here.
+.match_choice <- function(arg) {
+  name <- as.character(substitute(arg))
+  caller <- sys.parent()
+  choices <- eval(
+    formals(sys.function(caller))[[name]], envir = sys.frame(caller)
+  )
+  force(arg)
+  tryCatch(
+    match.arg(arg, choices),
+    error = function(e) {
+      stop(
+        "'", name, "' must be one of ",
+        paste0("\"", choices, "\"", collapse = ", "), ".",
+        call. = FALSE
+      )
+    }
+  )
 }
 
 .warnif <- function(cond, msg) {
@@ -139,17 +165,6 @@
 # pipeline that calls rtprep once per cell warns once.
 .unit_state <- new.env(parent = emptyenv())
 
-.unit_interval <- function() {
-  interval <- getOption("rtprep.unit_warning_interval", 5)
-  valid <- is.numeric(interval) && length(interval) == 1L &&
-    !is.na(interval) && interval >= 0
-  .stopif(
-    !valid,
-    "'rtprep.unit_warning_interval' must be a single non-negative number."
-  )
-  interval
-}
-
 # Median above 10: milliseconds, unless a task has a few slow trials, which a
 # median does not mind.
 .finding_data <- function(observed) {
@@ -208,7 +223,14 @@
   if (length(findings) == 0L) {
     return(invisible(NULL))
   }
-  interval <- .unit_interval()
+  # the option is the user's, so a malformed value is named in the error
+  interval <- getOption("rtprep.unit_warning_interval", 5)
+  valid <- is.numeric(interval) && length(interval) == 1L &&
+    !is.na(interval) && interval >= 0
+  .stopif(
+    !valid,
+    "'rtprep.unit_warning_interval' must be a single non-negative number."
+  )
   now <- proc.time()[["elapsed"]]
   last <- vapply(
     names(findings),
@@ -263,14 +285,7 @@
     return(list(id = rep(1L, n), labels = "all", names = NULL))
   }
 
-  components <- if (is.data.frame(.by)) {
-    as.list(.by)
-  } else if (is.list(.by)) {
-    .by
-  } else {
-    list(.by)
-  }
-
+  components <- .by_components(.by)
   .stopif(
     length(components) == 0L,
     "'.by' must have at least one grouping component."
@@ -289,7 +304,9 @@
   nm[!nzchar(nm)] <- NA_character_
   list(
     id = as.integer(f),
-    labels = gsub(sep, ".", levels(f), fixed = TRUE),
+    # two groups can join into one label ("a.b" with "c", "a" with "b.c"); the
+    # first keeps its label and the later ones are numbered
+    labels = make.unique(gsub(sep, ".", levels(f), fixed = TRUE), sep = " #"),
     names = nm
   )
 }

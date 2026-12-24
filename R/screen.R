@@ -18,13 +18,19 @@
 #'   as the boundary reached, so a column that codes the boundary is right only
 #'   when the upper boundary is the correct response. A missing value marks a
 #'   trial without a response. Required by [rule_ewma()] and by
-#'   [rule_mixture()] with `use_accuracy = TRUE`.
+#'   [rule_mixture()] with `use_accuracy = TRUE`. A rule that does not read it
+#'   ignores it, but a value that cannot be read as accuracy is still reported,
+#'   with a warning, and the screen is unchanged.
 #' @param .by Optional grouping of the same length as `rt`: a vector, factor,
 #'   list of vectors, or data frame. Rules are fitted separately within each
 #'   group. `NULL` treats all trials as one group. Several columns go in as a
 #'   list or a data frame, which is what `dplyr::pick(id, condition)` returns
 #'   inside a dplyr verb; `c(id, condition)` joins them into one vector twice
-#'   as long and is an error.
+#'   as long and is an error. The `.group` label of a group in the fits table
+#'   joins its values with a dot. Two groups whose values join into the same
+#'   label, `"a.b"` with `"c"` and `"a"` with `"b.c"`, are told apart: the
+#'   first keeps the label and the later ones get a number, `"a.b.c #1"`. To
+#'   join on a group, use the key columns, not the label.
 #' @param policy Exclusion policy. `"threshold"` keeps a trial when its
 #'   probability of validity exceeds `threshold`. `"probabilistic"` keeps it
 #'   with that probability, drawing once per trial.
@@ -105,7 +111,9 @@
 #' warning is shown once for calls less than
 #' `getOption("rtprep.unit_warning_interval")` seconds apart (5 by default).
 #' A call that is quiet for that reason is not evidence that the units are
-#' right, and a warning you suppressed also restarts the period.
+#' right, and a warning you suppressed also restarts the period. [ez_ddm()]
+#' keeps a period of its own, so a unit warning of one function does not
+#' silence the other.
 #' `options(rtprep.unit_warning_interval = 0)` shows every one and `Inf` shows
 #' one per session. To silence it for one
 #' call, `suppressWarnings(rt_screen(...), classes = "rtprep_unit_warning")`;
@@ -139,6 +147,10 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
                       policy = c("threshold", "probabilistic"),
                       threshold = 0.5) {
   policy <- match.arg(policy)
+  .stopif(
+    missing(rule),
+    "'rule' is required: pass a rule object, e.g. from rule_sd()."
+  )
   .check_rt(rt, rule)
   .stopif(
     !inherits(rule, "rtprep_rule"),
@@ -232,6 +244,20 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
     # stays at the public boundary and the inner loop stays cheap
     response <- as.numeric(.as_upper(response))
     observed <- observed & !is.na(response)
+  } else if (!is.null(response)) {
+    # the screen does not depend on the vector, so a bad one is reported and
+    # the call goes on; stopping would break pipelines that pass it to every
+    # rule
+    tryCatch(
+      .as_upper(response),
+      error = function(e) {
+        warning(
+          conditionMessage(e), " The rule '", rule$label,
+          "' does not read 'response', so the screen is not affected.",
+          call. = FALSE
+        )
+      }
+    )
   }
 
   prob <- rep(NA_real_, n)
@@ -292,6 +318,17 @@ rt_screen <- function(rt, rule, response = NULL, .by = NULL,
     stats::runif(n) < prob
   }
   .keep[!observed] <- FALSE
+  if (policy == "threshold" && inherits(rule, "rtprep_rule_then") &&
+        threshold < rule$threshold) {
+    n_withheld <- sum(.keep & prob <= rule$threshold, na.rm = TRUE)
+    .warnif(n_withheld > 0L, paste0(
+      "rule_then() returned a probability of validity at or below its ",
+      "threshold of ", .fmt(rule$threshold), " for ", n_withheld,
+      " trial(s), and the screen kept them because it keeps trials above ",
+      .fmt(threshold), ". Pass threshold = ", .fmt(rule$threshold),
+      " to rt_screen() to exclude them."
+    ))
+  }
   # .reason says why the rule flagged a trial, so a kept trial cannot carry one.
   # A trial the rule did not flag but the policy dropped anyway -- at
   # threshold = 1, or on a probabilistic draw against a fractional .prob --
@@ -401,6 +438,11 @@ rt_keep <- function(rt, rule, response = NULL, .by = NULL,
 #' of reach inside a pipeline.
 #'
 #' @inheritParams rt_screen
+#' @param rt Numeric vector of response times **in seconds**, as in
+#'   [rt_screen()]: `NA` is allowed, non-positive and infinite values are an
+#'   error, and a median above 10 warns that the times may be in milliseconds.
+#'   Alone, the result of [rt_trim()] is accepted here instead, and its
+#'   per-cell table comes back as the screen made it.
 #'
 #' @return A `data.frame` with one row per group, in group order: `.group`,
 #'   `n_trials`, `n_dropped`, `prop_dropped`, then the rule's own columns
@@ -427,6 +469,24 @@ rt_keep <- function(rt, rule, response = NULL, .by = NULL,
 screen_fits <- function(rt, rule, response = NULL, .by = NULL,
                         policy = c("threshold", "probabilistic"),
                         threshold = 0.5) {
+  if (inherits(rt, "rtprep_trim")) {
+    .stopif(
+      nargs() > 1L,
+      paste0(
+        "screen_fits() takes the result of rt_trim() alone: its fits are ",
+        "stored with it. Drop the other arguments."
+      )
+    )
+    fits <- attr(attr(rt, "screen"), "fits")
+    .stopif(
+      is.null(fits),
+      paste0(
+        "This result no longer carries its screen. Call screen_fits() on the ",
+        "result of rt_trim() before changing it."
+      )
+    )
+    return(fits)
+  }
   scr <- rt_screen(
     rt, rule, response,
     .by = .by, policy = policy, threshold = threshold
@@ -489,11 +549,16 @@ screen_fits <- function(rt, rule, response = NULL, .by = NULL,
   ))
 
   # groups that were never fitted have NA here and belong in neither count
+  # a group counts once, however many components of a composite fitted it
   converged <- .fit_cols(fits, "converged")
-  fitted <- sum(vapply(converged, function(c) sum(!is.na(c)), integer(1)))
-  n_failed <- sum(vapply(
-    converged, function(c) sum(!c, na.rm = TRUE), integer(1)
-  ))
+  by_group <- function(test) {
+    if (length(converged) == 0L) {
+      return(0L)
+    }
+    sum(Reduce(`|`, lapply(converged, test)))
+  }
+  fitted <- by_group(function(c) !is.na(c))
+  n_failed <- by_group(function(c) c %in% FALSE)
   .warnif(n_failed > 0L, paste0(
     "The model fit did not converge for ", n_failed, " of ", fitted,
     " fitted group(s); those trials were all kept. ",

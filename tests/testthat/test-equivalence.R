@@ -8,8 +8,8 @@
 # Two claims rest on them:
 #   1. The recursive / moving-criterion rules follow van Selst & Jolicoeur
 #      (1994). The criterion table is fiddly and easy to get subtly wrong.
-#   2. The mixture EM matches bmm's, which matters because the DDM tutorial
-#      recommends bmm's defaults on the strength of results computed here.
+#   2. The mixture EM matches bmm's, so that a user who takes bmm's defaults
+#      gets the answers rtprep's EM reports.
 #
 # The trimr comparisons run in two layers, because a test that skips is green
 # without being insurance:
@@ -211,9 +211,8 @@ test_that("staging is not the same as applying both rules to the raw data", {
 
 # --- against bmm ------------------------------------------------------------
 
-# The claim these carry: the companion DDM tutorial recommends bmm's defaults on
-# the strength of results computed by rtprep's EM, and that citation is only
-# honest while the two agree.
+# The claim these carry: rtprep's EM and bmm's agree, so a result computed with
+# one holds for the other.
 #
 # rtprep's .prob is P(valid); bmm's flag_contaminant_rts() returns
 # P(contaminant). The mapping is 1 - .prob and is asserted here rather than
@@ -226,7 +225,7 @@ test_that("staging is not the same as applying both rules to the raw data", {
 bmm_seeds <- c(31, 39, 1025, 2019, 3037, 7, 101, 404)
 
 bmm_fixture <- function(seed) {
-  set.seed(seed)
+  withr::local_seed(seed, .local_envir = parent.frame())
   c(
     .rexgauss(400, mu = 0.45, sigma = 0.05, tau = 0.15),
     runif(40, 0.10, 0.20)
@@ -242,7 +241,7 @@ test_that("mixture EM reaches the same keep decisions as bmm", {
   # compares against bmm internals: a bmm release that changes its EM must
   # surface in CI, not as a CRAN check failure written to this maintainer
   skip_on_cran()
-  skip_if_not_installed("bmm")
+  skip_if_bmm_lacks("flag_contaminant_rts")
 
   for (seed in bmm_seeds) {
     rt <- bmm_fixture(seed)
@@ -279,7 +278,7 @@ test_that("the exact M-steps never fit worse than bmm's numerical ones", {
   # compares against bmm internals: a bmm release that changes its EM must
   # surface in CI, not as a CRAN check failure written to this maintainer
   skip_on_cran()
-  skip_if_not_installed("bmm")
+  skip_if_bmm_lacks(".fit_dist_params")
 
   for (seed in bmm_seeds[1:4]) {
     x <- bmm_fixture(seed)
@@ -304,7 +303,7 @@ test_that("the fitted mixture matches bmm's diagnostics", {
   # compares against bmm internals: a bmm release that changes its EM must
   # surface in CI, not as a CRAN check failure written to this maintainer
   skip_on_cran()
-  skip_if_not_installed("bmm")
+  skip_if_bmm_lacks("flag_contaminant_rts")
 
   for (seed in bmm_seeds) {
     rt <- bmm_fixture(seed)
@@ -358,7 +357,7 @@ test_that("the resolved contaminant bounds match bmm's", {
   # compares against bmm internals: a bmm release that changes its EM must
   # surface in CI, not as a CRAN check failure written to this maintainer
   skip_on_cran()
-  skip_if_not_installed("bmm")
+  skip_if_bmm_lacks(".resolve_contaminant_bounds")
 
   for (seed in bmm_seeds) {
     rt <- bmm_fixture(seed)
@@ -385,7 +384,7 @@ test_that("the EM iterates almost identically to bmm's for the ex-Gaussian", {
   # compares against bmm internals: a bmm release that changes its EM must
   # surface in CI, not as a CRAN check failure written to this maintainer
   skip_on_cran()
-  skip_if_not_installed("bmm")
+  skip_if_bmm_lacks(".fit_rt_mixture")
 
   for (seed in bmm_seeds) {
     rt <- bmm_fixture(seed)
@@ -423,7 +422,7 @@ test_that("EZ summary statistics match bmm::ezdm_summary_stats()", {
   # compares against bmm internals: a bmm release that changes its EM must
   # surface in CI, not as a CRAN check failure written to this maintainer
   skip_on_cran()
-  skip_if_not_installed("bmm")
+  skip_if_bmm_lacks("ezdm_summary_stats")
 
   for (seed in bmm_seeds[1:4]) {
     rt <- bmm_fixture(seed)
@@ -492,7 +491,7 @@ test_that("robust aggregation matches bmm for both scale statistics", {
   # compares against bmm internals: a bmm release that changes its EM must
   # surface in CI, not as a CRAN check failure written to this maintainer
   skip_on_cran()
-  skip_if_not_installed("bmm")
+  skip_if_bmm_lacks("ezdm_summary_stats")
   rt <- bmm_fixture(31)
   set.seed(31)
   correct <- rbinom(length(rt), 1, 0.8)
@@ -514,7 +513,7 @@ test_that("adjust_accuracy() matches bmm::adjust_ezdm_accuracy()", {
   # compares against bmm internals: a bmm release that changes its EM must
   # surface in CI, not as a CRAN check failure written to this maintainer
   skip_on_cran()
-  skip_if_not_installed("bmm")
+  skip_if_bmm_lacks("adjust_ezdm_accuracy")
 
   draw <- function(f, n) {
     vapply(seq_len(n), function(i) {
@@ -525,7 +524,7 @@ test_that("adjust_accuracy() matches bmm::adjust_ezdm_accuracy()", {
   set.seed(71)
   ours <- draw(adjust_accuracy, 3000)
   set.seed(71)
-  theirs <- draw(bmm::adjust_ezdm_accuracy, 3000)
+  theirs <- muffle_bmm_deprecation(draw(bmm::adjust_ezdm_accuracy, 3000))
 
   # same RNG stream, same two rbinom() calls in the same order
   expect_equal(ours, theirs)
@@ -535,11 +534,13 @@ test_that("adjust_accuracy() leaves counts alone exactly as bmm does", {
   # compares against bmm internals: a bmm release that changes its EM must
   # surface in CI, not as a CRAN check failure written to this maintainer
   skip_on_cran()
-  skip_if_not_installed("bmm")
+  skip_if_bmm_lacks("adjust_ezdm_accuracy")
   for (prop in list(NA, 0, -0.1)) {
     expect_equal(
       as.numeric(adjust_accuracy(80, 100, prop)[1, ]),
-      as.numeric(bmm::adjust_ezdm_accuracy(80, 100, prop)[1, ]),
+      as.numeric(
+        muffle_bmm_deprecation(bmm::adjust_ezdm_accuracy(80, 100, prop))[1, ]
+      ),
       info = paste("contaminant_prop =", prop)
     )
   }

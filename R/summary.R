@@ -154,12 +154,17 @@
 #' way and keeps every trial (see [extending]). The two layers differ because a
 #' screen can decline to act, and a summary still has to return a number.
 #'
+#' A summary has no per-cell fits table. With the ex-Gaussian core, a cell whose
+#' fitted `sigma` sits at the floor of the starting values still returns its
+#' moments; [screen_fits()] with the same [rule_mixture()] on the cell shows
+#' this as `sigma_collapsed`.
+#'
 #' @references
 #' Wagenmakers, E.-J., van der Maas, H. L. J., Dolan, C. V., & Grasman, R. P. P.
 #' P. (2008). EZ does it! Extensions of the EZ-diffusion model. *Psychonomic
 #' Bulletin & Review*, *15*(6), 1229–1235. \doi{10.3758/pbr.15.6.1229}
 #'
-#' Chávez De La Peña, A. F., Shin, E., & Vandekerckhove, J. (2026). Robust
+#' Chávez De la Peña, A. F., Shin, E., & Vandekerckhove, J. (2026). Robust
 #' Bayesian hypothesis testing with the hierarchical EZ-DDM. *Behavior Research
 #' Methods*, *58*(7), 177. \doi{10.3758/s13428-026-03066-1}
 #'
@@ -779,7 +784,7 @@ ez_ddm <- function(mean_rt, var_rt, accuracy = NULL, n_trials, s = 1,
   n_trials <- as_number(n_trials, "n_trials")
   observed_mean <- mean_rt[!is.na(mean_rt)]
   if (any(observed_mean > 10)) {
-    .warn_units(c(data = paste0(
+    .warn_units(c(ez_ddm = paste0(
       "'mean_rt' looks like milliseconds (largest value ",
       .fmt(max(observed_mean)), "). rtprep works in seconds: divide ",
       "'mean_rt' by 1000 and 'var_rt' by 1e6."

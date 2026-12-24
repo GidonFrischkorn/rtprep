@@ -57,7 +57,8 @@
 #' @examples
 #' rule_hierarchical()
 #'
-#' # what shrinkage changes, against the same criterion estimated per group
+#' # the shrunk criterion beside the same criterion estimated per group; on
+#' # these data the two make the same decisions
 #' screen_compare(
 #'   rt_example$rt,
 #'   list(
@@ -80,7 +81,7 @@ rule_hierarchical <- function(n_sd = 2.5, n0 = 20,
   .check_scalar(n0, "n0", lower = 0, allow_inf = TRUE)
   center <- match.arg(center)
   scale <- match.arg(scale)
-  transform <- match.arg(transform)
+  transform <- .match_choice(transform)
 
   new_rule(
     "hierarchical",

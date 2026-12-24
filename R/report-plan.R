@@ -12,7 +12,7 @@ report_screening.rtprep_rule <- function(x, groups = NULL, participants = NULL,
                                                     "probabilistic"),
                                          threshold = 0.5, max_words = 300L,
                                          ...) {
-  citations <- match.arg(citations)
+  citations <- .match_choice(citations)
   policy <- match.arg(policy)
   .check_scalar(threshold, "threshold", lower = 0, upper = 1)
   .check_count(max_words, "max_words")
@@ -65,27 +65,9 @@ report_screening.rtprep_rule <- function(x, groups = NULL, participants = NULL,
     entries <- list()
   }
 
-  structure(
-    list(
-      text = text,
-      rule = rule,
-      rule_label = rule$label,
-      group_names = groups,
-      needs_response = isTRUE(attr(rule, "needs_response")),
-      grouped = isTRUE(attr(rule, "grouped")),
-      policy = policy,
-      threshold = threshold,
-      references = as.character(names(entries)),
-      bibliography = if (length(entries) > 0L) {
-        do.call(c, unname(entries))
-      } else {
-        utils::bibentry()
-      },
-      words = .word_count(text),
-      notes = c(notes, built$notes),
-      tense = "future"
-    ),
-    class = "rtprep_report"
+  .report_object(
+    text, rule, groups, policy, threshold, entries, c(notes, built$notes),
+    "future"
   )
 }
 
@@ -130,22 +112,9 @@ report_screening.rtprep_rule <- function(x, groups = NULL, participants = NULL,
     out$residuals <- .residual_text(
       .residual_clauses(rule, NULL, tense = "future")
     )
-    out$missing <- paste0(
-      "Trials with a missing ", .missing_kinds(rule, !is.null(groups)),
-      " will be excluded before screening rather than by the criterion."
-    )
+    out$missing <- .missing_clause(NULL, rule, !is.null(groups))
     out$accuracy <- .accuracy_clause(rule, "future")
-    if (identical(policy, "probabilistic")) {
-      out$policy <- paste0(
-        "Each trial will be kept or dropped by a single draw against its ",
-        "probability of being a valid decision trial."
-      )
-    } else if (!isTRUE(all.equal(threshold, 0.5))) {
-      out$policy <- paste0(
-        "Trials will be kept where the probability of being a valid decision ",
-        "trial exceeds ", .fmt(threshold), "."
-      )
-    }
+    out$policy <- .policy_clause(policy, threshold, "future", FALSE)
   }
   out$participants <- people$text
   if (!inherits(rule, "rtprep_rule_none")) {

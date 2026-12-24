@@ -88,6 +88,18 @@
 #' pools information across participants, say. The engine then calls it once,
 #' with all groups, and hands it `idx_by_group`.
 #'
+#' @section A rule that reads a flag you recorded:
+#' A flag recorded trial by trial, such as the trials an experimenter marked
+#' during the session, reaches the function as a per-trial argument. The
+#' function returns which trials to keep, so for a flag `lost` it returns
+#' `!lost`, and `per_trial = "lost"` says that `lost` holds one value per
+#' trial. Name the per-trial argument `lost`, not `f`: R reads `f` as `fun`,
+#' and the call stops.
+#'
+#' An `NA` in the flag is an error, because a rule that cannot evaluate a
+#' trial has to keep it. Decide what a missing flag means, for instance
+#' `!(lost %in% TRUE)` keeps it. The example below shows both.
+#'
 #' @section If you are writing a package:
 #' A package shipping a family of rules can write a method for the
 #' [apply_rule()] generic instead of carrying a function on the object. The two
@@ -139,8 +151,8 @@
 #' `references` is a `bibentry`, or keys of the references `rtprep` holds:
 #' `ratcliff1993`, `ratcliff2002`, `ratcliffkang2021`, `cousineau2010`,
 #' `leys2013`, `miller1991`, `miller2023`, `tukey1977`, `ulrich1994`,
-#' `vandekerckhove2007` and `vanselst1994`. A key that is not on
-#' that list is an error when the rule is built. When several rules in one
+#' `vandekerckhove2007`, `vanselst1994` and `wagenmakers2008`. A key that is not
+#' on that list is an error when the rule is built. When several rules in one
 #' screen name the same key, it is cited once.
 #'
 #' `estimates = FALSE` marks a criterion fixed in advance.
@@ -260,6 +272,36 @@
 #'   "apply_rule", "rtprep_rule_bounded", apply_rule.rtprep_rule_bounded
 #' )
 #' screen_fits(rt_example$rt, rule_bounded(), .by = rt_example$id)
+#'
+#' # a rule that reads a flag recorded trial by trial, here a made-up flag
+#' set.seed(1)
+#' lost <- runif(nrow(rt_example)) < 0.05
+#' rule_flagged <- rule_custom(
+#'   "flagged",
+#'   function(rt, lost) !lost,
+#'   lost = lost,
+#'   per_trial = "lost",
+#'   reason = "flagged during recording",
+#'   phrase = "trials flagged by the experimenter at the time of recording"
+#' )
+#' scr <- rt_screen(rt_example$rt, rule_flagged)
+#' table(kept = scr$.keep, flagged = lost)
+#' report_screening(scr)$text
+#'
+#' # an NA in the flag stops the screen, with a message that says why
+#' lost_na <- lost
+#' lost_na[2] <- NA
+#' rule_na <- rule_custom(
+#'   "flagged", function(rt, lost) !lost, lost = lost_na, per_trial = "lost"
+#' )
+#' try(rt_screen(rt_example$rt, rule_na))
+#'
+#' # deciding what a missing flag means: here it keeps the trial
+#' rule_na_kept <- rule_custom(
+#'   "flagged", function(rt, lost) !(lost %in% TRUE), lost = lost_na,
+#'   per_trial = "lost"
+#' )
+#' table(rt_screen(rt_example$rt, rule_na_kept)$.keep)
 #'
 #' @seealso [rule_custom()] for a rule in one call, [rules] for the families
 #'   `rtprep` ships.
@@ -445,6 +487,10 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
 #'   screening function receives" in [extending]; what it may return, under
 #'   "What the screening function must return".
 #' @param ... Named parameters stored on the rule and passed to `fun` by name.
+#'   R matches an argument named `f` or `fu` to `fun`, and one named `l`, `la`
+#'   or `lab` to `label`, because both come before the dots; give a parameter
+#'   another name, or name `fun = ` and `label = ` in the call. A call that
+#'   would take a parameter for the function stops and says so.
 #' @inheritParams new_rule
 #' @param subclass The rule family, for the rare case of wanting a class to hang
 #'   a method on later. The default is shared by every `rule_custom()` rule,
@@ -476,6 +522,15 @@ new_rule <- function(subclass, label, ..., fun = NULL, description = NULL,
 #'   .by = rt_example$id
 #' )
 #'
+#' # a flag recorded beside the response times is one value per trial, named
+#' # in `per_trial`; call it `lost`, not `f`, which R would take for `fun`
+#' off_task <- rep(c(FALSE, TRUE), length.out = nrow(rt_example))
+#' focus <- rule_custom(
+#'   "focus", function(rt, lost) !lost,
+#'   lost = off_task, per_trial = "lost"
+#' )
+#' table(rt_screen(rt_example$rt, focus)$.keep)
+#'
 #' @seealso [extending] for the full contract, [new_rule()] to wrap a rule of
 #'   your own in a constructor.
 #' @export
@@ -488,8 +543,27 @@ rule_custom <- function(label, fun, ..., description = NULL,
     missing(fun),
     "'fun' is required: rule_custom() takes the screening function itself."
   )
+  # checked first so that `l = ` and `lab = `, which partially match `label`,
+  # keep the message that names it
+  .check_string(label, "label")
+  # `f = ` and `fu = ` partially match `fun`, which comes before the dots, so
+  # the function itself ends up unnamed in them
+  if (!is.null(fun) && !is.function(fun)) {
+    taken <- intersect(c("f", "fu"), names(sys.call()))
+    stop(
+      "'fun' must be a function.",
+      if (length(taken) > 0L) {
+        paste0(
+          " The argument named '", taken[1L], "' was taken for 'fun' because ",
+          "R matches abbreviated names; name the function 'fun = ' ",
+          "explicitly, or give the argument another name."
+        )
+      },
+      call. = FALSE
+    )
+  }
   new_rule(
-    subclass, label, ...,
+    subclass, label = label, ...,
     fun = fun, description = description, phrase = phrase,
     references = references, estimates = estimates, reason = reason,
     needs_response = needs_response, per_trial = per_trial, grouped = grouped

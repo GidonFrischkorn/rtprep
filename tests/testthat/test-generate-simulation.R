@@ -183,6 +183,117 @@ test_that("the racing drift is a pair, a matrix of pairs or a function", {
   expect_equal(as.vector(tapply(sim$true_drift_correct, sim$id, unique)), 3:5)
 })
 
+test_that("integer racing drifts give double truth columns", {
+  withr::local_seed(12)
+  sim <- R(2, 2,
+    generator = "rdm", rate = 0,
+    par = list(drift = c(3L, 1L))
+  )
+  expect_type(sim$true_drift_correct, "double")
+  expect_type(sim$true_drift_error, "double")
+
+  sim <- R(2, 2,
+    generator = "rdm", rate = 0,
+    par = list(drift = c(3L, 1L)),
+    conditions = list(a = list(), b = list(drift = c(1L, 0L)))
+  )
+  expect_type(sim$true_drift_correct, "double")
+  expect_type(sim$true_drift_error, "double")
+  expect_equal(unique(sim$true_drift_correct[sim$condition == "b"]), 4)
+
+  sim <- R(2, 2,
+    generator = "rdm", rate = 0,
+    par = list(drift = rbind(c(3L, 1L), c(2L, 1L)))
+  )
+  expect_type(sim$true_drift_correct, "double")
+  expect_type(sim$true_drift_error, "double")
+
+  sim <- R(2, 2,
+    generator = "rdm", rate = 0,
+    par = list(drift = function(n) cbind(rep(3L, n), rep(1L, n)))
+  )
+  expect_type(sim$true_drift_correct, "double")
+  expect_type(sim$true_drift_error, "double")
+})
+
+test_that("the study generator hands a named mix on by name", {
+  withr::local_seed(13)
+  sim <- R(3, 60,
+    process = "mixed", rate = 0.5,
+    mix = c(delay = 1, leading_edge = 0, informationless = 0)
+  )
+  expect_gt(sum(sim$contaminant), 0L)
+  expect_true(all(sim$process[sim$contaminant] == "delay"))
+})
+
+test_that("the study generator hands the fast-guess arguments on", {
+  withr::local_seed(14)
+  sim <- R(4, 400,
+    process = "fast_guess", rate = 0.4,
+    guess_mean = 0.262, guess_sd = 0.051, guess_accuracy = 0.9
+  )
+  expect_setequal(unique(sim$process), c("clean", "fast_guess"))
+  g <- sim[sim$process == "fast_guess", ]
+  k <- nrow(g)
+  # five standard errors of a mean, an SD and a share from k guesses
+  expect_lt(abs(mean(g$rt) - 0.262), 5 * 0.051 / sqrt(k))
+  expect_lt(abs(stats::sd(g$rt) - 0.051), 5 * 0.051 / sqrt(2 * k))
+  expect_lt(abs(mean(g$response) - 0.9), 5 * sqrt(0.9 * 0.1 / k))
+
+  # a named mix of four reaches it too
+  withr::local_seed(15)
+  sim <- R(3, 100,
+    process = "mixed", rate = 0.5,
+    mix = c(fast_guess = 1, delay = 0, leading_edge = 0, informationless = 0),
+    guess_mean = 0.262, guess_sd = 0.051
+  )
+  expect_true(all(sim$process[sim$contaminant] == "fast_guess"))
+})
+
+test_that("a cell that cannot draw fast guesses is named", {
+  err <- tryCatch(
+    R(2, 5, process = "fast_guess"),
+    error = function(e) conditionMessage(e)
+  )
+  expect_match(err, "participant p1", fixed = TRUE)
+  expect_match(err, "'guess_mean' and 'guess_sd' must be given", fixed = TRUE)
+  err <- tryCatch(
+    R(2, 5,
+      process = "fast_guess", guess_mean = 0.26, guess_sd = 0.05,
+      conditions = list(a = list(), b = list()), guess_accuracy = 2
+    ),
+    error = function(e) conditionMessage(e)
+  )
+  expect_match(err, "participant p1 in condition a", fixed = TRUE)
+  expect_match(err, "'guess_accuracy' must be a single number", fixed = TRUE)
+})
+
+test_that("the study generator's messages list the arguments it passes on", {
+  passed <- paste0(
+    "process, st0, anticipation_anchor, anticipation_depth, delay_min, ",
+    "delay_max, lapse_prop, mix, dt, guess_mean, guess_sd, guess_accuracy, ",
+    "sv, szr"
+  )
+  expect_error(
+    R(3, 5, foo = 1),
+    paste0("Arguments passed on to r_contaminated() are ", passed, "."),
+    fixed = TRUE
+  )
+  expect_error(
+    R(3, 5, NULL, 0.05, list(), "ddm", "delay"),
+    paste0("only ", passed, " are passed on to r_contaminated()."),
+    fixed = TRUE
+  )
+  expect_error(
+    R(2, 5, process = "x"),
+    paste0(
+      "participant p1: 'process' must be one of \"leading_edge\", ",
+      "\"delay\", \"informationless\", \"fast_guess\", \"mixed\"."
+    ),
+    fixed = TRUE
+  )
+})
+
 test_that("a condition shift moves the data the stated way", {
   withr::local_seed(10)
   sim <- R(10, 100,
@@ -416,4 +527,106 @@ test_that("a bound or non-decision-time shift reaches the generated trials", {
   # over 40 seeds the median moved by 0.462 to 0.537
   med <- tapply(sim$rt, sim$condition, median)
   expect_equal(med[["b"]] - med[["a"]], 0.5, tolerance = 0.1)
+})
+
+# ---- across-trial variability in drift and start point ----------------------
+
+test_that("the study generator hands sv and szr on, the same for every cell", {
+  withr::local_seed(22)
+  plain <- R(4, 2500, rate = 0, par = list(drift = 1, bound = 1.5), dt = 5e-4)
+  varied <- R(4, 2500,
+    rate = 0, par = list(drift = 1, bound = 1.5), sv = 1.5, dt = 5e-4
+  )
+  # the accuracy of a drift of 1 with a standard deviation of 1.5 at a bound
+  # of 1.5, averaged over the normal drift: .7013, against .8176 without the
+  # spread. Over 20 seeded studies of this size the accuracy was above the
+  # expected one by 0.0021 on average (the sampler's step bias), SD 0.0043, so
+  # the bound is 5 SD above that mean; a study without the spread was never
+  # less than 0.11 more accurate.
+  expected <- stats::integrate(
+    function(x) stats::plogis(1.5 * x) * stats::dnorm(x, 1, 1.5), -Inf, Inf
+  )$value
+  expect_lt(abs(mean(varied$response) - expected), 0.025)
+  expect_gt(mean(plain$response) - mean(varied$response), 0.08)
+  # no column records them
+  expect_identical(names(varied), names(plain))
+
+  # A varying start point makes errors faster than correct responses. Over
+  # 42 seeded cells of 8000 trials the mean error time minus the mean correct
+  # time was -0.044 s (SD 0.0075) with szr = 0.6 and +0.001 s (SD 0.0087)
+  # without; over the three cells pooled here the SD is about 0.0045, so the
+  # threshold is more than 4 SD from both.
+  ranged <- R(3, 8000, rate = 0, szr = 0.6)
+  gap <- mean(ranged$rt[ranged$response == 0L]) -
+    mean(ranged$rt[ranged$response == 1L])
+  expect_lt(gap, -0.02)
+})
+
+test_that("sv and szr at 0 leave a study as it is, for both generators", {
+  for (generator in c("ddm", "rdm")) {
+    withr::local_seed(23)
+    without <- R(3, 40,
+      conditions = list(short = list(), long = list(ndt = 0.1)),
+      generator = generator, rate = 0.2, process = "mixed", st0 = 0.1
+    )
+    withr::local_seed(23)
+    at_zero <- R(3, 40,
+      conditions = list(short = list(), long = list(ndt = 0.1)),
+      generator = generator, rate = 0.2, process = "mixed", st0 = 0.1,
+      sv = 0, szr = 0
+    )
+    expect_identical(at_zero, without)
+  }
+})
+
+test_that("a start-point range reaching a bound in a cell stops the study", {
+  withr::local_seed(24)
+  before <- .Random.seed
+  expect_error(
+    R(3, 5, par = list(zr = c(0.5, 0.3, 0.5)), szr = 0.7),
+    paste0(
+      "Parameters outside what the ddm generator accepts for 1 of 3 cells; ",
+      "the first is participant p2. 'szr' (0.7) must leave the start point ",
+      "between the bounds: with 'par$zr' (0.3) the range must be below 0.6, ",
+      "twice the distance from 'par$zr' to the nearer bound, because the ",
+      "per-trial start point is uniform on zr +/- szr / 2 of the bound and ",
+      "would reach a bound on some trials. The values of that cell: ",
+      "drift = 1.5, bound = 1.2, ndt = 0.3, zr = 0.3."
+    ),
+    fixed = TRUE
+  )
+  # a condition's shift of zr counts: the range fits the baseline of 0.5 and
+  # not the shifted 0.8
+  expect_error(
+    R(2, 5, conditions = list(a = list(), b = list(zr = 0.3)), szr = 0.9),
+    "2 of 4 cells; the first is participant p1 in condition b. 'szr' (0.9)",
+    fixed = TRUE
+  )
+  expect_identical(.Random.seed, before)
+  expect_no_error(
+    R(3, 5, rate = 0, par = list(zr = c(0.5, 0.3, 0.5)), szr = 0.6 - 1e-9)
+  )
+})
+
+test_that("sv and szr are checked once for the study, not cell by cell", {
+  refusal <- paste0(
+    "Across-trial variability in drift and start point is available for the ",
+    "ddm generator only; for the rdm generator 'sv' and 'szr' must be 0."
+  )
+  message_of <- function(expr) {
+    tryCatch(expr, error = function(e) conditionMessage(e))
+  }
+  withr::local_seed(25)
+  before <- .Random.seed
+  expect_identical(message_of(R(2, 5, generator = "rdm", sv = 1)), refusal)
+  expect_identical(message_of(R(2, 5, generator = "rdm", szr = 0.2)), refusal)
+  expect_identical(
+    message_of(R(2, 5, sv = -1)),
+    "'sv' must be a single number in [0, Inf)."
+  )
+  expect_identical(
+    message_of(R(2, 5, szr = c(0.1, 0.2))),
+    "'szr' must be a single number in [0, 1)."
+  )
+  expect_identical(.Random.seed, before)
 })

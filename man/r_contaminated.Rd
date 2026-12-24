@@ -7,7 +7,7 @@
 r_contaminated(
   n,
   generator = c("ddm", "rdm"),
-  process = c("leading_edge", "delay", "informationless", "mixed"),
+  process = c("leading_edge", "delay", "informationless", "fast_guess", "mixed"),
   rate = 0.05,
   par = list(),
   st0 = 0,
@@ -17,7 +17,12 @@ r_contaminated(
   delay_max = 2,
   lapse_prop = 0,
   mix = c(leading_edge = 1, delay = 1, informationless = 1)/3,
-  dt = 0.001
+  dt = 0.001,
+  guess_mean = NULL,
+  guess_sd = NULL,
+  guess_accuracy = 0.5,
+  sv = 0,
+  szr = 0
 )
 }
 \arguments{
@@ -45,6 +50,13 @@ speed of processing is held fixed: \code{lapse_prop = 0} is a complete lapse
 (chance accuracy, response times still in the core's range),
 \code{lapse_prop = 1} the clean process, and values between are partial
 lapses on the same continuum.
+\item \code{"fast_guess"} generates fast guesses: responses made without
+processing the stimulus. The response time is drawn from a normal
+distribution with mean \code{guess_mean} and standard deviation
+\code{guess_sd}, truncated below at zero, and depends on nothing else: not
+on the generator, on \code{par}, on \code{st0}, nor on the other trials of the
+call. The response is 1 with probability \code{guess_accuracy}, which is
+chance by default.
 \item \code{"mixed"} draws each contaminant trial's process from \code{mix}.
 }}
 
@@ -75,9 +87,18 @@ proportion of the anchor: response times are uniform on
 \item{lapse_prop}{Evidence-quality proportion for
 \code{process = "informationless"}; see above.}
 
-\item{mix}{Relative weights of \code{leading_edge}, \code{delay}, and
-\code{informationless} for \code{process = "mixed"}, in that order. Normalized
-internally.}
+\item{mix}{Relative weights of the processes for \code{process = "mixed"}.
+Normalized internally. Three weights without names, or with only empty
+names, are read as \code{leading_edge}, \code{delay} and \code{informationless}, in that
+order. A vector with names gives each weight to the process it names,
+whatever the order, and names either those three processes or all four,
+each once; a vector that names \code{fast_guess} has to name all four, and a
+vector of four weights has to have names. A name that is not a process,
+a name used twice, or a vector with only some of its entries named is an
+error, for every \code{process} and also when \code{rate} is 0. Fast guesses are
+drawn only when \code{mix} names them. Naming \code{fast_guess} with a weight of 0
+draws no fast guess but changes the random stream compared with the
+three-name vector.}
 
 \item{dt}{Euler–Maruyama step size for the \code{"ddm"} generator, in seconds.
 Smaller steps are slower and more faithful: a discretised first-passage
@@ -85,6 +106,35 @@ sampler misses boundary crossings that happen inside a step, which
 shifts the response times slightly late. The default of one millisecond
 was checked against \code{rtdists::rdiffusion()} for one parameter set, where
 the two agree in accuracy and in the response time quantiles.}
+
+\item{guess_mean, guess_sd}{Mean and standard deviation, in seconds, of the
+normal distribution of guessing times for \code{process = "fast_guess"},
+before it is truncated at zero. Both are required when the process is
+drawn; when it is not, they are checked if given and otherwise ignored.
+The mean and standard deviation of the times that come back differ from
+them when the normal has mass below zero.}
+
+\item{guess_accuracy}{Probability that \code{response} is 1 for a fast guess.
+The default is chance, \code{0.5}. \code{response} is 1 for a correct response under
+the generator's reading (see Value); with a negative \code{"ddm"} drift, 1 is
+not the correct response.}
+
+\item{sv}{Standard deviation of the drift across trials, for the \code{"ddm"}
+generator, on the scale of \code{par$drift}. The drift of every trial is drawn
+from a normal distribution with mean \code{par$drift} and this standard
+deviation, so a trial can have a drift of the other sign when \code{sv} is
+large. \code{0}, the default, draws nothing and gives a diffusion in which
+every trial has the drift \code{par$drift}. It must be \code{0} for \code{"rdm"}. For
+\code{process = "informationless"} the redrawn trials have the standard
+deviation \code{lapse_prop * sv}, scaled like the drift; \code{szr} is not scaled.}
+
+\item{szr}{Range of the start point across trials, for the \code{"ddm"}
+generator, as a proportion of the bound. The start point of every trial
+is uniform on \code{par$zr - szr / 2} to \code{par$zr + szr / 2}, in proportions of
+the bound, so \code{szr} is the full width and \code{par$zr} the centre. It must
+leave the start point between the bounds, that is \code{par$zr - szr / 2}
+above 0 and \code{par$zr + szr / 2} below 1. \code{0}, the default, draws nothing.
+It must be \code{0} for \code{"rdm"}.}
 }
 \value{
 A \code{data.frame} with \code{n} rows:
@@ -102,7 +152,7 @@ this is accuracy as \code{\link[=rt_screen]{rt_screen()}} reads \code{response};
 }
 \description{
 Draws trials from an evidence accumulation core and replaces a known subset
-with contaminants generated by one of three psychologically motivated
+with contaminants generated by one of four psychologically motivated
 processes. Which trials were replaced, and by which process, comes back with
 the data. That is what a real data set cannot give you, and what scoring a
 screen requires: sensitivity and specificity need labels.
@@ -111,13 +161,61 @@ screen requires: sensitivity and specificity need labels.
 The function draws random numbers; see "Randomness" in \link{rtprep-package}.
 }
 
-\section{The three processes are clusters, not point definitions}{
+\section{The four processes are clusters, not point definitions}{
 Each named process is one implementation of a psychological cluster, whether
-premature responding, late starts or disengagement, and the arguments
-(\code{anticipation_anchor}, \code{anticipation_depth}, \code{delay_min}/\code{delay_max},
-\code{lapse_prop}) sweep within the cluster. Which implementations to use, and
-how many per cluster, is a design decision to record and defend, not a
-package default.
+premature responding, late starts, disengagement or guessing, and the
+arguments (\code{anticipation_anchor}, \code{anticipation_depth},
+\code{delay_min}/\code{delay_max}, \code{lapse_prop},
+\code{guess_mean}/\code{guess_sd}/\code{guess_accuracy}) sweep within the cluster. Which
+implementations to use, and how many per cluster, is a
+design decision to record and defend, not a package default.
+}
+
+\section{Where the fast-guess values come from}{
+That people guess fast when speed is stressed has been shown by
+manipulating deadlines and payoffs (Yellott, 1971). One reanalysis of one
+experiment fitted a normal distribution of guess times, with mean .262 s
+and SD .051 s, constrained to be the same in all conditions (Ratcliff &
+Kang, 2021). The values .262 s and .051 s are what one reanalysis fitted to
+one data set. They are not offered as typical values; use values that fit
+your own design.
+
+Exact anticipations, responses at one fixed, very short time, are not
+modelled: in the data of that reanalysis the fastest responses of all
+participants but one were exactly 31 ms in the condition with the most
+speed stress, which a normal distribution cannot hold (Ratcliff & Kang,
+2021).
+}
+
+\section{Across-trial variability in drift and start point}{
+Published values are estimates from fitted models, some of them from fits
+with constraints, pooled over studies; they are not observations of the true
+variability. Matzke and Wagenmakers (2009, Table 3) report, from a survey of
+23 applications of the diffusion model at a diffusion coefficient of 0.1,
+drift variability from 0 to 0.329, a start-point range from 0 to 0.169 and,
+in a row of its own, a start-point range of up to 0.90 of the boundary
+separation. Tran et al. (2021, Table 1) report, rescaled to a diffusion
+coefficient of 1, estimates of drift variability from 0 to 3.45 and of the
+start-point range from 0.01 to 0.85 of the boundary separation. \code{sv} is on
+the scale of a diffusion coefficient of 1, so a value printed at 0.1 is
+multiplied by 10; \code{szr} is a proportion of the boundary separation: an
+absolute range, such as the survey's 0 to 0.169, is divided by the boundary
+separation of the same fit, which the survey's table does not give, and a
+proportion, such as its 0 to 0.90, needs no conversion.
+
+Both parameters are poorly estimated from data: a recovery study finds them
+considerably less accurately estimated than the other parameters of the
+model (Ratcliff & Tuerlinckx, 2002), and an expert comparison calls them
+notoriously difficult to estimate (Boehm et al., 2018). Variability in drift
+across trials leads to errors slower than correct responses, whereas
+variability in the start point leads to faster errors (Ratcliff, 2008).
+
+The matching of the two generators on observables, and the parameters
+\code{\link[=ez_ddm]{ez_ddm()}} returns from three observables, assume no variability in drift
+and start point: data drawn with \code{sv} or \code{szr} above 0 in general do not
+have the observables those parameters were obtained from. Ratcliff (2008)
+found biased and imprecise EZ estimates in data simulated with across-trial
+variability.
 }
 
 \section{Units}{
@@ -138,6 +236,27 @@ table(d$process)
 scr <- rt_screen(d$rt, rule = rule_sd(2.5))
 table(flagged = !scr$.keep, truth = d$contaminant)
 
+# fast guesses, with the values one reanalysis fitted to one data set
+set.seed(1)
+d <- r_contaminated(
+  300,
+  generator = "ddm", process = "fast_guess", rate = 0.15,
+  guess_mean = 0.262, guess_sd = 0.051
+)
+table(d$process)
+tapply(d$rt, d$process, quantile, probs = c(0, .5, 1))
+tapply(d$response, d$process, mean)
+
+# a drift and a start point that vary from trial to trial; the values are
+# illustrative, not typical
+set.seed(1)
+d <- r_contaminated(
+  300,
+  generator = "ddm", process = "delay", rate = 0.1,
+  sv = 1, szr = 0.3
+)
+head(d)
+
 }
 \references{
 Ratcliff, R. (1993). Methods for dealing with reaction time outliers.
@@ -148,6 +267,38 @@ Ratcliff, R., & Tuerlinckx, F. (2002). Estimating parameters of the
 diffusion model: Approaches to dealing with contaminant reaction times and
 parameter variability. \emph{Psychonomic Bulletin & Review}, \emph{9}(3), 438–481.
 \doi{10.3758/bf03196302}
+
+Yellott, J. I., Jr. (1971). Correction for fast guessing and the
+speed-accuracy tradeoff in choice reaction time. \emph{Journal of Mathematical
+Psychology}, \emph{8}(2), 159–199.
+\doi{10.1016/0022-2496(71)90011-3}
+
+Ratcliff, R., & Kang, I. (2021). Qualitative speed-accuracy tradeoff
+effects can be explained by a diffusion/fast-guess mixture model.
+\emph{Scientific Reports}, \emph{11}(1), 15169.
+\doi{10.1038/s41598-021-94451-7}
+
+Matzke, D., & Wagenmakers, E.-J. (2009). Psychological interpretation of
+the ex-Gaussian and shifted Wald parameters: A diffusion model analysis.
+\emph{Psychonomic Bulletin & Review}, \emph{16}(5), 798–817.
+\doi{10.3758/pbr.16.5.798}
+
+Tran, N.-H., van Maanen, L., Heathcote, A., & Matzke, D. (2021). Systematic
+parameter reviews in cognitive modeling: Towards a robust and cumulative
+characterization of psychological processes in the diffusion decision
+model. \emph{Frontiers in Psychology}, \emph{11}, Article 608287.
+\doi{10.3389/fpsyg.2020.608287}
+
+Boehm, U., Annis, J., Frank, M. J., Hawkins, G. E., Heathcote, A., Kellen,
+D., Krypotos, A.-M., Lerche, V., Logan, G. D., Palmeri, T. J., van
+Ravenzwaaij, D., Servant, M., Singmann, H., Starns, J. J., Voss, A.,
+Wiecki, T. V., Matzke, D., & Wagenmakers, E.-J. (2018). Estimating
+across-trial variability parameters of the diffusion decision model: Expert
+advice and recommendations. \emph{Journal of Mathematical Psychology}, \emph{87},
+46–75. \doi{10.1016/j.jmp.2018.09.004}
+
+Ratcliff, R. (2008). The EZ diffusion method: Too EZ? \emph{Psychonomic Bulletin &
+Review}, \emph{15}(6), 1218–1228. \doi{10.3758/pbr.15.6.1218}
 }
 \seealso{
 \code{\link[=r_contaminated_simulation]{r_contaminated_simulation()}} for a whole study of participants
