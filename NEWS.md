@@ -1,4 +1,4 @@
-# rtprep (development version)
+# rtprep 0.3.0
 
 ## New features
 
@@ -44,6 +44,33 @@
   contaminant process on its own. It needs generated data, because real data
   carries no labels.
 
+## Changes you may notice
+
+* A `mix` whose names are not the three process names, that names one process
+  twice, or that names only some of its weights is now an error, whichever
+  `process` you choose, so a call that passed such a `mix` with another
+  process and returned data now stops. A `mix` without names is read in the
+  order leading_edge, delay, informationless, as before.
+
+* The columns `true_drift_correct` and `true_drift_error` of
+  `r_contaminated_simulation(generator = "rdm")` were integer when the drifts
+  were given as integers. They are now double, like the other truth columns.
+
+* `screen_fits()` and `rt_screen()` report `sigma_collapsed` for the ex-Gaussian
+  mixture: `TRUE` when the fitted `sigma` is at or below 0.01 seconds, the floor
+  of the starting values, which a cell of identical response times returns. The
+  column reports; no decision, probability or default changes, and the
+  lognormal and inverse Gaussian tables are as before.
+
+* `rt_screen()` now warns when `rule_then()` returns a probability of validity
+  at or below its threshold for trials that the screen keeps, because the
+  screen's `threshold` is lower than the rule's. Results are unchanged; pass
+  the same `threshold` to `rt_screen()` to exclude them.
+
+* `rt_screen()` now warns when `response` holds values that cannot be read as
+  accuracy, also for a rule that does not read it. The screen itself is
+  unchanged.
+
 ## Fixes
 
 * `report_screening()` now agrees in number when a count is 1: "was excluded"
@@ -81,12 +108,6 @@
   whose names were not in the order leading_edge, delay, informationless,
   generate them again.
 
-* A `mix` whose names are not the three process names, that names one process
-  twice, or that names only some of its weights is now an error, whichever
-  `process` you choose, so a call that passed such a `mix` with another
-  process and returned data now stops. A `mix` without names is read in the
-  order leading_edge, delay, informationless, as before.
-
 * `report_screening()` on the table from `screen_participants()` now stops when
   the table lists a participant more than once with the row count unchanged, as
   after `rbind(tab[1:2, ], tab[1:2, ])` on four participants, where it wrote a
@@ -101,28 +122,9 @@
   seconds of a unit warning from the other; before, the second mistake was
   silent. Repeating a call of the same function still warns once per period.
 
-* The columns `true_drift_correct` and `true_drift_error` of
-  `r_contaminated_simulation(generator = "rdm")` were integer when the drifts
-  were given as integers. They are now double, like the other truth columns.
-
-* `screen_fits()` and `rt_screen()` report `sigma_collapsed` for the ex-Gaussian
-  mixture: `TRUE` when the fitted `sigma` is at or below 0.01 seconds, the floor
-  of the starting values, which a cell of identical response times returns. The
-  column reports; no decision, probability or default changes, and the
-  lognormal and inverse Gaussian tables are as before.
-
-* `rt_screen()` now warns when `rule_then()` returns a probability of validity
-  at or below its threshold for trials that the screen keeps, because the
-  screen's `threshold` is lower than the rule's. Results are unchanged; pass
-  the same `threshold` to `rt_screen()` to exclude them.
-
 * Groups whose values joined into the same label, as `a.b` with `c` and `a` with
   `b.c`, now get distinct labels (`a.b.c` and `a.b.c #1`) in the fits table,
   `screen_compare()` and the report. Labels of calls without such a collision are
-  unchanged.
-
-* `rt_screen()` now warns when `response` holds values that cannot be read as
-  accuracy, also for a rule that does not read it. The screen itself is
   unchanged.
 
 * `report_screening()` no longer says that a cutoff in `rule_then()` is
